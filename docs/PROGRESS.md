@@ -38,6 +38,7 @@ Legend: ✅ implemented & tested · 🟡 implemented, partially tested · ⛔ bl
 - `npx tsc --noEmit` → clean · `npx eslint src` → clean
 - `npx expo export --platform ios` / `android` → both bundles built (4.3 MB Hermes bytecode each)
 - `expo-doctor` → 18/20; the 2 failures need the Expo API, which this environment can't reach
+- GitHub Actions CI on `claude/determined-keller-9gtzvd` → **passing** (lint, typecheck, tests, audit, iOS + Android bundle)
 
 ## Not yet tested / known gaps
 - Running on a real iOS/Android device or simulator (none available here). Recommended next step: Expo Go for everything except voice; a development build for voice.

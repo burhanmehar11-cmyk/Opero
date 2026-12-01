@@ -20,7 +20,7 @@
 | D-016 | Overpayment rejected | Simpler, safer bookkeeping; credit notes are future scope |
 | D-017 | Typography: Fraunces (display) + Inter (UI), both SIL OFL | Premium feel; commercially licensed; tabular numerals |
 | D-018 | Placeholder bundle id `com.opero.app` | Must be verified before store registration |
-| D-019 | Repository `burhanmehar11-cmyk/Opero` already existed (public, empty). GitHub names are case-insensitive, so a separate `opero` repo can't coexist. Work continues in the existing repo; founder decides whether to make it private | Avoid creating external resources without approval |
+| D-019 | Repository `burhanmehar11-cmyk/Opero` already existed (public, empty). GitHub names are case-insensitive, so a separate `opero` repo can't coexist. On 1 Dec 2026 the founder chose to keep it **public** and push there | Founder decision; can be made private any time in GitHub settings |
 | D-020 | Development on branch `claude/determined-keller-9gtzvd` (session branch) | Session constraint; feature-branch + PR workflow documented for later |
 
 ## Assumptions
