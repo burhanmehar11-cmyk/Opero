@@ -5,10 +5,10 @@ import { createDemoWorkspace } from '@/features/workspace/demo';
 import { createTestDb } from '@/test/node-db';
 import { renderWithApp } from '@/test/render';
 
-import Capture from './capture';
-import Customers from './(tabs)/customers';
-import Documents from './(tabs)/documents';
-import Today from './(tabs)/index';
+import Capture from '@/app/capture';
+import Customers from '@/app/(tabs)/customers';
+import Documents from '@/app/(tabs)/documents';
+import Today from '@/app/(tabs)/index';
 
 jest.mock('expo-sqlite', () => ({}));
 jest.mock('expo-notifications', () => ({

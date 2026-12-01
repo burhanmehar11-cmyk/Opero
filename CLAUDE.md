@@ -6,7 +6,7 @@ Read `AGENTS.md` (Expo guidance) and `docs/PROGRESS.md` (current state) first. T
 Expo SDK 58 · React Native 0.88 · React 19.3 · TypeScript 6 · Expo Router (routes in `src/app/`) · expo-sqlite · Zod 4 · date-fns 4 + @date-fns/tz · Jest (jest-expo) · RNTL 14 (async `render`/`fireEvent`).
 
 - Install native packages with `npx expo install <pkg>` (offline here: `EXPO_OFFLINE=1 npx expo install <pkg>`).
-- `src/app` contains routes only. Domain logic lives in `src/features/<feature>/` with colocated `*.test.ts`.
+- `src/app` contains routes only — **never put tests or helpers there** (Expo Router bundles every file in it as a route; CI's bundle job will fail). Domain logic lives in `src/features/<feature>/` with colocated `*.test.ts`.
 - Components use semantic color roles from `useTheme()`; never hard-code hex values outside `src/theme` and `assets/brand/palette.json`.
 
 ## Non-negotiable product rules
