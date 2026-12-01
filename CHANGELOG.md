@@ -16,4 +16,5 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - Email drafts from verified records; keyword search with filters.
 - Backup export/restore, erase-all, capture-history privacy toggle.
 - Plan model with usage display (limits not enforced; purchases not yet available).
+- EAS project and Expo Go preview via EAS Update (`preview` branch).
 - CI: lint, typecheck, tests, production audit and iOS/Android bundling.

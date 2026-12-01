@@ -21,6 +21,7 @@
 | D-017 | Typography: Fraunces (display) + Inter (UI), both SIL OFL | Premium feel; commercially licensed; tabular numerals |
 | D-018 | Placeholder bundle id `com.opero.app` | Must be verified before store registration |
 | D-019 | Repository `burhanmehar11-cmyk/Opero` already existed (public, empty). GitHub names are case-insensitive, so a separate `opero` repo can't coexist. On 1 Dec 2026 the founder chose to keep it **public** and push there | Founder decision; can be made private any time in GitHub settings |
+| D-021 | EAS project `@burhanjaved/opero` (id `d4bddd01-…`); EAS Update with `runtimeVersion.policy = sdkVersion` (`exposdk:58.0.0`) so previews open in Expo Go. `platforms` limited to iOS/Android | Lets the founder test on a phone without a computer. **Switch to `appVersion`/`fingerprint` before the first store or development build** |
 | D-020 | Development on branch `claude/determined-keller-9gtzvd` (session branch) | Session constraint; feature-branch + PR workflow documented for later |
 
 ## Assumptions

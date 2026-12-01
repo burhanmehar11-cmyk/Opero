@@ -13,6 +13,10 @@
       "supportsTablet": true,
       "config": {
         "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "NSSpeechRecognitionUsageDescription": "Opero turns your spoken instruction into text so you can review it before anything is saved. Your device's speech service may process the audio.",
+        "NSMicrophoneUsageDescription": "Opero uses the microphone only while you capture a voice instruction. Audio is not stored by Opero."
       }
     },
     "android": {
@@ -28,6 +32,9 @@
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "web": {
@@ -75,6 +82,27 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "d4bddd01-9824-4b6b-a9f5-575a588df46a"
+      }
+    },
+    "owner": "burhanjaved",
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/d4bddd01-9824-4b6b-a9f5-575a588df46a"
+    },
+    "platforms": [
+      "ios",
+      "android"
+    ]
   }
 }

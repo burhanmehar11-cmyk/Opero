@@ -24,6 +24,14 @@ Scan the QR code with Expo Go (Android) or the Camera app (iOS). Everything exce
 
 On first launch choose **Set up my business**, or **Explore with sample data** for a clearly-labelled demo workspace.
 
+## Preview on your phone (no computer needed)
+
+The latest preview is published with EAS Update to the `preview` branch of `@burhanjaved/opero`. Install **Expo Go**, sign in with the same Expo account, open the **opero** project and choose the `preview` branch — or open the update from the EAS dashboard. To publish a new preview after changes:
+
+```bash
+npx eas-cli@latest update --branch preview --message "describe the change"
+```
+
 ## Scripts
 
 | Command | What it does |
