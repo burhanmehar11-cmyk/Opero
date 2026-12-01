@@ -1,0 +1,36 @@
+# CLAUDE.md — Opero conventions for AI agents and contributors
+
+Read `AGENTS.md` (Expo guidance) and `docs/PROGRESS.md` (current state) first. The master product brief is summarised in `docs/PRODUCT.md`.
+
+## Stack (verify before upgrading — do not trust memory)
+Expo SDK 58 · React Native 0.88 · React 19.3 · TypeScript 6 · Expo Router (routes in `src/app/`) · expo-sqlite · Zod 4 · date-fns 4 + @date-fns/tz · Jest (jest-expo) · RNTL 14 (async `render`/`fireEvent`).
+
+- Install native packages with `npx expo install <pkg>` (offline here: `EXPO_OFFLINE=1 npx expo install <pkg>`).
+- `src/app` contains routes only. Domain logic lives in `src/features/<feature>/` with colocated `*.test.ts`.
+- Components use semantic color roles from `useTheme()`; never hard-code hex values outside `src/theme` and `assets/brand/palette.json`.
+
+## Non-negotiable product rules
+1. **Local-first.** SQLite is the source of truth. Core workflows must work offline and without AI.
+2. **Human approval.** The assistant only proposes allowlisted actions (`src/features/assistant/schema.ts`). Writes happen in `confirmProposal` — one transaction, idempotent. Never add actions that send messages, delete records or mark invoices paid without an explicit product decision.
+3. **Never invent facts.** No guessed emails, phone numbers, tax rates or customer details. Missing data stays empty and is shown as missing.
+4. **Money is integer minor units**; quantities are thousandths; rates are basis points. All totals come from `calculateTotals` in `src/lib/money.ts`. Never compute money with floats.
+5. **Issued documents are immutable.** Correct via duplicate or void/reissue. Numbers are assigned transactionally in `issueDocument`.
+6. **Dates:** instants stored as UTC ISO; document dates as local `YYYY-MM-DD`; "today" uses the workspace time zone.
+7. **No secrets in the repo.** Only `EXPO_PUBLIC_*` values reach the client and must be safe to expose. No paid services, store submissions, cloud resources or live billing without founder approval.
+8. **Don't simulate.** No fake sync, fake purchases, fake metrics or placeholder buttons. If something isn't available, the UI says so.
+
+## Data layer
+- Schema: `src/db/schema.ts`. Add a new migration; never edit a shipped one.
+- Every tenant table has `workspace_id`; composite FKs enforce same-workspace links.
+- Repositories call `emitChange(...tables)` after writes; screens use `useLiveQuery(query, tables, deps)`.
+
+## Before you commit
+```bash
+npm run check
+```
+Also run `npx expo export --platform ios --platform android` when touching native config or imports. Update `docs/PROGRESS.md` and `CHANGELOG.md` for user-visible changes. Commit messages: conventional style (`feat:`, `fix:`, `docs:`, `chore:`, `test:`). Work on feature branches; never force-push shared branches.
+
+## Current state (keep updated)
+- Phase 0–2 complete; Phase 3 assistant complete for the deterministic parser + native speech (speech untested on device).
+- Cloud auth/sync (Supabase), RevenueCat subscriptions and any AI provider are **not implemented** and require founder approval.
+- See `docs/PROGRESS.md` for the F01–F15 matrix and known gaps.
