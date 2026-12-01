@@ -12,20 +12,28 @@ import { futureReminders, setTaskNotificationId, type Task } from '@/features/ta
 
 export const REMINDER_CHANNEL = 'reminders';
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
+/** Call once at startup: show reminders as banners while the app is open. */
+export function initNotifications(): void {
+  try {
+    Notifications.setNotificationHandler({
+      handleNotification: async () => ({
+        shouldShowBanner: true,
+        shouldShowList: true,
+        shouldPlaySound: true,
+        shouldSetBadge: false,
+      }),
+    });
+  } catch {
+    // Notifications unavailable in this environment.
+  }
+}
 
 export type PermissionState = 'granted' | 'denied' | 'undetermined';
 
 export async function reminderPermission(): Promise<PermissionState> {
   try {
     const p = await Notifications.getPermissionsAsync();
+    // eslint-disable-next-line import/namespace -- enum is re-exported via `export *`, which the lint resolver can't follow
     if (p.granted || p.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL) return 'granted';
     return p.canAskAgain ? 'undetermined' : 'denied';
   } catch {
@@ -47,6 +55,7 @@ async function ensureChannel() {
   if (Platform.OS !== 'android') return;
   await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL, {
     name: 'Task reminders',
+    // eslint-disable-next-line import/namespace -- see above
     importance: Notifications.AndroidImportance.HIGH,
     description: 'Reminders you set on tasks in Opero',
   });

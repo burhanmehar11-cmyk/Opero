@@ -154,6 +154,19 @@ const LIST_SELECT = `
 
 export type DocumentFilter = 'all' | 'draft' | 'open' | 'overdue' | 'paid' | 'accepted' | 'closed';
 
+export function matchesFilter(d: DocumentListItem, filter: DocumentFilter, today: LocalDate): boolean {
+  const s = deriveState(d, today);
+  switch (filter) {
+    case 'all': return true;
+    case 'draft': return d.status === 'draft';
+    case 'open': return d.type === 'invoice' ? s.isOpen : (d.status === 'issued' || d.status === 'sent') && !s.isExpired;
+    case 'overdue': return s.isOverdue;
+    case 'paid': return s.displayStatus === 'paid';
+    case 'accepted': return d.status === 'accepted';
+    case 'closed': return ['void', 'declined', 'paid', 'expired', 'accepted'].includes(s.displayStatus);
+  }
+}
+
 export async function listDocuments(
   db: Db,
   workspaceId: string,
@@ -174,18 +187,7 @@ export async function listDocuments(
     params,
   );
   const filter = opts.filter ?? 'all';
-  const filtered = rows.filter((r) => {
-    const s = deriveState(r, opts.today);
-    switch (filter) {
-      case 'all': return true;
-      case 'draft': return r.status === 'draft';
-      case 'open': return r.type === 'invoice' ? s.isOpen : (r.status === 'issued' || r.status === 'sent') && !s.isExpired;
-      case 'overdue': return s.isOverdue;
-      case 'paid': return s.displayStatus === 'paid';
-      case 'accepted': return r.status === 'accepted';
-      case 'closed': return ['void', 'declined', 'paid', 'expired', 'accepted'].includes(s.displayStatus);
-    }
-  });
+  const filtered = rows.filter((r) => matchesFilter(r, filter, opts.today));
   return opts.limit ? filtered.slice(0, opts.limit) : filtered;
 }
 

@@ -1,0 +1,90 @@
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+
+import { Button } from '@/components/button';
+import { Card } from '@/components/card';
+import { Screen } from '@/components/screen';
+import { Text } from '@/components/text';
+import { TextField } from '@/components/text-field';
+import { addItem, removeItem, updateItem, type DocumentItem } from '@/features/documents/repo';
+import { useAction } from '@/hooks/use-action';
+import { confirm } from '@/lib/confirm';
+import { formatMoney, formatQuantity, formatRateBp, lineAmount, minorToMajorString, parseMoneyInput, parseQuantityInput, parseRateInput } from '@/lib/money';
+import { useDb } from '@/providers/database-provider';
+import { useWorkspace } from '@/providers/workspace-provider';
+import { space } from '@/theme/tokens';
+
+export default function ItemEditor() {
+  const { documentId, itemId } = useLocalSearchParams<{ documentId: string; itemId?: string }>();
+  const db = useDb();
+  const ws = useWorkspace();
+  const [currency, setCurrency] = useState(ws.currency);
+  const [description, setDescription] = useState('');
+  const [qty, setQty] = useState('1');
+  const [price, setPrice] = useState('');
+  const [tax, setTax] = useState(ws.default_tax_rate_bp ? formatRateBp(ws.default_tax_rate_bp).replace('%', '') : '');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    db.get<{ currency: string }>('SELECT currency FROM documents WHERE id = ?', [documentId]).then((d) => d && setCurrency(d.currency));
+    if (!itemId) return;
+    db.get<DocumentItem>('SELECT * FROM document_items WHERE id = ?', [itemId]).then((it) => {
+      if (!it) return;
+      db.get<{ currency: string }>('SELECT currency FROM documents WHERE id = ?', [it.document_id]).then((d) => {
+        const cur = d?.currency ?? ws.currency;
+        setDescription(it.description);
+        setQty(formatQuantity(it.quantity_milli));
+        setPrice(minorToMajorString(it.unit_price_minor, cur));
+        setTax(it.tax_rate_bp ? formatRateBp(it.tax_rate_bp).replace('%', '') : '');
+      });
+    });
+  }, [db, documentId, itemId, ws.currency]);
+
+  const q = parseQuantityInput(qty);
+  const p = price.trim() ? parseMoneyInput(price, currency) : null;
+  const preview = q !== null && p !== null ? lineAmount(q, p) : null;
+
+  const [save, saving] = useAction(async () => {
+    const next: Record<string, string> = {};
+    if (!description.trim()) next.description = 'Describe the item';
+    if (q === null || q <= 0) next.qty = 'Up to 3 decimals, more than 0';
+    if (p === null || p < 0) next.price = 'Enter a price';
+    const t = tax.trim() ? parseRateInput(tax) : 0;
+    if (t === null) next.tax = '0–100';
+    setErrors(next);
+    if (Object.keys(next).length) return;
+    const input = { description, quantity_milli: q!, unit_price_minor: p!, tax_rate_bp: t! };
+    if (itemId) await updateItem(db, ws.id, itemId, input);
+    else await addItem(db, ws.id, documentId, input, ws.default_tax_rate_bp);
+    router.back();
+  });
+
+  const [remove] = useAction(async () => {
+    if (!itemId) return;
+    if (!(await confirm({ title: 'Remove this line?', confirmLabel: 'Remove', destructive: true }))) return;
+    await removeItem(db, ws.id, itemId);
+    router.back();
+  });
+
+  return (
+    <Screen footer={
+      <>
+        <Button title={itemId ? 'Save line' : 'Add line'} size="lg" fullWidth loading={saving} onPress={save} />
+        {itemId ? <Button title="Remove line" variant="ghost" fullWidth onPress={remove} /> : null}
+      </>
+    }>
+      <Stack.Screen options={{ title: itemId ? 'Edit line item' : 'New line item' }} />
+      <TextField label="Description" value={description} onChangeText={setDescription} multiline autoFocus={!itemId} error={errors.description} placeholder="e.g. Website design — 5 pages" />
+      <View style={{ flexDirection: 'row', gap: space.md }}>
+        <View style={{ flex: 1 }}><TextField label="Quantity" value={qty} onChangeText={setQty} keyboardType="decimal-pad" error={errors.qty} /></View>
+        <View style={{ flex: 1.4 }}><TextField label={`Unit price (${currency})`} value={price} onChangeText={setPrice} keyboardType="decimal-pad" error={errors.price} placeholder="0.00" /></View>
+      </View>
+      <TextField label="Tax %" optional value={tax} onChangeText={setTax} keyboardType="decimal-pad" error={errors.tax} hint="Applied to this line after any discount" />
+      <Card style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text variant="callout" color="textMuted">Line amount (before tax)</Text>
+        <Text variant="heading" tabular>{preview !== null ? formatMoney(preview, currency, ws.locale) : '—'}</Text>
+      </Card>
+    </Screen>
+  );
+}

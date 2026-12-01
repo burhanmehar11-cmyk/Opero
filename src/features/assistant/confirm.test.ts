@@ -4,7 +4,7 @@ import { listTasks } from '@/features/tasks/repo';
 import { createTestDb } from '@/test/node-db';
 import { makeWorkspace, TODAY } from '@/test/fixtures';
 
-import { confirmProposal, listAssistantHistory } from './confirm';
+import { confirmProposal, listAssistantHistory, undoCapture } from './confirm';
 import { parseInstruction } from './parser';
 import { parseWithProviders, type AssistantProvider } from './provider';
 import { chooseCandidate, resolveProposal } from './resolve';
@@ -78,7 +78,6 @@ describe('resolve + confirm', () => {
   it('rejects tampered proposals with unknown actions', async () => {
     const { db, ws } = await setup();
     const bad = { version: 1, intent: 'x', actions: [{ type: 'mark_paid', id: 'x' }], missing_fields: [], clarification_question: null, assumptions: [], source_record_ids: [] };
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await expect(confirmProposal(db, ws, { idempotencyKey: 't', inputText: '', source: 'text', proposal: bad as any, storeInput: false, today: TODAY })).rejects.toThrow(/invalid/);
   });
 
@@ -110,5 +109,20 @@ describe('provider fallback', () => {
     const r = await parseWithProviders('Add Sarah from Acme', ctx, null);
     expect(r.fallbackReason).toBeNull();
     expect(r.proposal.actions[0]?.type).toBe('create_customer');
+  });
+});
+
+describe('undo', () => {
+  it('removes everything a capture created', async () => {
+    const db = await createTestDb();
+    const ws = await makeWorkspace(db);
+    const ctx = { currency: ws.currency, timezone: ws.timezone, now: NOW };
+    const { proposal } = await resolveProposal(db, ws.id, parseInstruction('Create a quote for John for website design, $500, and remind me Friday at 10', ctx));
+    const r = await confirmProposal(db, ws, { idempotencyKey: 'u', inputText: 'x', source: 'text', proposal, storeInput: true, today: TODAY });
+    const out = await undoCapture(db, ws, r.requestId, r.created);
+    expect(out.kept).toEqual([]);
+    expect(await listCustomers(db, ws.id)).toHaveLength(0);
+    expect(await listDocuments(db, ws.id, { today: TODAY })).toHaveLength(0);
+    expect(await listTasks(db, ws.id, 'all', { now: NOW.toISOString() })).toHaveLength(0);
   });
 });

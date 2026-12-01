@@ -1,13 +1,14 @@
 import * as Haptics from 'expo-haptics';
 import { ActivityIndicator, Pressable, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 
+import { brandColors } from '@/theme/palette';
 import { useTheme } from '@/theme/theme-provider';
 import { radius, space, touchTarget } from '@/theme/tokens';
 
 import { Icon, type IconName } from './icon';
 import { Text } from './text';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'accent';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'accent' | 'inverse';
 
 export interface ButtonProps extends Omit<PressableProps, 'children' | 'style'> {
   title: string;
@@ -28,7 +29,10 @@ export function Button({ title, variant = 'primary', size = 'md', icon, loading,
     secondary: { bg: colors.surface, fg: 'text' as const, border: colors.borderStrong },
     ghost: { bg: 'transparent', fg: 'primary' as const, border: 'transparent' },
     danger: { bg: colors.dangerSoft, fg: 'danger' as const, border: colors.dangerSoft },
-  }[variant];
+    // For use on brand-colored (dark spruce) surfaces in either theme.
+    inverse: { bg: 'rgba(247,245,240,0.10)', fg: 'text' as const, border: 'rgba(247,245,240,0.22)', raw: brandColors.paper },
+  }[variant] as { bg: string; fg: 'onPrimary' | 'onAccent' | 'text' | 'primary' | 'danger'; border: string; raw?: string };
+  const fgColor = palette.raw ?? colors[palette.fg];
   const height = size === 'lg' ? 56 : size === 'sm' ? 40 : touchTarget;
   const isDisabled = disabled || loading;
   return (
@@ -57,11 +61,11 @@ export function Button({ title, variant = 'primary', size = 'md', icon, loading,
       {...rest}
     >
       {loading ? (
-        <ActivityIndicator color={colors[palette.fg]} />
+        <ActivityIndicator color={fgColor} />
       ) : (
         <View style={styles.row}>
-          {icon && <Icon name={icon} size={size === 'sm' ? 16 : 19} color={palette.fg} />}
-          <Text variant={size === 'sm' ? 'subheading' : 'bodyStrong'} color={palette.fg} numberOfLines={1}>
+          {icon && <Icon name={icon} size={size === 'sm' ? 16 : 19} color={palette.fg} rawColor={palette.raw} />}
+          <Text variant={size === 'sm' ? 'subheading' : 'bodyStrong'} color={palette.fg} style={palette.raw ? { color: palette.raw } : undefined} numberOfLines={1}>
             {title}
           </Text>
         </View>

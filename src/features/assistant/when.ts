@@ -1,4 +1,4 @@
-import { addDaysLocal, parseLocalDate, todayLocal, weekdayOf, WEEKDAYS, zonedInstant, zonedParts, type LocalDate } from '@/lib/dates';
+import { addDaysLocal, parseLocalDate, todayLocal, weekdayOf, WEEKDAYS, zonedInstant, type LocalDate } from '@/lib/dates';
 
 /**
  * Deterministic date/time extraction for capture text, evaluated in the workspace time zone.

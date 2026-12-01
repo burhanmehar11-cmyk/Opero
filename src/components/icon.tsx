@@ -6,7 +6,7 @@ import { useTheme } from '@/theme/theme-provider';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
-export function Icon({ name, size = 22, color = 'text' }: { name: IconName; size?: number; color?: keyof ColorRoles }) {
+export function Icon({ name, size = 22, color = 'text', rawColor }: { name: IconName; size?: number; color?: keyof ColorRoles; rawColor?: string }) {
   const { colors } = useTheme();
-  return <Ionicons name={name} size={size} color={colors[color]} accessible={false} importantForAccessibility="no" />;
+  return <Ionicons name={name} size={size} color={rawColor ?? colors[color]} accessible={false} importantForAccessibility="no" />;
 }

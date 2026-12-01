@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { openDatabase } from '@/db/client';
 import type { Db } from '@/db/types';
 
-const DbContext = createContext<Db | null>(null);
+export const DbContext = createContext<Db | null>(null);
 
 export function DatabaseProvider({ children, fallback, onError }: { children: ReactNode; fallback: ReactNode; onError: (e: Error) => ReactNode }) {
   const [db, setDb] = useState<Db | null>(null);

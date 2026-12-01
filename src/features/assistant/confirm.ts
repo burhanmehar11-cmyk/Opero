@@ -189,3 +189,48 @@ export async function clearAssistantHistory(db: Db, workspaceId: string): Promis
   await db.run('DELETE FROM assistant_requests WHERE workspace_id = ?', [workspaceId]);
   emitChange('assistant_requests');
 }
+
+/**
+ * Undoes a just-confirmed capture where it is safe: removes the created tasks, notes and
+ * still-draft documents, and created customers that have nothing else attached. Issued
+ * documents are never deleted. Returns notification ids to cancel and anything kept.
+ */
+export async function undoCapture(db: Db, ws: Workspace, requestId: string, created: CreatedRecord[]): Promise<{ notificationIds: string[]; kept: string[] }> {
+  const notificationIds: string[] = [];
+  const kept: string[] = [];
+  await db.transaction(async (tx) => {
+    for (const r of created.filter((c) => c.type === 'task')) {
+      const t = await tx.get<{ notification_id: string | null }>('SELECT notification_id FROM tasks WHERE id = ? AND workspace_id = ?', [r.id, ws.id]);
+      if (t?.notification_id) notificationIds.push(t.notification_id);
+      await tx.run('DELETE FROM tasks WHERE id = ? AND workspace_id = ?', [r.id, ws.id]);
+    }
+    for (const r of created.filter((c) => c.type === 'note')) {
+      await tx.run('DELETE FROM customer_notes WHERE id = ? AND workspace_id = ?', [r.id, ws.id]);
+    }
+    for (const r of created.filter((c) => c.type === 'quote' || c.type === 'invoice')) {
+      const d = await tx.get<{ status: string }>('SELECT status FROM documents WHERE id = ? AND workspace_id = ?', [r.id, ws.id]);
+      if (!d) continue;
+      if (d.status !== 'draft') {
+        kept.push(r.label);
+        continue;
+      }
+      await tx.run('UPDATE tasks SET document_id = NULL WHERE document_id = ?', [r.id]);
+      await tx.run('DELETE FROM documents WHERE id = ?', [r.id]);
+    }
+    for (const r of created.filter((c) => c.type === 'customer')) {
+      const deps = await tx.get<{ n: number }>(
+        `SELECT (SELECT COUNT(*) FROM documents WHERE customer_id = ?) + (SELECT COUNT(*) FROM tasks WHERE customer_id = ?) + (SELECT COUNT(*) FROM customer_notes WHERE customer_id = ?) AS n`,
+        [r.id, r.id, r.id],
+      );
+      if ((deps?.n ?? 0) > 0) {
+        kept.push(r.label);
+        continue;
+      }
+      await tx.run('DELETE FROM customers WHERE id = ? AND workspace_id = ?', [r.id, ws.id]);
+    }
+    await tx.run("UPDATE assistant_requests SET status = 'cancelled' WHERE id = ? AND workspace_id = ?", [requestId, ws.id]);
+    await logActivity(tx, { workspaceId: ws.id, entityType: 'assistant', entityId: requestId, kind: 'assistant.undone', summary: 'Capture undone' });
+  });
+  emitChange('customers', 'tasks', 'documents', 'document_items', 'customer_notes', 'assistant_requests', 'activity_events');
+  return { notificationIds, kept };
+}
