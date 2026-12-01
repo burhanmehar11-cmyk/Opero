@@ -1,0 +1,198 @@
+/**
+ * Local SQLite schema. Each migration runs once, in order, inside a transaction, and
+ * PRAGMA user_version records progress. Never edit a shipped migration — add a new one.
+ *
+ * Conventions: TEXT UUID primary keys, workspace_id on tenant-owned rows, UTC ISO
+ * timestamps, money as INTEGER minor units, quantities as INTEGER thousandths, rates as
+ * INTEGER basis points. Composite foreign keys (workspace_id, x_id) enforce that related
+ * rows belong to the same workspace.
+ */
+export const MIGRATIONS: string[] = [
+  /* 1 — initial schema */ `
+CREATE TABLE workspaces (
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+  business_type TEXT,
+  owner_name TEXT,
+  currency TEXT NOT NULL CHECK (length(currency) = 3),
+  locale TEXT NOT NULL,
+  timezone TEXT NOT NULL,
+  email TEXT,
+  phone TEXT,
+  address TEXT,
+  tax_id TEXT,
+  default_tax_rate_bp INTEGER NOT NULL DEFAULT 0 CHECK (default_tax_rate_bp BETWEEN 0 AND 10000),
+  payment_terms_days INTEGER NOT NULL DEFAULT 14 CHECK (payment_terms_days BETWEEN 0 AND 365),
+  quote_validity_days INTEGER NOT NULL DEFAULT 30 CHECK (quote_validity_days BETWEEN 0 AND 365),
+  payment_instructions TEXT,
+  document_footer TEXT,
+  logo_uri TEXT,
+  is_demo INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE customers (
+  id TEXT PRIMARY KEY NOT NULL,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+  company TEXT,
+  email TEXT,
+  phone TEXT,
+  address TEXT,
+  archived_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (workspace_id, id)
+);
+CREATE INDEX customers_ws_name ON customers (workspace_id, archived_at, name COLLATE NOCASE);
+
+CREATE TABLE customer_notes (
+  id TEXT PRIMARY KEY NOT NULL,
+  workspace_id TEXT NOT NULL,
+  customer_id TEXT NOT NULL,
+  body TEXT NOT NULL CHECK (length(trim(body)) > 0),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (workspace_id, customer_id) REFERENCES customers (workspace_id, id) ON DELETE CASCADE
+);
+CREATE INDEX customer_notes_customer ON customer_notes (customer_id, created_at);
+
+CREATE TABLE documents (
+  id TEXT PRIMARY KEY NOT NULL,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  type TEXT NOT NULL CHECK (type IN ('quote', 'invoice')),
+  number TEXT,
+  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'issued', 'sent', 'accepted', 'declined', 'void')),
+  customer_id TEXT,
+  currency TEXT NOT NULL CHECK (length(currency) = 3),
+  title TEXT,
+  issue_date TEXT NOT NULL,
+  due_date TEXT,
+  discount_type TEXT NOT NULL DEFAULT 'none' CHECK (discount_type IN ('none', 'percent', 'amount')),
+  discount_value INTEGER NOT NULL DEFAULT 0 CHECK (discount_value >= 0),
+  notes TEXT,
+  payment_instructions TEXT,
+  business_snapshot TEXT,
+  customer_snapshot TEXT,
+  subtotal_minor INTEGER NOT NULL DEFAULT 0,
+  discount_minor INTEGER NOT NULL DEFAULT 0,
+  tax_minor INTEGER NOT NULL DEFAULT 0,
+  total_minor INTEGER NOT NULL DEFAULT 0,
+  source_quote_id TEXT REFERENCES documents(id) ON DELETE SET NULL,
+  issued_at TEXT,
+  sent_at TEXT,
+  decided_at TEXT,
+  voided_at TEXT,
+  void_reason TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (workspace_id, id),
+  UNIQUE (workspace_id, type, number),
+  FOREIGN KEY (workspace_id, customer_id) REFERENCES customers (workspace_id, id) ON DELETE RESTRICT,
+  CHECK (status = 'draft' OR number IS NOT NULL),
+  CHECK (type = 'quote' OR status NOT IN ('accepted', 'declined'))
+);
+-- A quote converts to at most one invoice.
+CREATE UNIQUE INDEX documents_source_quote ON documents (source_quote_id) WHERE source_quote_id IS NOT NULL;
+CREATE INDEX documents_ws_type_status ON documents (workspace_id, type, status, issue_date);
+CREATE INDEX documents_customer ON documents (customer_id);
+
+CREATE TABLE document_items (
+  id TEXT PRIMARY KEY NOT NULL,
+  workspace_id TEXT NOT NULL,
+  document_id TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  description TEXT NOT NULL,
+  quantity_milli INTEGER NOT NULL CHECK (quantity_milli > 0),
+  unit_price_minor INTEGER NOT NULL CHECK (unit_price_minor >= 0),
+  tax_rate_bp INTEGER NOT NULL DEFAULT 0 CHECK (tax_rate_bp BETWEEN 0 AND 10000),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (workspace_id, document_id) REFERENCES documents (workspace_id, id) ON DELETE CASCADE
+);
+CREATE INDEX document_items_doc ON document_items (document_id, position);
+
+CREATE TABLE payment_records (
+  id TEXT PRIMARY KEY NOT NULL,
+  workspace_id TEXT NOT NULL,
+  document_id TEXT NOT NULL,
+  amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+  paid_on TEXT NOT NULL,
+  method TEXT,
+  reference TEXT,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (workspace_id, document_id) REFERENCES documents (workspace_id, id) ON DELETE CASCADE
+);
+CREATE INDEX payment_records_doc ON payment_records (document_id);
+
+CREATE TABLE document_counters (
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  type TEXT NOT NULL CHECK (type IN ('quote', 'invoice')),
+  prefix TEXT NOT NULL,
+  next_number INTEGER NOT NULL DEFAULT 1 CHECK (next_number > 0),
+  PRIMARY KEY (workspace_id, type)
+);
+
+CREATE TABLE tasks (
+  id TEXT PRIMARY KEY NOT NULL,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  customer_id TEXT,
+  document_id TEXT,
+  title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+  notes TEXT,
+  priority TEXT NOT NULL DEFAULT 'normal' CHECK (priority IN ('low', 'normal', 'high')),
+  due_at TEXT,
+  reminder_at TEXT,
+  notification_id TEXT,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'done')),
+  completed_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  FOREIGN KEY (workspace_id, customer_id) REFERENCES customers (workspace_id, id) ON DELETE CASCADE,
+  -- Repositories clear document_id before deleting a draft (SET NULL would also null workspace_id).
+  FOREIGN KEY (workspace_id, document_id) REFERENCES documents (workspace_id, id)
+);
+CREATE INDEX tasks_ws_status_due ON tasks (workspace_id, status, due_at);
+CREATE INDEX tasks_customer ON tasks (customer_id);
+
+CREATE TABLE activity_events (
+  id TEXT PRIMARY KEY NOT NULL,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  entity_type TEXT NOT NULL CHECK (entity_type IN ('customer', 'task', 'document', 'note', 'payment', 'assistant')),
+  entity_id TEXT NOT NULL,
+  customer_id TEXT REFERENCES customers(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX activity_ws_created ON activity_events (workspace_id, created_at DESC);
+CREATE INDEX activity_customer ON activity_events (customer_id, created_at DESC);
+
+CREATE TABLE assistant_requests (
+  id TEXT PRIMARY KEY NOT NULL,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  idempotency_key TEXT NOT NULL UNIQUE,
+  source TEXT NOT NULL CHECK (source IN ('text', 'voice')),
+  input_text TEXT NOT NULL,
+  parser TEXT NOT NULL,
+  proposal_json TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('proposed', 'confirmed', 'cancelled')),
+  result_json TEXT,
+  created_at TEXT NOT NULL,
+  confirmed_at TEXT
+);
+CREATE INDEX assistant_requests_ws ON assistant_requests (workspace_id, created_at DESC);
+
+CREATE TABLE app_settings (
+  key TEXT PRIMARY KEY NOT NULL,
+  value TEXT NOT NULL
+);
+`,
+];
+
+export const SCHEMA_VERSION = MIGRATIONS.length;
+
+/** Connection-level pragmas, applied every time a connection opens. */
+export const CONNECTION_PRAGMAS = `PRAGMA foreign_keys = ON;`;

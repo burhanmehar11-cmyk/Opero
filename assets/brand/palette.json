@@ -1,0 +1,11 @@
+{
+  "$comment": "Canonical Opero brand colors. Consumed by src/theme and scripts/brand/build-brand.mjs. Change here, then run `npm run brand`.",
+  "spruce": "#1D5C4C",
+  "spruceDeep": "#133F34",
+  "spruceInk": "#0E2A23",
+  "mint": "#6FC2A4",
+  "signal": "#F0A23B",
+  "ink": "#14201C",
+  "paper": "#F7F5F0",
+  "night": "#0C1311"
+}
