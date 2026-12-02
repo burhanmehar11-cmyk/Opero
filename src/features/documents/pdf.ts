@@ -2,6 +2,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 
+import { stampPageNumbers } from './pdf-pages';
 import { renderDocumentHtml, type PdfContext } from './pdf-html';
 import { typeLabel } from './repo';
 
@@ -22,7 +23,16 @@ async function logoDataUri(uri: string | null | undefined): Promise<string | nul
 export async function createPdf(ctx: Omit<PdfContext, 'logoDataUri'>): Promise<string> {
   const html = renderDocumentHtml({ ...ctx, logoDataUri: await logoDataUri(ctx.business.logo_uri) });
   const size = ctx.paper === 'Letter' ? { width: 612, height: 792 } : { width: 595, height: 842 };
-  const { uri } = await Print.printToFileAsync({ html, ...size });
+  const { uri, base64 } = await Print.printToFileAsync({ html, ...size, base64: true });
+  // Add "Page X of Y" footers; fall back to the unnumbered file if stamping fails.
+  try {
+    if (base64) {
+      const ref = `${typeLabel(ctx.doc.type)} ${ctx.doc.number ?? 'Draft'}`;
+      new File(uri).write(await stampPageNumbers(base64, ref));
+    }
+  } catch {
+    // keep the original PDF
+  }
   // Give the file a human-friendly name for the share sheet.
   const name = `${typeLabel(ctx.doc.type)}-${(ctx.doc.number ?? 'Draft').replace(/[^\w-]+/g, '_')}.pdf`;
   try {

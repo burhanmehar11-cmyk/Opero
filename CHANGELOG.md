@@ -12,6 +12,8 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - Quote/invoice editor with live summary and inline fixes; issued view with balance-due card, breakdown, payment history and state-driven primary action; in-app white-paper PDF preview.
 - Customer page with balance per currency, next commitment, documents and dated history.
 ### Added
+- PDF footers: “Page X of Y” with the document number on every page (pdf-lib, offline).
+- docs/BILLING.md: Paddle plan with current App Store / Google Play rules.
 - Payment reversals with reasons (audit trail kept); idempotent issue, conversion and payments.
 - Monthly usage ledger in the business time zone; contextual paywall and Billing (purchases disabled until the store is connected); Data & backup with dry-run restore preview and last-export tracking.
 - Settings: business profile, documents & numbering (paper size), currency & time zone & format, appearance (theme, haptics), reminders (default lead time, default time), capture & voice, privacy, help & diagnostics, terms & licences, about.

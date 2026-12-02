@@ -11,7 +11,7 @@ _Last updated: 2 Dec 2026 — v0.2.0, premium ledger UI (premium build guide)._
 ## Commands run (2 Dec 2026)
 | Command | Result |
 |---|---|
-| `npx jest --ci` | 14 suites, **163 tests passed** |
+| `npx jest --ci` | 15 suites, **164 tests passed** |
 | `npx tsc --noEmit` | clean |
 | `npx eslint src` | clean |
 | `npx expo export --platform ios --platform android` | both Hermes bundles built (4.4 MB each) |
@@ -29,7 +29,7 @@ _Last updated: 2 Dec 2026 — v0.2.0, premium ledger UI (premium build guide)._
 | F05 Tasks | 🟡 | `app/tasks/*`, `features/notifications` | Snooze/complete/notification-id tests; DST date tests | Notification tap + delivery on device |
 | F06 Quotes | ✅ | `app/documents/[id].tsx` | Issue once (same number on repeat), convert once (repeat reopens), accept/decline/void tests | — |
 | F07 Invoices | ✅ | `app/documents/[id].tsx`, `payment.tsx` | Partial/full payment, overpayment rejected, double-tap payment recorded once, reversal with reason, void blocked until reversed | — |
-| F08 PDF | 🟡 | `features/documents/pdf-html.ts`, `pdf.ts`, `app/documents/preview.tsx` | 48-line invoice rendered to 4 A4 pages in Chromium; A4/Letter; draft watermark | expo-print on device; page numbers not rendered (WebKit print lacks `@page` margin boxes) |
+| F08 PDF | 🟡 | `features/documents/pdf-html.ts`, `pdf.ts`, `app/documents/preview.tsx` | 48-line invoice rendered to 4 A4 pages in Chromium; A4/Letter; draft watermark | expo-print on device. Page numbers now stamped with pdf-lib (“Invoice INV-0042 - Page 3 of 4”), verified on a 4-page Chromium PDF |
 | F09 Follow-ups | ✅ | `app/email.tsx` | Reminder uses actual remaining balance; copy/share; no sending | — |
 | F10 Memory | ✅ | `app/search.tsx`, `features/search` | Results link to real records; capture search preview | — |
 | F11 Settings | ✅ | `app/settings/*` | Business, documents & numbering, region, appearance, reminders, capture, billing, data, privacy, help, legal, about; defaults never change issued snapshots (test) | — |
@@ -41,7 +41,7 @@ _Last updated: 2 Dec 2026 — v0.2.0, premium ledger UI (premium build guide)._
 ## Untested / founder input needed
 - **Device evidence** (small-phone screenshots in both themes, VoiceOver/TalkBack order, largest text, Reduce Motion): needs a device or an EAS cloud simulator session (billed — approval needed).
 - **Voice, notifications, share sheet, image/document pickers**: native behaviour; voice needs a development build (EAS build credits — approval needed).
-- **Purchases**: RevenueCat project, App Store Connect / Play Console products and sandbox testers.
+- **Purchases**: founder chose Paddle — see docs/BILLING.md (US link-out via Paddle + native IAP elsewhere, RevenueCat as entitlement source). Needs Paddle/RevenueCat/store accounts and approval.
 - **Name/trademark clearance and bundle id** before store registration.
 
 ## Next slice

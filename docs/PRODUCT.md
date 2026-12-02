@@ -32,6 +32,14 @@ Sources: [VoiceInvoicer (App Store)](https://apps.apple.com/app/id6759246463), [
 
 Original workflows: the capture → preview → confirm → receipt/undo loop, follow-up tasks auto-linked to the document drafted in the same sentence, and the "Needs attention" Today view. No competitor assets, copy or screens were referenced.
 
+### Update — 2 Dec 2026 (pricing signals via web search)
+Direct page fetches from this build environment are blocked, so these come from search results (vendor pages and review sites); figures conflict by region and date.
+- **Voice invoicing apps** ("Voiczer" did not surface in search; the founder's guide cites voiczer.com — not independently verified): VoiceInvoicer shows a free tier of 3 invoices/month and Pro around $9.99/month or $59.99–79.99/year; it has a *transcript preview before the invoice is generated*. Voice Invoice for Contractors: free 3/month with watermark, $7.99/month. [VoiceInvoicer](https://apps.apple.com/us/app/voiceinvoicer-ai-invoice/id6759246463) · [Voice Invoice for Contractors](https://apps.apple.com/us/app/voice-invoice-for-contractors/id6752118858)
+- **Joist**: Basics ~$8–10/month, Pro ~$14–17/month, Elite ~$27–34/month; single-user estimates/invoices/payments. [PricingSaaS](https://pricingsaas.com/companies/joist) · [Capterra](https://capterra.com/p/230138/Joist/pricing/)
+- **Jobber**: Core from ~$21–49/month depending on region/billing; Connect/Grow ~$89–199/month. [G2](https://www.g2.com/products/jobber/pricing) · [Jobber CA](https://www.getjobber.com/ca/pricing/)
+- **Cora (heycora.in)**: Voice-to-Scope advertised as free forever (1,000 monthly operations, INR pricing with GST); paid tiers not found. [Voice-to-Scope](https://heycora.in/features/voice-to-scope/)
+- **Implication for Opero:** a $14.99/month Pro sits above voice-invoice apps (~$8–10) and at Joist Pro level. Opero must justify it with the compound capture → review → quote + follow-up loop, exact money and offline reliability; consider testing a lower monthly price or an annual-first offer.
+
 ## Name check (not legal clearance)
 - App Store / Google Play search (via web search, 1 Dec 2026): no app named exactly "Opero" found. Nearby marks: **Opera** (browser, Opera Norway AS — large, well-known brand; phonetic similarity is a real risk to evaluate), **Opervo** (Google Play developer, purpose unknown).
 - Trademark databases (USPTO, UKIPO, EUIPO) and domains were **not** searched — the build environment cannot reach them. **Founder action:** run a professional trademark search in classes 9 and 42 (and 35/36 if relevant) in the US, UK and EU, and check domain availability, before registering bundle IDs or spending on brand.
