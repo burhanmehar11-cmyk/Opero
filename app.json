@@ -10,7 +10,7 @@
     "backgroundColor": "#F7F5F0",
     "ios": {
       "bundleIdentifier": "com.opero.app",
-      "supportsTablet": true,
+      "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false
       },
@@ -60,7 +60,8 @@
       [
         "expo-notifications",
         {
-          "color": "#1D5C4C"
+          "color": "#0D6150",
+          "icon": "./assets/images/notification-icon.png"
         }
       ],
       "expo-localization",

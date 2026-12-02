@@ -260,6 +260,8 @@ await Promise.all([
   png('assets/brand/svg/splash-icon.svg', 'assets/images/splash-icon.png', 1024),
   png('assets/brand/svg/splash-icon-dark.svg', 'assets/images/splash-icon-dark.png', 1024),
   png('assets/brand/svg/app-icon-master.svg', 'assets/images/favicon.png', 48, { flatten: palette.spruceDeep }),
+  // Android status-bar notification icon: white silhouette on transparent.
+  png('assets/brand/svg/opero-symbol-mono-light.svg', 'assets/images/notification-icon.png', 96),
   // store + previews
   png('assets/brand/svg/app-icon-master.svg', 'assets/brand/png/app-store-icon-1024.png', 1024, { flatten: palette.spruceDeep }),
   png('assets/brand/svg/app-icon-master.svg', 'assets/brand/png/play-store-icon-512.png', 512, { flatten: palette.spruceDeep }),

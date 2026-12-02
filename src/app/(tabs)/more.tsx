@@ -7,7 +7,7 @@ import { LedgerRow, PageHeader, SectionTitle } from '@/components/ledger';
 import { Wordmark } from '@/components/logo';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
-import { getUsage, PLANS } from '@/features/billing/plans';
+import { getUsage, PLANS, PURCHASES_AVAILABLE } from '@/features/billing/plans';
 import { reminderPermission, type PermissionState } from '@/features/notifications/reminders';
 import { useLiveQuery } from '@/hooks/use-live-query';
 import { formatInstant } from '@/lib/dates';
@@ -68,8 +68,8 @@ export default function More() {
         <SectionTitle title="Account" />
         <LedgerRow
           icon="star-outline"
-          title="Billing"
-          meta={u ? `${plan.name} · ${u.issuedThisMonth} issued this month · ${u.activeCustomers} customers` : plan.name}
+          title={PURCHASES_AVAILABLE ? 'Billing' : 'Plan & usage'}
+          meta={u ? `${PURCHASES_AVAILABLE ? plan.name : 'Beta'} · ${u.issuedThisMonth} issued this month · ${u.activeCustomers} customers` : plan.name}
           onPress={() => router.push('/settings/billing')}
         />
         <LedgerRow

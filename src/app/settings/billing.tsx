@@ -4,7 +4,7 @@ import { Alert, View } from 'react-native';
 import { HeaderAction, HeroCard, LedgerRow, PageHeader, SectionTitle, SummaryRow, TextLink } from '@/components/ledger';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
-import { ENFORCE_LIMITS, getUsage, PLANS } from '@/features/billing/plans';
+import { ENFORCE_LIMITS, getUsage, PLANS, PURCHASES_AVAILABLE } from '@/features/billing/plans';
 import { openManageSubscriptions, restorePurchases, STORE_NAME } from '@/features/billing/store';
 import { useAction } from '@/hooks/use-action';
 import { useLiveQuery } from '@/hooks/use-live-query';
@@ -30,10 +30,11 @@ export default function Billing() {
   return (
     <Screen>
       <Stack.Screen options={{ headerRight: () => <HeaderAction label="Support" onPress={() => router.push('/settings/help')} /> }} />
-      <PageHeader title="Billing" />
-      <HeroCard overline="Current plan" title={`Opero ${plan.name}`} meta={settings.plan === 'pro' ? STORE_NAME : 'No subscription · everything unlocked during the beta'} />
+      <PageHeader title={PURCHASES_AVAILABLE ? 'Billing' : 'Plan & usage'} />
+      <HeroCard overline="Current plan" title={PURCHASES_AVAILABLE ? `Opero ${plan.name}` : 'Opero Beta'} meta={settings.plan === 'pro' ? STORE_NAME : 'Free · every feature unlocked during the beta'} />
 
-      <View style={{ gap: space.sm }}>
+      {/* Until real store purchases exist, no prices or purchase controls are shown. */}
+      {PURCHASES_AVAILABLE ? <View style={{ gap: space.sm }}>
         <SectionTitle title="Subscription" />
         {settings.plan === 'pro' ? (
           <>
@@ -46,14 +47,14 @@ export default function Billing() {
             <TextLink label="See what Pro includes" onPress={() => router.push('/paywall')} />
           </>
         )}
-      </View>
+      </View> : null}
 
       <View style={{ gap: space.sm }}>
         <SectionTitle title="Workspace usage" />
         {u ? (
           <>
-            <SummaryRow label="Active customers" value={`${u.activeCustomers} · ${limit(plan.limits.activeCustomers)}`} />
-            <SummaryRow label="Issued this month" value={`${u.issuedThisMonth} · ${limit(plan.limits.issuedDocumentsPerMonth)}`} />
+            <SummaryRow label="Active customers" value={PURCHASES_AVAILABLE ? `${u.activeCustomers} · ${limit(plan.limits.activeCustomers)}` : String(u.activeCustomers)} />
+            <SummaryRow label="Issued this month" value={PURCHASES_AVAILABLE ? `${u.issuedThisMonth} · ${limit(plan.limits.issuedDocumentsPerMonth)}` : String(u.issuedThisMonth)} />
             <Text variant="caption" color="textMuted">
               Monthly count resets {formatLocalDate(u.resetsOn, ws.locale, { day: 'numeric', month: 'long' })} ({ws.timezone.replace(/_/g, ' ')}). Each document counts once, the first time it’s issued.
               {ENFORCE_LIMITS ? '' : ' Limits aren’t enforced during the beta.'}
@@ -63,9 +64,13 @@ export default function Billing() {
       </View>
 
       <View>
-        <LedgerRow icon="refresh-outline" title={restoring ? 'Restoring…' : 'Restore purchases'} meta={`Recovers Pro access from your ${STORE_NAME} account`} onPress={restore} />
-        <LedgerRow icon="open-outline" title="Manage subscription" meta={`Opens ${STORE_NAME} subscriptions`} onPress={openManageSubscriptions} />
-        <LedgerRow icon="cloud-download-outline" title="Back up business data" meta="Customers, documents and payments are restored separately" onPress={() => router.push('/settings/data')} />
+        {PURCHASES_AVAILABLE ? (
+          <>
+            <LedgerRow icon="refresh-outline" title={restoring ? 'Restoring…' : 'Restore purchases'} meta={`Recovers Pro access from your ${STORE_NAME} account`} onPress={restore} />
+            <LedgerRow icon="open-outline" title="Manage subscription" meta={`Opens ${STORE_NAME} subscriptions`} onPress={openManageSubscriptions} />
+          </>
+        ) : null}
+        <LedgerRow icon="cloud-download-outline" title="Back up business data" meta="Customers, documents and payments" onPress={() => router.push('/settings/data')} divider={false} />
       </View>
     </Screen>
   );

@@ -177,7 +177,10 @@ describe('ledger screens with the guide\'s reference transaction', () => {
   it('billing shows usage counted once per issued document', async () => {
     const { db } = await reference();
     await renderWithApp(<Billing />, db);
-    expect(await screen.findByText('Opero Free')).toBeTruthy();
+    expect(await screen.findByText('Opero Beta')).toBeTruthy();
+    // No prices or purchase controls while purchases aren't connected.
+    expect(screen.queryByText(/\$14\.99/)).toBeNull();
+    expect(screen.queryByText('Restore purchases')).toBeNull();
     expect(await screen.findByText('Issued this month')).toBeTruthy();
   });
 

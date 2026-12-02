@@ -2,6 +2,14 @@
 
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/); versioning: SemVer.
 
+## [0.2.1] — 2026-12-02 (unreleased)
+### Changed
+- Pro prices and purchase controls are hidden until store purchases are live (“Plan & usage”, beta: everything unlocked).
+- Help links to support@operopro.app and operopro.app; Privacy and Terms link to the full online policies.
+- Android notification icon; phone-only on iOS for v1; Play build/submit profiles (`.apk` preview, `.aab` production, internal track).
+### Added
+- docs/PLAY_STORE.md — listing copy, policy-form answers, tester plan, build steps.
+
 ## [0.2.0] — 2026-12-02 (unreleased)
 ### Changed
 - New premium "working ledger" interface (light and dark): warm paper, deep ink, petrol-green actions, Instrument Sans/Serif, ledger rows with right-aligned figures.

@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import Constants from 'expo-constants';
 import { useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Linking, Platform, Pressable, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
@@ -43,7 +43,9 @@ export default function Help() {
         ))}
       </View>
       <SectionTitle title="Contact support" />
-      <InfoNote icon="information-circle-outline">A support address will be published before launch. When you contact support, include the diagnostic line below — it contains no business or customer data.</InfoNote>
+      <Button title="Email support@operopro.app" icon="mail-outline" onPress={() => Linking.openURL(`mailto:support@operopro.app?subject=${encodeURIComponent('Opero support')}&body=${encodeURIComponent(`\n\n—\n${diagnostics}`)}`)} />
+      <Button title="Open operopro.app/support" variant="link" onPress={() => Linking.openURL('https://operopro.app/support.html')} />
+      <InfoNote icon="information-circle-outline">Your email includes the diagnostic line below. It contains no business or customer data.</InfoNote>
       <Text variant="mono" color="textMuted">{diagnostics}</Text>
       <Button title={copied ? 'Copied' : 'Copy diagnostic info'} variant="secondary" icon="copy-outline" onPress={async () => { await Clipboard.setStringAsync(diagnostics); setCopied(true); }} />
       <Text variant="caption" color="textMuted">Billing questions (subscriptions, refunds) are handled by the App Store or Google Play. Business data is recovered from your own backup file.</Text>
