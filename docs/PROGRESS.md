@@ -17,6 +17,13 @@ _Last updated: 2 Dec 2026 — v0.2.0, premium ledger UI (premium build guide)._
 | `npx expo export --platform ios --platform android` | both Hermes bundles built (4.4 MB each) |
 | `eas update --branch preview` (v0.1) | published; founder opened it in Expo Go |
 
+## Android builds (EAS, 2 Dec 2026)
+| Profile | Build | Result | Artifact |
+|---|---|---|---|
+| preview (APK, versionCode 1, channel `preview`) | 954708d3-db99-4807-b98d-eacc3c88508b | ✅ finished | installable APK |
+| production (AAB, versionCode 2, channel `production`) | 543cf21c-4a69-4e47-b492-4bb6a57ada45 | ✅ finished | `.aab` for Play Console internal testing |
+Package `app.operopro`; upload keystore generated and held by EAS. Not yet installed on a physical device.
+
 ## F01–F15
 ✅ implemented & tested · 🟡 implemented, device check pending · ⛔ blocked · ⏸ deferred
 
