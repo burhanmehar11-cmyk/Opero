@@ -20,7 +20,7 @@ const SITE = {
   tagline: 'Your business, handled.',
   supportEmail: 'support@operopro.app',
   // Legal operator name shown in Terms/Privacy. Set to the registered business or sole trader name.
-  operator: process.env.OPERO_LEGAL_NAME || 'the operator of Opero',
+  operator: process.env.OPERO_LEGAL_NAME || 'Opero',
   updated: '2 December 2026',
   monthly: 'US$14.99',
   annual: 'US$119.99',
