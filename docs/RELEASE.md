@@ -1,7 +1,7 @@
 # Release preparation
 
 ## Founder-supplied prerequisites
-Apple Developer account · Google Play Console account · legal business name/address · support email + URL · hosted privacy policy URL · verified bundle id (`com.opero.app` is a placeholder) · trademark/name clearance · approval to use EAS build credits.
+Apple Developer account · Google Play Console account · legal business name/address · support email (support@operopro.app — set up forwarding) · website https://operopro.app (built from `scripts/site/build-site.mjs`, deployed by `.github/workflows/pages.yml`): privacy https://operopro.app/privacy.html, terms /terms.html, refunds /refunds.html, support /support.html · verified bundle id (`com.opero.app` is a placeholder) · trademark/name clearance · approval to use EAS build credits.
 
 ## Build
 - `eas.json` profiles: `development` (simulator dev client), `development-device`, `preview` (internal distribution), `production` (store, auto-increment).
