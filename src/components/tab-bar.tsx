@@ -1,24 +1,25 @@
-import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/theme/theme-provider';
-import { radius, space } from '@/theme/tokens';
+import { space } from '@/theme/tokens';
 
 import { Icon, type IconName } from './icon';
-import { LogoSymbol } from './logo';
 import { Text } from './text';
 
 const ICONS: Record<string, [IconName, IconName]> = {
-  index: ['sunny-outline', 'sunny'],
-  customers: ['people-outline', 'people'],
+  index: ['today-outline', 'today'],
+  customers: ['person-outline', 'person'],
   documents: ['document-text-outline', 'document-text'],
-  more: ['ellipsis-horizontal-circle-outline', 'ellipsis-horizontal-circle'],
+  more: ['ellipsis-horizontal', 'ellipsis-horizontal'],
 };
 
-/** Bottom tabs with a raised central Capture action (Today · Customers · Capture · Documents · More). */
+/**
+ * Root tab bar: Today · Customers · Capture · Documents · More. Capture is not a tab
+ * destination — it opens a modal and returns to the tab you were on when dismissed.
+ */
 export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -42,38 +43,37 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
         }}
         style={styles.tab}
       >
-        <Icon name={focused ? on : off} size={23} color={focused ? 'primary' : 'textSubtle'} />
-        <Text variant="caption" color={focused ? 'primary' : 'textSubtle'} maxFontSizeMultiplier={1.3} numberOfLines={1}>{label}</Text>
+        <Icon name={focused ? on : off} size={24} color={focused ? 'primary' : 'textMuted'} />
+        <Text variant="caption" color={focused ? 'primary' : 'textMuted'} maxFontSizeMultiplier={1.25} numberOfLines={1} style={focused && styles.active}>
+          {label}
+        </Text>
       </Pressable>
     );
   };
 
   return (
-    <View style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.border, paddingBottom: Math.max(insets.bottom, space.sm) }]}>
+    <View style={[styles.bar, { backgroundColor: colors.background, borderTopColor: colors.border, paddingBottom: Math.max(insets.bottom, space.sm) }]}>
       {routes.slice(0, half).map((r, i) => renderTab(r, i))}
-      <View style={styles.centerSlot}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Capture"
-          accessibilityHint="Type or say what you need: a quote, invoice, task, customer or note"
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-            router.push('/capture');
-          }}
-          style={({ pressed }) => [styles.capture, { backgroundColor: colors.primary, borderColor: colors.surface, transform: [{ scale: pressed ? 0.95 : 1 }] }]}
-        >
-          <LogoSymbol size={30} ring={colors.onPrimary} />
-        </Pressable>
-        <Text variant="caption" color="textMuted" maxFontSizeMultiplier={1.3}>Capture</Text>
-      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Capture"
+        accessibilityHint="Type or record a request — a quote, invoice, task, customer or note. Nothing is saved until you confirm."
+        onPress={() => router.push('/capture')}
+        style={styles.tab}
+      >
+        <View style={[styles.mic, { backgroundColor: colors.primarySoft }]}>
+          <Icon name="mic-outline" size={22} color="onPrimarySoft" />
+        </View>
+        <Text variant="caption" color="textMuted" maxFontSizeMultiplier={1.25}>Capture</Text>
+      </Pressable>
       {routes.slice(half).map((r, i) => renderTab(r, i + half))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.xs },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, minHeight: 50 },
-  centerSlot: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 2 },
-  capture: { width: 60, height: 60, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', marginTop: -22, borderWidth: 4 },
+  bar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.sm },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 52 },
+  active: { fontWeight: '600' },
+  mic: { width: 40, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
 });

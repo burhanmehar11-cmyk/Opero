@@ -5,7 +5,7 @@ import type { Db, SqlValue } from '@/db/types';
 import { logActivity } from '@/features/activity/repo';
 import type { Customer } from '@/features/customers/repo';
 import type { Workspace } from '@/features/workspace/repo';
-import { addDaysLocal, isValidLocalDate, nowIso, type LocalDate } from '@/lib/dates';
+import { addDaysLocal, isValidLocalDate, nowIso, toLocalDate, type LocalDate } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
 import { newId } from '@/lib/ids';
 import { calculateTotals, formatMoney, isCurrencyCode, type DiscountType } from '@/lib/money';
@@ -67,6 +67,10 @@ export interface PaymentRecord {
   paid_on: LocalDate;
   method: string | null;
   reference: string | null;
+  /** 'reversal' rows offset an earlier payment (reverses_id); amounts are always positive. */
+  kind: 'payment' | 'reversal';
+  reverses_id: string | null;
+  reason: string | null;
   created_at: string;
 }
 
@@ -149,7 +153,7 @@ export const typeLabel = (t: DocumentType) => (t === 'quote' ? 'Quote' : 'Invoic
 
 const LIST_SELECT = `
   SELECT d.*, c.name AS customer_name,
-    COALESCE((SELECT SUM(p.amount_minor) FROM payment_records p WHERE p.document_id = d.id), 0) AS paid_minor
+    COALESCE((SELECT SUM(CASE p.kind WHEN 'reversal' THEN -p.amount_minor ELSE p.amount_minor END) FROM payment_records p WHERE p.document_id = d.id), 0) AS paid_minor
   FROM documents d LEFT JOIN customers c ON c.id = d.customer_id`;
 
 export type DocumentFilter = 'all' | 'draft' | 'open' | 'overdue' | 'paid' | 'accepted' | 'closed';
@@ -420,7 +424,15 @@ export function customerSnapshot(c: Customer): CustomerSnapshot {
  */
 export async function issueDocument(db: Db, ws: Workspace, id: string): Promise<string> {
   let number = '';
+  let alreadyIssued = false;
   await db.transaction(async (tx) => {
+    const current = await requireDoc(tx, ws.id, id);
+    // Repeat requests (double tap, retry after a crash) return the existing number.
+    if (current.status !== 'draft' && current.status !== 'void' && current.number) {
+      number = current.number;
+      alreadyIssued = true;
+      return;
+    }
     const d = await requireDraft(tx, ws.id, id);
     if (!d.customer_id) throw new AppError('validation', `Choose a customer before issuing this ${d.type}.`);
     const items = await tx.all<DocumentItem>('SELECT * FROM document_items WHERE document_id = ?', [id]);
@@ -450,12 +462,17 @@ export async function issueDocument(db: Db, ws: Workspace, id: string): Promise<
       [number, JSON.stringify(businessSnapshot(freshWs)), JSON.stringify(customerSnapshot(customer)), now, now, id],
     );
     const total = await tx.get<{ total_minor: number }>('SELECT total_minor FROM documents WHERE id = ?', [id]);
+    // Usage ledger: counted once per document, in the business time zone's calendar month.
+    await tx.run(
+      "INSERT OR IGNORE INTO usage_events (id, workspace_id, kind, document_id, period_key, created_at) VALUES (?, ?, 'document_issued', ?, ?, ?)",
+      [newId(), ws.id, id, periodKey(new Date(now), freshWs.timezone), now],
+    );
     await logActivity(tx, {
       workspaceId: ws.id, entityType: 'document', entityId: id, customerId: d.customer_id, kind: 'document.issued',
-      summary: `${typeLabel(d.type)} ${number} issued · ${formatMoney(total?.total_minor ?? 0, d.currency, freshWs.locale)}`,
+      summary: `${typeLabel(d.type)} ${number} issued`, amountMinor: total?.total_minor ?? 0, currency: d.currency,
     });
   });
-  emitChange('documents', 'workspaces', 'activity_events');
+  if (!alreadyIssued) emitChange('documents', 'workspaces', 'activity_events');
   return number;
 }
 
@@ -470,7 +487,7 @@ async function transition(db: Db, workspaceId: string, id: string, allowedFrom: 
       `UPDATE documents SET status = ?, ${extra.col ? `${extra.col} = ?,` : ''} version = version + 1, updated_at = ? WHERE id = ?`,
       extra.col ? [to, now, now, id] : [to, now, id],
     );
-    await logActivity(tx, { workspaceId, entityType: 'document', entityId: id, customerId: d.customer_id, kind: extra.kind, summary: `${typeLabel(d.type)} ${d.number} ${extra.label}` });
+    await logActivity(tx, { workspaceId, entityType: 'document', entityId: id, customerId: d.customer_id, kind: extra.kind, summary: `${typeLabel(d.type)} ${d.number} ${extra.label}`, amountMinor: d.total_minor, currency: d.currency });
   });
   emitChange('documents', 'activity_events');
 }
@@ -496,8 +513,7 @@ export async function voidDocument(db: Db, workspaceId: string, id: string, reas
     const d = await requireDoc(tx, workspaceId, id);
     if (d.status === 'draft') throw new AppError('conflict', 'Drafts can be deleted instead of voided');
     if (d.status === 'void') return;
-    const paid = await tx.get<{ n: number }>('SELECT COUNT(*) AS n FROM payment_records WHERE document_id = ?', [id]);
-    if ((paid?.n ?? 0) > 0) throw new AppError('conflict', 'Remove recorded payments before voiding this invoice.');
+    if ((await netPaid(tx, id)) !== 0) throw new AppError('conflict', 'Reverse the recorded payments before voiding this invoice.');
     if (d.type === 'quote') {
       const inv = await tx.get<{ status: string }>('SELECT status FROM documents WHERE source_quote_id = ?', [id]);
       if (inv && inv.status !== 'void') throw new AppError('conflict', 'This quote has been converted to an invoice. Void the invoice first.');
@@ -535,13 +551,19 @@ export async function duplicateDocument(db: Db, ws: Workspace, id: string, opts:
  * converted once (enforced by a unique index); use duplicate for additional copies.
  */
 export async function convertQuoteToInvoice(db: Db, ws: Workspace, quoteId: string, opts: { today: LocalDate }): Promise<string> {
-  const invoiceId = newId();
+  let invoiceId = newId();
+  let existing = false;
   await db.transaction(async (tx) => {
     const q = await getDocument(tx, quoteId);
     if (!q || q.workspace_id !== ws.id) throw new AppError('not_found', 'Quote not found');
     if (q.type !== 'quote') throw new AppError('validation', 'Only quotes can be converted');
+    // A repeat request reopens the invoice already created from this quote.
+    if (q.invoice_id) {
+      invoiceId = q.invoice_id;
+      existing = true;
+      return;
+    }
     if (!['issued', 'sent', 'accepted'].includes(q.status)) throw new AppError('conflict', 'Issue the quote before converting it to an invoice.');
-    if (q.invoice_id) throw new AppError('conflict', 'This quote has already been converted to an invoice.', { invoiceId: q.invoice_id });
     await createDraft(tx, ws, {
       type: 'invoice',
       customerId: q.customer_id,
@@ -557,9 +579,9 @@ export async function convertQuoteToInvoice(db: Db, ws: Workspace, quoteId: stri
     if (q.status !== 'accepted') {
       await tx.run("UPDATE documents SET status = 'accepted', decided_at = ?, version = version + 1, updated_at = ? WHERE id = ?", [nowIso(), nowIso(), quoteId]);
     }
-    await logActivity(tx, { workspaceId: ws.id, entityType: 'document', entityId: invoiceId, customerId: q.customer_id, kind: 'quote.converted', summary: `Quote ${q.number} converted to an invoice` });
+    await logActivity(tx, { workspaceId: ws.id, entityType: 'document', entityId: invoiceId, customerId: q.customer_id, kind: 'quote.converted', summary: `Quote ${q.number} accepted · invoice drafted`, amountMinor: q.total_minor, currency: q.currency });
   });
-  emitChange('documents', 'document_items', 'activity_events');
+  if (!existing) emitChange('documents', 'document_items', 'activity_events');
   return invoiceId;
 }
 
@@ -577,41 +599,76 @@ export const paymentInputSchema = z
   .strict();
 export type PaymentInput = z.input<typeof paymentInputSchema>;
 
-export async function recordPayment(db: Db, workspaceId: string, documentId: string, input: PaymentInput): Promise<string> {
+async function netPaid(db: Db, documentId: string): Promise<number> {
+  const r = await db.get<{ s: number | null }>(
+    "SELECT SUM(CASE kind WHEN 'reversal' THEN -amount_minor ELSE amount_minor END) AS s FROM payment_records WHERE document_id = ?",
+    [documentId],
+  );
+  return r?.s ?? 0;
+}
+
+/**
+ * Records a payment received outside Opero. Pass a stable `id` (generated when the payment
+ * sheet opens) so a second tap or a retry records the payment only once.
+ */
+export async function recordPayment(db: Db, workspaceId: string, documentId: string, input: PaymentInput, opts: { id?: string } = {}): Promise<string> {
   const v = parseInput(paymentInputSchema, input);
-  const id = newId();
+  const id = opts.id ?? newId();
+  let duplicate = false;
   await db.transaction(async (tx) => {
+    const existing = await tx.get<{ document_id: string }>('SELECT document_id FROM payment_records WHERE id = ?', [id]);
+    if (existing) {
+      if (existing.document_id !== documentId) throw new AppError('conflict', 'Payment id already used');
+      duplicate = true;
+      return;
+    }
     const d = await requireDoc(tx, workspaceId, documentId);
     if (d.type !== 'invoice') throw new AppError('validation', 'Payments can only be recorded on invoices');
     if (d.status !== 'issued' && d.status !== 'sent') throw new AppError('conflict', 'Issue the invoice before recording a payment.');
-    const paid = await tx.get<{ s: number | null }>('SELECT SUM(amount_minor) AS s FROM payment_records WHERE document_id = ?', [documentId]);
-    const balance = d.total_minor - (paid?.s ?? 0);
+    const balance = d.total_minor - (await netPaid(tx, documentId));
     if (v.amount_minor > balance) {
-      throw new AppError('validation', `That's more than the balance due (${formatMoney(balance, d.currency)}). Record the exact amount owed.`, { balance });
+      throw new AppError('validation', `That's more than the balance due (${formatMoney(balance, d.currency)}). Record the exact amount owed.`, { balance, field: 'amount_minor' });
     }
     await tx.run(
-      'INSERT INTO payment_records (id, workspace_id, document_id, amount_minor, paid_on, method, reference, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      "INSERT INTO payment_records (id, workspace_id, document_id, amount_minor, paid_on, method, reference, kind, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'payment', ?)",
       [id, workspaceId, documentId, v.amount_minor, v.paid_on, v.method ?? null, v.reference ?? null, nowIso()],
     );
     const fully = v.amount_minor === balance;
     await logActivity(tx, {
       workspaceId, entityType: 'payment', entityId: documentId, customerId: d.customer_id, kind: fully ? 'invoice.paid' : 'invoice.payment',
-      summary: `${formatMoney(v.amount_minor, d.currency)} received for ${d.number}${fully ? ' · paid in full' : ''}`,
+      summary: fully ? `Payment received · ${d.number} paid` : `Payment received · ${d.number}`, amountMinor: v.amount_minor, currency: d.currency,
+    });
+  });
+  if (!duplicate) emitChange('payment_records', 'documents', 'activity_events');
+  return id;
+}
+
+/**
+ * Corrects a mistaken payment by adding a linked reversal (the original stays in the audit
+ * trail). A payment can be reversed once; a reason is required.
+ */
+export async function reversePayment(db: Db, workspaceId: string, paymentId: string, reason: string): Promise<string> {
+  const why = reason.trim();
+  if (!why) throw new AppError('validation', 'Give a reason for reversing this payment.', { field: 'reason' });
+  const id = newId();
+  await db.transaction(async (tx) => {
+    const p = await tx.get<PaymentRecord>('SELECT * FROM payment_records WHERE id = ? AND workspace_id = ?', [paymentId, workspaceId]);
+    if (!p) throw new AppError('not_found', 'Payment not found');
+    if (p.kind !== 'payment') throw new AppError('validation', 'Only payments can be reversed');
+    const already = await tx.get('SELECT 1 FROM payment_records WHERE reverses_id = ?', [paymentId]);
+    if (already) throw new AppError('conflict', 'This payment has already been reversed.');
+    const d = await requireDoc(tx, workspaceId, p.document_id);
+    await tx.run(
+      "INSERT INTO payment_records (id, workspace_id, document_id, amount_minor, paid_on, method, reference, kind, reverses_id, reason, created_at) VALUES (?, ?, ?, ?, ?, NULL, NULL, 'reversal', ?, ?, ?)",
+      [id, workspaceId, p.document_id, p.amount_minor, p.paid_on, paymentId, why.slice(0, 300), nowIso()],
+    );
+    await logActivity(tx, {
+      workspaceId, entityType: 'payment', entityId: d.id, customerId: d.customer_id, kind: 'invoice.payment_reversed',
+      summary: `Payment reversed · ${d.number}`, amountMinor: -p.amount_minor, currency: d.currency,
     });
   });
   emitChange('payment_records', 'documents', 'activity_events');
   return id;
-}
-
-export async function deletePayment(db: Db, workspaceId: string, paymentId: string): Promise<void> {
-  await db.transaction(async (tx) => {
-    const p = await tx.get<PaymentRecord>('SELECT * FROM payment_records WHERE id = ? AND workspace_id = ?', [paymentId, workspaceId]);
-    if (!p) return;
-    const d = await requireDoc(tx, workspaceId, p.document_id);
-    await tx.run('DELETE FROM payment_records WHERE id = ?', [paymentId]);
-    await logActivity(tx, { workspaceId, entityType: 'payment', entityId: d.id, customerId: d.customer_id, kind: 'invoice.payment_removed', summary: `Payment of ${formatMoney(p.amount_minor, d.currency)} removed from ${d.number}` });
-  });
-  emitChange('payment_records', 'documents', 'activity_events');
 }
 
 // ---------------------------------------------------------------------------
@@ -644,8 +701,17 @@ export async function receivablesByCurrency(db: Db, workspaceId: string, today: 
   return [...map.values()].sort((a, b) => b.outstanding - a.outstanding);
 }
 
-export async function countIssuedSince(db: Db, workspaceId: string, sinceIso: string): Promise<number> {
-  const r = await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM documents WHERE workspace_id = ? AND issued_at >= ?', [workspaceId, sinceIso]);
+/** Calendar month of an instant in the business time zone, e.g. "2026-12". */
+export function periodKey(instant: Date, timezone: string): string {
+  return toLocalDate(instant, timezone).slice(0, 7);
+}
+
+/** Documents first issued in a usage period (voided documents still count). */
+export async function countIssuedInPeriod(db: Db, workspaceId: string, key: string): Promise<number> {
+  const r = await db.get<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM usage_events WHERE workspace_id = ? AND kind = 'document_issued' AND period_key = ?",
+    [workspaceId, key],
+  );
   return r?.n ?? 0;
 }
 

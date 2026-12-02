@@ -18,6 +18,10 @@ export interface PdfContext {
   locale: string;
   today: string;
   logoDataUri?: string | null;
+  /** 'A4' (default) or US 'Letter'. */
+  paper?: 'A4' | 'Letter';
+  /** In-app paper preview (adds page padding; print output is unchanged). */
+  screen?: boolean;
 }
 
 /**
@@ -25,7 +29,7 @@ export interface PdfContext {
  * split across pages, so long documents paginate cleanly. Totals come from the same
  * deterministic calculation used everywhere else.
  */
-export function renderDocumentHtml({ doc, business: liveBusiness, customer: liveCustomer, locale, today, logoDataUri }: PdfContext): string {
+export function renderDocumentHtml({ doc, business: liveBusiness, customer: liveCustomer, locale, today, logoDataUri, paper = 'A4', screen = false }: PdfContext): string {
   const business = parseSnapshot<BusinessSnapshot>(doc.business_snapshot) ?? liveBusiness;
   const customer = parseSnapshot<CustomerSnapshot>(doc.customer_snapshot) ?? liveCustomer;
   const money = (m: number) => formatMoney(m, doc.currency, locale);
@@ -65,10 +69,11 @@ export function renderDocumentHtml({ doc, business: liveBusiness, customer: live
       : '<div class="muted">No customer selected</div>';
 
   return `<!DOCTYPE html>
-<html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<html><head><meta charset="utf-8"/><meta name="viewport" content="${screen ? 'width=640' : 'width=device-width, initial-scale=1'}"/>
 <title>${escapeHtml(title)} ${escapeHtml(doc.number ?? 'Draft')}</title>
 <style>
-  @page { size: A4; margin: 18mm 16mm 20mm; }
+  @page { size: ${paper === 'Letter' ? 'letter' : 'A4'}; margin: 18mm 16mm 20mm; }
+  ${screen ? 'html { background: #ffffff; } body { padding: 28px 24px 40px; }' : ''}
   * { box-sizing: border-box; }
   body { font-family: -apple-system, 'Helvetica Neue', Roboto, Arial, sans-serif; color: #14201C; font-size: 10.5pt; line-height: 1.45; margin: 0; }
   .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 28px; }

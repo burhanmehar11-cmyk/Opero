@@ -26,8 +26,11 @@ const TABLES = [
   'tasks',
   'activity_events',
   'assistant_requests',
+  'usage_events',
   'app_settings',
 ] as const;
+/** Tables added after backup v1 shipped; missing in older files and treated as empty. */
+const OPTIONAL_TABLES = new Set<string>(['usage_events']);
 type BackupTable = (typeof TABLES)[number];
 
 const row = z.record(z.string(), z.union([z.string(), z.number(), z.null()]));
@@ -39,7 +42,7 @@ export const backupSchema = z
     schema_version: z.number().int().min(1),
     exported_at: z.string(),
     app: z.string(),
-    data: z.object(Object.fromEntries(TABLES.map((t) => [t, z.array(row)])) as Record<BackupTable, z.ZodArray<typeof row>>).strict(),
+    data: z.object(Object.fromEntries(TABLES.map((t) => [t, OPTIONAL_TABLES.has(t) ? z.array(row).default([]) : z.array(row)])) as Record<BackupTable, z.ZodArray<typeof row>>).strict(),
   })
   .strict();
 export type Backup = z.infer<typeof backupSchema>;

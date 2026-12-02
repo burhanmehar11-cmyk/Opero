@@ -6,6 +6,7 @@ import { Icon } from '@/components/icon';
 import { ListRow } from '@/components/list-row';
 import { SelectField } from '@/components/option-sheet';
 import { Group } from '@/components/section';
+import { PageHeader } from '@/components/ledger';
 import { Screen } from '@/components/screen';
 import { FilterChips } from '@/components/segmented';
 import { EmptyState } from '@/components/states';
@@ -46,6 +47,7 @@ export default function Search() {
 
   return (
     <Screen>
+      <PageHeader title="Search" />
       <View style={[styles.search, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Icon name="search" size={18} color="textSubtle" />
         <TextInput value={q} onChangeText={setQ} autoFocus placeholder="Search notes, customers, tasks, documents" placeholderTextColor={colors.textSubtle} style={[styles.input, { color: colors.text }]} accessibilityLabel="Search" returnKeyType="search" autoCorrect={false} clearButtonMode="while-editing" />

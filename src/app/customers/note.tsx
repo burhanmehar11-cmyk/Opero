@@ -2,6 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/button';
+import { HeaderAction, PageHeader } from '@/components/ledger';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
@@ -41,7 +42,8 @@ export default function NoteEditor() {
         {noteId ? <Button title="Delete note" variant="ghost" fullWidth onPress={remove} /> : null}
       </>
     }>
-      <Stack.Screen options={{ title: noteId ? 'Edit note' : 'New note' }} />
+      <Stack.Screen options={{ headerLeft: () => <HeaderAction label="Cancel" onPress={() => router.back()} /> }} />
+      <PageHeader title={noteId ? 'Edit note' : 'New note'} />
       <TextField label="Note" value={body} onChangeText={setBody} multiline autoFocus placeholder="Preferences, context, what you agreed…" style={{ minHeight: 180 }} />
       <Text variant="caption" color="textMuted">Notes are searchable and stay on this device.</Text>
     </Screen>

@@ -3,20 +3,48 @@ import type { Db } from '@/db/types';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 
+export interface OnboardingDraft {
+  name: string;
+  businessType: string | null;
+  currency: string;
+  timezone: string;
+}
+
+export interface ExportRecord {
+  at: string;
+  customers: number;
+  documents: number;
+  tasks: number;
+}
+
 export interface AppSettings {
   theme: ThemePreference;
-  /** Days before due to suggest a reminder for new tasks without a time. */
+  /** Reminder lead time for new tasks: -1 = no reminder, 0 = at due time, n = minutes before. */
   defaultReminderMinutes: number;
+  /** Default due time (minutes after midnight) for tasks given a date but no time. */
+  defaultDueMinutes: number;
   onboardingCompleted: boolean;
+  /** Saved while setup is in progress so an interrupted setup resumes, never duplicates. */
+  onboardingDraft: OnboardingDraft | null;
   storeAssistantHistory: boolean;
+  haptics: boolean;
+  /** Paper size for PDFs. */
+  paper: 'A4' | 'Letter';
+  /** Last successful backup export (shown in Data & backup). */
+  lastExport: ExportRecord | null;
   plan: 'free' | 'pro';
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'system',
   defaultReminderMinutes: 0,
+  defaultDueMinutes: 9 * 60,
   onboardingCompleted: false,
+  onboardingDraft: null,
   storeAssistantHistory: true,
+  haptics: true,
+  lastExport: null,
+  paper: 'A4',
   plan: 'free',
 };
 

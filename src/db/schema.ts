@@ -190,6 +190,28 @@ CREATE TABLE app_settings (
   value TEXT NOT NULL
 );
 `,
+  /* 2 — payment reversals, issuance usage ledger, amounts on activity */ `
+ALTER TABLE payment_records ADD COLUMN kind TEXT NOT NULL DEFAULT 'payment' CHECK (kind IN ('payment', 'reversal'));
+ALTER TABLE payment_records ADD COLUMN reverses_id TEXT REFERENCES payment_records(id);
+ALTER TABLE payment_records ADD COLUMN reason TEXT;
+-- A payment can be reversed at most once.
+CREATE UNIQUE INDEX payment_records_reversal_once ON payment_records (reverses_id) WHERE reverses_id IS NOT NULL;
+
+-- One row per document the first time it is issued; voids keep their row (usage is never refunded).
+CREATE TABLE usage_events (
+  id TEXT PRIMARY KEY NOT NULL,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('document_issued')),
+  document_id TEXT NOT NULL,
+  period_key TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  UNIQUE (kind, document_id)
+);
+CREATE INDEX usage_events_period ON usage_events (workspace_id, kind, period_key);
+
+ALTER TABLE activity_events ADD COLUMN amount_minor INTEGER;
+ALTER TABLE activity_events ADD COLUMN currency TEXT;
+`,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

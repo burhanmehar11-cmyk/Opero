@@ -1,14 +1,12 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { Card } from '@/components/card';
 import { DateField } from '@/components/date-time-field';
 import { Icon } from '@/components/icon';
-import { Divider, ListRow } from '@/components/list-row';
+import { HeaderAction, HeroCard, LedgerRow, Rule, SectionTitle, SummaryRow, TextLink } from '@/components/ledger';
 import { SelectField } from '@/components/option-sheet';
-import { Group, SectionHeader } from '@/components/section';
 import { Screen } from '@/components/screen';
 import { Segmented } from '@/components/segmented';
 import { Banner, EmptyState, LoadingState } from '@/components/states';
@@ -16,13 +14,11 @@ import { StatusPill } from '@/components/status-pill';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
 import { checkLimit, getUsage } from '@/features/billing/plans';
-import { getCustomer, listCustomers } from '@/features/customers/repo';
-import { sharePdf, previewPdf } from '@/features/documents/pdf';
+import { listCustomers } from '@/features/customers/repo';
+import { sharePdf } from '@/features/documents/pdf';
 import {
   businessSnapshot,
   convertQuoteToInvoice,
-  customerSnapshot,
-  deletePayment,
   deleteDraft,
   deriveState,
   duplicateDocument,
@@ -31,7 +27,6 @@ import {
   markAccepted,
   markDeclined,
   markSent,
-  moveItem,
   parseSnapshot,
   typeLabel,
   updateDraft,
@@ -44,13 +39,12 @@ import { useLiveQuery } from '@/hooks/use-live-query';
 import { useToday } from '@/hooks/use-today';
 import { confirm } from '@/lib/confirm';
 import { formatLocalDate } from '@/lib/dates';
-import { AppError } from '@/lib/errors';
 import { currencyOptions } from '@/lib/locale';
-import { calculateTotals, formatMoney, formatQuantity, formatRateBp, lineAmount, minorToMajorString, parseMoneyInput, parseRateInput, type DiscountType } from '@/lib/money';
+import { calculateTotals, formatAmount, formatCode, formatQuantity, formatRateBp, lineAmount, minorToMajorString, parseMoneyInput, parseRateInput, type DiscountType } from '@/lib/money';
 import { useDb } from '@/providers/database-provider';
 import { useSettings, useWorkspace } from '@/providers/workspace-provider';
 import { useTheme } from '@/theme/theme-provider';
-import { space } from '@/theme/tokens';
+import { radius, space } from '@/theme/tokens';
 
 export default function DocumentScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -59,8 +53,7 @@ export default function DocumentScreen() {
   const today = useToday();
   const q = useLiveQuery(async () => {
     const doc = await getDocument(db, id);
-    if (!doc || doc.workspace_id !== ws.id) return null;
-    return doc;
+    return doc && doc.workspace_id === ws.id ? doc : null;
   }, ['documents', 'document_items', 'payment_records', 'customers'], [db, id, ws.id]);
 
   if (q.loading) return <LoadingState />;
@@ -84,38 +77,61 @@ function DraftEditor({ doc, today }: { doc: DocumentDetail; today: string }) {
   const [discountText, setDiscountText] = useState(
     doc.discount_type === 'percent' ? formatRateBp(doc.discount_value).replace('%', '') : doc.discount_type === 'amount' ? minorToMajorString(doc.discount_value, doc.currency) : '',
   );
-  const [discountError, setDiscountError] = useState<string | null>(null);
+  const [showDiscount, setShowDiscount] = useState(doc.discount_type !== 'none');
+  const [errors, setErrors] = useState<{ customer?: string; items?: string; discount?: string }>({});
 
   const [patch] = useAction((p: Parameters<typeof updateDraft>[3]) => updateDraft(db, ws.id, doc.id, p));
   const currencies = useMemo(() => currencyOptions(doc.currency), [doc.currency]);
-  const customerOptions = useMemo(() => (customers.data ?? []).map((c) => ({ value: c.id, label: c.name, description: c.company })), [customers.data]);
+  const customerOptions = useMemo(() => (customers.data ?? []).map((c) => ({ value: c.id, label: c.name, description: [c.company, c.email].filter(Boolean).join(' · ') || null })), [customers.data]);
+  const customer = customers.data?.find((c) => c.id === doc.customer_id);
+  const noun = typeLabel(doc.type);
+  const totals = calculateTotals({
+    lines: doc.items.map((i) => ({ quantityMilli: i.quantity_milli, unitPriceMinor: i.unit_price_minor, taxRateBp: i.tax_rate_bp })),
+    discountType: doc.discount_type,
+    discountValue: doc.discount_value,
+  });
+  const amt = (m: number) => formatAmount(m, doc.currency, ws.locale);
 
   const saveDiscount = (type: DiscountType, text: string) => {
-    setDiscountError(null);
-    if (type === 'none') return patch({ discount_type: 'none', discount_value: 0 });
-    if (!text.trim()) return patch({ discount_type: type, discount_value: 0 });
+    setErrors((e) => ({ ...e, discount: undefined }));
+    if (type === 'none' || !text.trim()) return patch({ discount_type: type, discount_value: 0 });
     const v = type === 'percent' ? parseRateInput(text) : parseMoneyInput(text, doc.currency);
-    if (v === null || v < 0) return setDiscountError(type === 'percent' ? 'Enter 0–100' : 'Enter a valid amount');
+    if (v === null || v < 0) return setErrors((e) => ({ ...e, discount: type === 'percent' ? 'Enter 0–100' : 'Enter a valid amount' }));
     return patch({ discount_type: type, discount_value: v });
   };
 
+  const changeCurrency = async (next: string) => {
+    if (next === doc.currency) return;
+    if (doc.items.length) {
+      const ok = await confirm({
+        title: `Change currency to ${next}?`,
+        message: `Line prices stay as numbers (e.g. ${minorToMajorString(doc.items[0]!.unit_price_minor, doc.currency)}) and will be read as ${next}. Check every price after changing.`,
+        confirmLabel: `Use ${next}`,
+      });
+      if (!ok) return;
+    }
+    await patch({ currency: next });
+  };
+
   const [issue, issuing] = useAction(async () => {
+    const next: typeof errors = {};
+    if (!doc.customer_id) next.customer = `Choose who this ${noun.toLowerCase()} is for`;
+    if (!doc.items.length) next.items = 'Add at least one line item';
+    setErrors(next);
+    if (next.customer || next.items) return;
     const limit = checkLimit(settings.plan, await getUsage(db, ws.id, ws.timezone), 'issue_document');
-    if (!limit.allowed) throw new AppError('limit', limit.reason);
-    const noun = typeLabel(doc.type).toLowerCase();
+    if (!limit.allowed) {
+      router.push({ pathname: '/paywall', params: { documentId: doc.id, reason: 'issue' } });
+      return;
+    }
     const ok = await confirm({
-      title: `Issue this ${noun}?`,
-      message: `It gets the next ${noun} number and its contents are locked. To change it later you can duplicate it, or void and reissue.`,
-      confirmLabel: 'Issue',
+      title: `Issue ${noun.toLowerCase()}?`,
+      message: `${customer?.name ?? 'Customer'} · ${formatCode(totals.total, doc.currency, ws.locale)}\n\nThis assigns the next number and freezes the contents, contact details and totals. Sharing is a separate step.`,
+      confirmLabel: `Issue ${noun.toLowerCase()}`,
     });
     if (!ok) return;
     await issueDocument(db, ws, doc.id);
   }, `Couldn't issue`);
-
-  const [preview, previewing] = useAction(async () => {
-    const c = doc.customer_id ? await getCustomer(db, doc.customer_id) : null;
-    await previewPdf({ doc, business: businessSnapshot(ws), customer: c ? customerSnapshot(c) : null, locale: ws.locale, today });
-  }, `Couldn't create PDF`);
 
   const [remove] = useAction(async () => {
     if (!(await confirm({ title: 'Delete this draft?', message: "This can't be undone.", confirmLabel: 'Delete', destructive: true }))) return;
@@ -123,102 +139,81 @@ function DraftEditor({ doc, today }: { doc: DocumentDetail; today: string }) {
     router.back();
   });
 
-  const [move] = useAction((itemId: string, dir: -1 | 1) => moveItem(db, ws.id, itemId, dir));
-
-  const totals = calculateTotals({
-    lines: doc.items.map((i) => ({ quantityMilli: i.quantity_milli, unitPriceMinor: i.unit_price_minor, taxRateBp: i.tax_rate_bp })),
-    discountType: doc.discount_type,
-    discountValue: doc.discount_value,
-  });
-  const money = (m: number) => formatMoney(m, doc.currency, ws.locale);
-  const noun = typeLabel(doc.type);
-
   return (
     <Screen footer={
-      <View style={{ flexDirection: 'row', gap: space.sm }}>
-        <Button title="Preview" icon="eye-outline" variant="secondary" loading={previewing} onPress={preview} style={{ flex: 1 }} />
-        <Button title={`Issue ${noun.toLowerCase()}`} icon="checkmark-circle-outline" loading={issuing} onPress={issue} style={{ flex: 1.4 }} />
-      </View>
+      <>
+        <Button title={`Issue ${noun.toLowerCase()}`} size="lg" fullWidth loading={issuing} onPress={issue} />
+        <Button title="Save draft" variant="link" fullWidth onPress={() => router.back()} accessibilityHint="Drafts save automatically" />
+      </>
     }>
-      <Stack.Screen options={{ title: `Draft ${noun.toLowerCase()}` }} />
-      <View style={styles.titleRow}>
-        <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>{noun}</Text>
+      <Stack.Screen options={{ headerRight: () => <HeaderAction label="Preview" onPress={() => router.push({ pathname: '/documents/preview', params: { id: doc.id } })} /> }} />
+      <View style={{ gap: space.xs }}>
         <StatusPill status="draft" />
+        <Text variant="hero" accessibilityRole="header">{noun}</Text>
+        {doc.source_quote_number ? <Text variant="callout" color="textMuted">From quote {doc.source_quote_number}</Text> : null}
       </View>
-      {doc.source_quote_number ? <Banner tone="info" icon="git-branch-outline" title={`From quote ${doc.source_quote_number}`} /> : null}
 
       <SelectField
         label="Customer"
         value={doc.customer_id}
         placeholder="Choose a customer"
         options={customerOptions}
-        onChange={(v) => patch({ customer_id: v })}
+        onChange={(v) => { setErrors((e) => ({ ...e, customer: undefined })); patch({ customer_id: v }); }}
         searchable
+        hint={errors.customer ?? (customer?.company ? `${customer.name} · ${customer.company}` : undefined)}
         footerAction={{ label: 'New customer', onPress: () => router.push({ pathname: '/customers/edit', params: { returnTo: 'back' } }) }}
       />
-      <TextField label="Title" optional value={title} onChangeText={setTitle} onBlur={() => title !== (doc.title ?? '') && patch({ title })} placeholder="e.g. Website redesign" />
+      {errors.customer ? <Text variant="caption" color="danger" accessibilityRole="alert" style={{ marginTop: -space.md }}>{errors.customer}</Text> : null}
 
-      <View style={{ gap: space.sm }}>
-        <SectionHeader title="Line items" />
-        <Card padded={false}>
+      <View>
+        <SectionTitle title="Line items" />
+        <View style={[styles.items, { borderColor: errors.items ? colors.danger : colors.border, backgroundColor: colors.surface }]}>
           {doc.items.map((it, i) => (
-            <View key={it.id}>
-              {i > 0 && <Divider inset={space.md} />}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${it.description}, ${formatQuantity(it.quantity_milli)} at ${money(it.unit_price_minor)}, ${money(lineAmount(it.quantity_milli, it.unit_price_minor))}. Edit`}
-                onPress={() => router.push({ pathname: '/documents/item', params: { documentId: doc.id, itemId: it.id } })}
-                style={({ pressed }) => [styles.item, pressed && { backgroundColor: colors.surfaceSunken }]}
-              >
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text variant="bodyStrong" numberOfLines={3}>{it.description}</Text>
-                  <Text variant="callout" color="textMuted" tabular>
-                    {formatQuantity(it.quantity_milli)} × {money(it.unit_price_minor)}{it.tax_rate_bp ? ` · tax ${formatRateBp(it.tax_rate_bp)}` : ''}
-                  </Text>
-                </View>
-                <Text variant="bodyStrong" tabular>{money(lineAmount(it.quantity_milli, it.unit_price_minor))}</Text>
-                {doc.items.length > 1 ? (
-                  <View style={styles.reorder}>
-                    <Pressable accessibilityRole="button" accessibilityLabel="Move up" disabled={i === 0} onPress={() => move(it.id, -1)} hitSlop={6} style={{ opacity: i === 0 ? 0.3 : 1 }}>
-                      <Icon name="chevron-up" size={18} color="textMuted" />
-                    </Pressable>
-                    <Pressable accessibilityRole="button" accessibilityLabel="Move down" disabled={i === doc.items.length - 1} onPress={() => move(it.id, 1)} hitSlop={6} style={{ opacity: i === doc.items.length - 1 ? 0.3 : 1 }}>
-                      <Icon name="chevron-down" size={18} color="textMuted" />
-                    </Pressable>
-                  </View>
-                ) : null}
-              </Pressable>
-            </View>
+            <Pressable
+              key={it.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${it.description}, ${formatQuantity(it.quantity_milli)} at ${formatCode(it.unit_price_minor, doc.currency, ws.locale)}, ${amt(lineAmount(it.quantity_milli, it.unit_price_minor))}. Edit`}
+              onPress={() => router.push({ pathname: '/documents/item', params: { documentId: doc.id, itemId: it.id } })}
+              style={({ pressed }) => [styles.item, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }, pressed && { opacity: 0.6 }]}
+            >
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text variant="bodyStrong" numberOfLines={3}>{it.description}</Text>
+                <Text variant="callout" color="textMuted" tabular>{formatQuantity(it.quantity_milli)} × {formatCode(it.unit_price_minor, doc.currency, ws.locale)}{it.tax_rate_bp ? ` · tax ${formatRateBp(it.tax_rate_bp)}` : ''}</Text>
+              </View>
+              <Text variant="bodyStrong" tabular>{amt(lineAmount(it.quantity_milli, it.unit_price_minor))}</Text>
+            </Pressable>
           ))}
-          {doc.items.length > 0 && <Divider />}
-          <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/documents/item', params: { documentId: doc.id } })} style={styles.addItem}>
-            <Icon name="add-circle-outline" size={20} color="primary" />
-            <Text variant="bodyStrong" color="primary">Add line item</Text>
-          </Pressable>
-        </Card>
+          {!doc.items.length ? <Text variant="callout" color={errors.items ? 'danger' : 'textMuted'} style={styles.item}>{errors.items ?? 'No line items yet.'}</Text> : null}
+        </View>
+        <TextLink label="+ Add line item" onPress={() => { setErrors((e) => ({ ...e, items: undefined })); router.push({ pathname: '/documents/item', params: { documentId: doc.id } }); }} />
       </View>
 
       <View style={{ gap: space.sm }}>
-        <Text variant="subheading">Discount</Text>
-        <Segmented value={doc.discount_type} onChange={(t) => { setDiscountText(''); saveDiscount(t, ''); }} options={[{ value: 'none', label: 'None' }, { value: 'percent', label: 'Percent' }, { value: 'amount', label: 'Amount' }]} />
-        {doc.discount_type !== 'none' ? (
-          <TextField label={doc.discount_type === 'percent' ? 'Discount %' : `Discount (${doc.currency})`} value={discountText} onChangeText={setDiscountText} onBlur={() => saveDiscount(doc.discount_type, discountText)} keyboardType="decimal-pad" error={discountError} />
+        <SectionTitle title="Summary" action={showDiscount ? undefined : 'Add discount'} onAction={() => setShowDiscount(true)} />
+        <SummaryRow label="Subtotal" value={amt(totals.subtotal)} />
+        <SummaryRow label={doc.discount_type === 'percent' && doc.discount_value ? `Discount (${formatRateBp(doc.discount_value)})` : 'Discount'} value={totals.discount ? `−${amt(totals.discount)}` : amt(0)} />
+        <SummaryRow label="Tax" value={amt(totals.tax)} hint={totals.tax ? undefined : 'Set a tax rate on a line item if it applies'} />
+        <Rule />
+        <SummaryRow label="Total" value={formatCode(totals.total, doc.currency, ws.locale)} strong />
+        {showDiscount ? (
+          <View style={{ gap: space.sm, marginTop: space.sm }}>
+            <Segmented value={doc.discount_type} onChange={(t) => { setDiscountText(''); saveDiscount(t, ''); if (t === 'none') setShowDiscount(false); }} options={[{ value: 'none', label: 'None' }, { value: 'percent', label: '%' }, { value: 'amount', label: doc.currency }]} />
+            {doc.discount_type !== 'none' ? (
+              <TextField label={doc.discount_type === 'percent' ? 'Discount %' : `Discount · ${doc.currency}`} value={discountText} onChangeText={setDiscountText} onBlur={() => saveDiscount(doc.discount_type, discountText)} keyboardType="decimal-pad" error={errors.discount} hint="Applied before tax, spread across lines" />
+            ) : null}
+          </View>
         ) : null}
       </View>
 
-      <TotalsCard subtotal={totals.subtotal} discount={totals.discount} tax={totals.tax} total={totals.total} currency={doc.currency} />
-
-      <Group title="Details">
-        <View style={styles.pad}><SelectField label="Currency" value={doc.currency} options={currencies} onChange={(v) => patch({ currency: v })} searchable /></View>
-        <View style={styles.pad}><DateField label="Issue date" value={doc.issue_date} onChange={(v) => v && patch({ issue_date: v })} timezone={ws.timezone} locale={ws.locale} /></View>
-        <View style={styles.pad}><DateField label={doc.type === 'invoice' ? 'Due date' : 'Valid until'} optional value={doc.due_date} onChange={(v) => patch({ due_date: v })} timezone={ws.timezone} locale={ws.locale} /></View>
-      </Group>
-
+      <DateField label={doc.type === 'invoice' ? 'Due date' : 'Valid until'} optional value={doc.due_date} onChange={(v) => patch({ due_date: v })} timezone={ws.timezone} locale={ws.locale} />
+      <DateField label="Issue date" value={doc.issue_date} onChange={(v) => v && patch({ issue_date: v })} timezone={ws.timezone} locale={ws.locale} />
+      <SelectField label="Currency" value={doc.currency} options={currencies} onChange={changeCurrency} searchable />
+      <TextField label="Title" optional value={title} onChangeText={setTitle} onBlur={() => title !== (doc.title ?? '') && patch({ title })} placeholder="e.g. Brand identity design" />
       {doc.type === 'invoice' ? (
-        <TextField label="Payment instructions" optional value={instructions} onChangeText={setInstructions} onBlur={() => instructions !== (doc.payment_instructions ?? '') && patch({ payment_instructions: instructions })} multiline placeholder="Bank details, payment link or terms" />
+        <TextField label="Payment instructions" optional value={instructions} onChangeText={setInstructions} onBlur={() => instructions !== (doc.payment_instructions ?? '') && patch({ payment_instructions: instructions })} multiline placeholder="Bank details or how to pay" />
       ) : null}
-      <TextField label="Notes" optional value={notes} onChangeText={setNotes} onBlur={() => notes !== (doc.notes ?? '') && patch({ notes })} multiline placeholder="Shown on the document" />
-      <Button title="Delete draft" variant="ghost" fullWidth onPress={remove} />
+      <TextField label="Note to customer" optional value={notes} onChangeText={setNotes} onBlur={() => notes !== (doc.notes ?? '') && patch({ notes })} multiline placeholder="Shown on the document" />
+      <Button title="Delete draft" variant="link" fullWidth onPress={remove} />
     </Screen>
   );
 }
@@ -230,163 +225,153 @@ function DraftEditor({ doc, today }: { doc: DocumentDetail; today: string }) {
 function IssuedView({ doc, today }: { doc: DocumentDetail; today: string }) {
   const db = useDb();
   const ws = useWorkspace();
+  const settings = useSettings();
   const s = deriveState(doc, today);
   const customer = parseSnapshot<CustomerSnapshot>(doc.customer_snapshot);
-  const money = (m: number) => formatMoney(m, doc.currency, ws.locale);
+  const code = (m: number) => formatCode(m, doc.currency, ws.locale);
+  const amt = (m: number) => formatAmount(m, doc.currency, ws.locale);
   const noun = typeLabel(doc.type);
   const isInvoice = doc.type === 'invoice';
   const live = doc.status === 'issued' || doc.status === 'sent';
+  const reversed = new Set(doc.payments.filter((p) => p.kind === 'reversal').map((p) => p.reverses_id));
 
-  const ctx = () => ({ doc, business: businessSnapshot(ws), customer, locale: ws.locale, today });
-  const [share, sharing] = useAction(() => sharePdf(ctx()), `Couldn't share PDF`);
-  const [preview, previewing] = useAction(() => previewPdf(ctx()), `Couldn't open PDF`);
+  const [share, sharing] = useAction(() => sharePdf({ doc, business: businessSnapshot(ws), customer, locale: ws.locale, today, paper: settings.paper }), `Couldn't share PDF`);
   const [sent] = useAction(async () => {
-    if (await confirm({ title: 'Mark as sent?', message: 'This records that you sent it. Opero does not send anything itself.', confirmLabel: 'Mark sent' })) await markSent(db, ws.id, doc.id);
+    if (await confirm({ title: 'Mark as sent?', message: 'Records that you sent it yourself. Opero never sends anything, and sharing alone doesn’t count as sent.', confirmLabel: 'Mark as sent' })) await markSent(db, ws.id, doc.id);
   });
-  const [accept] = useAction(() => markAccepted(db, ws.id, doc.id));
+  const [accept] = useAction(async () => {
+    if (await confirm({ title: 'Mark quote accepted?', message: `Records ${customer?.name ?? 'the customer'}’s acceptance today.`, confirmLabel: 'Accepted' })) await markAccepted(db, ws.id, doc.id);
+  });
   const [decline] = useAction(async () => {
-    if (await confirm({ title: 'Mark quote as declined?', confirmLabel: 'Declined' })) await markDeclined(db, ws.id, doc.id);
+    if (await confirm({ title: 'Mark quote declined?', confirmLabel: 'Declined' })) await markDeclined(db, ws.id, doc.id);
   });
   const [convert, converting] = useAction(async () => {
     const invoiceId = await convertQuoteToInvoice(db, ws, doc.id, { today });
     router.push(`/documents/${invoiceId}`);
   });
-  const [duplicate] = useAction(async () => {
-    const newId = await duplicateDocument(db, ws, doc.id, { today });
+  const [duplicate] = useAction(async (asType?: 'quote' | 'invoice') => {
+    const newId = await duplicateDocument(db, ws, doc.id, { today, asType });
     router.push(`/documents/${newId}`);
   });
   const [voidIt] = useAction(async () => {
-    const ok = await confirm({
-      title: `Void ${noun.toLowerCase()} ${doc.number}?`,
-      message: 'It stays in your records marked VOID and its number is not reused. This cannot be undone.',
-      confirmLabel: 'Void',
-      destructive: true,
-    });
+    const ok = await confirm({ title: `Void ${noun.toLowerCase()} ${doc.number}?`, message: 'It stays in your records marked VOID and the number is never reused. To correct it, duplicate and issue a new one.', confirmLabel: 'Void', destructive: true });
     if (ok) await voidDocument(db, ws.id, doc.id, null);
   }, `Couldn't void`);
-  const [removePayment] = useAction(async (paymentId: string) => {
-    if (await confirm({ title: 'Remove this payment?', confirmLabel: 'Remove', destructive: true })) await deletePayment(db, ws.id, paymentId);
-  });
+
+  const paymentMenu = (paymentId: string) => {
+    const go = () => router.push({ pathname: '/documents/payment', params: { documentId: doc.id, reverse: paymentId } });
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions({ options: ['Reverse this payment', 'Cancel'], destructiveButtonIndex: 0, cancelButtonIndex: 1 }, (i) => i === 0 && go());
+    } else {
+      Alert.alert('Payment', 'Reverse this payment? The original stays in the history with a linked reversal.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Reverse', style: 'destructive', onPress: go }]);
+    }
+  };
+
+  // Primary action follows the current state.
+  const primary: { title: string; onPress: () => void; loading?: boolean } =
+    isInvoice && s.isOpen ? { title: doc.payments.length ? 'Record another payment' : 'Record payment', onPress: () => router.push({ pathname: '/documents/payment', params: { documentId: doc.id } }) }
+    : !isInvoice && doc.status === 'sent' ? { title: 'Mark accepted', onPress: accept }
+    : !isInvoice && doc.status === 'accepted' ? (doc.invoice_id ? { title: 'Open invoice', onPress: () => router.push(`/documents/${doc.invoice_id}`) } : { title: 'Create invoice', onPress: convert, loading: converting })
+    : { title: 'Share PDF', onPress: share, loading: sharing };
 
   return (
     <Screen footer={
-      <View style={{ flexDirection: 'row', gap: space.sm }}>
-        <Button title="Preview" icon="eye-outline" variant="secondary" loading={previewing} onPress={preview} style={{ flex: 1 }} />
-        <Button title="Share PDF" icon="share-outline" loading={sharing} onPress={share} style={{ flex: 1.4 }} />
-      </View>
+      <>
+        <Button title={primary.title} size="lg" fullWidth loading={primary.loading} onPress={primary.onPress} />
+        {doc.status === 'issued' ? <Button title="Mark as sent" variant="link" fullWidth onPress={sent} /> : primary.title !== 'Share PDF' ? <Button title="Share PDF" variant="link" fullWidth loading={sharing} onPress={share} /> : null}
+      </>
     }>
-      <Stack.Screen options={{ title: `${noun} ${doc.number}` }} />
+      <Stack.Screen options={{ headerRight: () => <HeaderAction label="Preview" onPress={() => router.push({ pathname: '/documents/preview', params: { id: doc.id } })} /> }} />
       <View style={{ gap: space.xs }}>
-        <View style={styles.titleRow}>
-          <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>{doc.number}</Text>
-          <StatusPill status={s.displayStatus} />
-        </View>
+        <StatusPill status={s.displayStatus} />
+        <Text variant="hero" accessibilityRole="header">{noun} {doc.number}</Text>
         <Pressable accessibilityRole="link" disabled={!doc.customer_id} onPress={() => doc.customer_id && router.push(`/customers/${doc.customer_id}`)}>
-          <Text variant="body" color="primary">{customer?.name ?? doc.customer_name}</Text>
+          <Text variant="body" color="textMuted">{[customer?.name ?? doc.customer_name, customer?.company].filter(Boolean).join(' · ')}</Text>
         </Pressable>
-        {doc.title ? <Text variant="callout" color="textMuted">{doc.title}</Text> : null}
       </View>
 
-      {doc.status === 'void' ? <Banner tone="danger" icon="close-circle-outline" title="Void" message={doc.void_reason ?? 'This document has been voided and is kept for your records.'} /> : null}
-      {s.isOverdue ? <Banner tone="danger" icon="alert-circle-outline" title={`Overdue · ${money(s.balance)}`} message={`Was due ${formatLocalDate(doc.due_date!, ws.locale)}.`} action="Remind" onAction={() => router.push({ pathname: '/email', params: { template: 'invoice_reminder', documentId: doc.id, customerId: doc.customer_id ?? '' } })} /> : null}
-      {s.isExpired ? <Banner tone="warning" icon="time-outline" title="Quote expired" message={`Was valid until ${formatLocalDate(doc.due_date!, ws.locale)}.`} /> : null}
+      {doc.status === 'void' ? <Banner tone="danger" icon="remove-circle-outline" title="Void" message={doc.void_reason ?? 'Kept for your records. The number is not reused.'} /> : null}
 
-      <Card style={{ gap: space.md }}>
-        <Row label="Issued" value={formatLocalDate(doc.issue_date, ws.locale)} />
-        {doc.due_date ? <Row label={isInvoice ? 'Due' : 'Valid until'} value={formatLocalDate(doc.due_date, ws.locale)} /> : null}
-        {doc.source_quote_number ? <Row label="From quote" value={doc.source_quote_number} /> : null}
-      </Card>
-
-      <View style={{ gap: space.sm }}>
-        <SectionHeader title="Items" />
-        <Card padded={false}>
-          {doc.items.map((it, i) => (
-            <View key={it.id}>
-              {i > 0 && <Divider inset={space.md} />}
-              <View style={styles.item}>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text variant="bodyStrong">{it.description}</Text>
-                  <Text variant="callout" color="textMuted" tabular>{formatQuantity(it.quantity_milli)} × {money(it.unit_price_minor)}{it.tax_rate_bp ? ` · tax ${formatRateBp(it.tax_rate_bp)}` : ''}</Text>
-                </View>
-                <Text variant="bodyStrong" tabular>{money(lineAmount(it.quantity_milli, it.unit_price_minor))}</Text>
-              </View>
-            </View>
-          ))}
-        </Card>
-      </View>
-      <TotalsCard subtotal={doc.subtotal_minor} discount={doc.discount_minor} tax={doc.tax_minor} total={doc.total_minor} currency={doc.currency} paid={isInvoice ? s.paid : undefined} balance={isInvoice ? s.balance : undefined} />
-
-      {isInvoice && (doc.payments.length > 0 || live) ? (
-        <Group title="Payments" action={s.isOpen ? 'Record' : undefined} onAction={() => router.push({ pathname: '/documents/payment', params: { documentId: doc.id } })} footer="Payments are recorded manually. Opero doesn't collect money.">
-          {doc.payments.length ? doc.payments.map((p) => (
-            <ListRow key={p.id} icon="cash-outline" title={money(p.amount_minor)} subtitle={[formatLocalDate(p.paid_on, ws.locale), p.method, p.reference].filter(Boolean).join(' · ')} onLongPress={() => removePayment(p.id)} accessibilityHint="Long press to remove" />
-          )) : <ListRow title="No payments recorded" subtitle={s.isOpen ? `Balance ${money(s.balance)}` : undefined} />}
-        </Group>
+      {isInvoice ? (
+        <HeroCard
+          overline={s.balance <= 0 && doc.status !== 'void' ? 'Paid in full' : 'Balance due'}
+          title={code(Math.max(s.balance, 0))}
+          meta={s.isOverdue ? `Overdue · was due ${formatLocalDate(doc.due_date!, ws.locale, { day: 'numeric', month: 'long', year: 'numeric' })}` : doc.due_date ? `Due ${formatLocalDate(doc.due_date, ws.locale, { day: 'numeric', month: 'long', year: 'numeric' })}` : null}
+        />
+      ) : (
+        <HeroCard
+          overline={doc.status === 'accepted' ? 'Accepted' : s.isExpired ? 'Expired' : 'Quote total'}
+          title={code(doc.total_minor)}
+          meta={doc.due_date ? `${s.isExpired ? 'Was valid' : 'Valid'} until ${formatLocalDate(doc.due_date, ws.locale, { day: 'numeric', month: 'long', year: 'numeric' })}` : null}
+        />
+      )}
+      {s.isOverdue ? (
+        <Banner tone="danger" icon="alert-circle-outline" title="Overdue" message="Send a polite reminder with the remaining balance." action="Draft reminder" onAction={() => router.push({ pathname: '/email', params: { template: 'invoice_reminder', documentId: doc.id, customerId: doc.customer_id ?? '' } })} />
       ) : null}
 
+      <View style={{ gap: space.sm }}>
+        <SectionTitle title="Breakdown" />
+        {doc.items.map((it) => (
+          <SummaryRow key={it.id} label={`${it.description} · ${formatQuantity(it.quantity_milli)} × ${amt(it.unit_price_minor)}`} value={amt(lineAmount(it.quantity_milli, it.unit_price_minor))} />
+        ))}
+        <Rule />
+        {doc.discount_minor ? <SummaryRow label="Discount" value={`−${amt(doc.discount_minor)}`} /> : null}
+        {doc.tax_minor ? <SummaryRow label="Tax" value={amt(doc.tax_minor)} /> : null}
+        <SummaryRow label={`${noun} total`} value={code(doc.total_minor)} />
+        {isInvoice ? <SummaryRow label="Payments received" value={code(s.paid)} /> : null}
+      </View>
+
+      {isInvoice && doc.payments.length ? (
+        <View>
+          <SectionTitle title="Payment history" />
+          {doc.payments.map((p) => {
+            const isRev = p.kind === 'reversal';
+            const wasReversed = reversed.has(p.id);
+            return (
+              <LedgerRow
+                key={p.id}
+                title={isRev ? 'Reversal' : p.method ?? 'Payment'}
+                meta={`${formatLocalDate(p.paid_on, ws.locale)} · ${isRev ? p.reason ?? 'Correction' : wasReversed ? 'Reversed' : 'Recorded manually'}${p.reference ? ` · ${p.reference}` : ''}`}
+                value={`${isRev ? '−' : ''}${amt(p.amount_minor)}`}
+                valueColor={isRev ? 'danger' : wasReversed ? 'textMuted' : 'text'}
+                onPress={!isRev && !wasReversed && doc.status !== 'void' ? () => paymentMenu(p.id) : undefined}
+                chevron={false}
+              />
+            );
+          })}
+          <Text variant="caption" color="textMuted" style={{ marginTop: space.sm }}>Payments are recorded by you. Opero doesn’t collect money. Tap a payment to reverse a mistake.</Text>
+        </View>
+      ) : null}
+
+      {doc.source_quote_id ? <TextLink label={`View linked quote ${doc.source_quote_number ?? ''}`} onPress={() => router.push(`/documents/${doc.source_quote_id}`)} /> : null}
+      {!isInvoice && doc.invoice_id ? <TextLink label="View linked invoice" onPress={() => router.push(`/documents/${doc.invoice_id}`)} /> : null}
+
       {doc.status !== 'void' ? (
-        <Group title="Actions">
-          {isInvoice && s.isOpen ? <ListRow icon="cash-outline" title="Record payment" onPress={() => router.push({ pathname: '/documents/payment', params: { documentId: doc.id } })} /> : null}
-          {doc.status === 'issued' ? <ListRow icon="paper-plane-outline" title="Mark as sent" subtitle="After you've shared it" onPress={sent} /> : null}
-          {!isInvoice && live ? <ListRow icon="thumbs-up-outline" title="Mark accepted" onPress={accept} /> : null}
-          {!isInvoice && (live || doc.status === 'accepted') ? <ListRow icon="thumbs-down-outline" title="Mark declined" onPress={decline} /> : null}
-          {!isInvoice && ['issued', 'sent', 'accepted'].includes(doc.status) ? (
-            doc.invoice_id
-              ? <ListRow icon="receipt-outline" title="Open invoice" subtitle="Already converted" onPress={() => router.push(`/documents/${doc.invoice_id}`)} />
-              : <ListRow icon="swap-horizontal-outline" title={converting ? 'Converting…' : 'Convert to invoice'} onPress={convert} />
-          ) : null}
-          <ListRow icon="mail-outline" title={isInvoice ? (s.isOpen ? 'Draft payment reminder' : 'Draft thank-you email') : 'Draft quote email'} onPress={() => router.push({ pathname: '/email', params: { template: isInvoice ? (s.isOpen ? 'invoice_reminder' : 'thank_you') : 'quote_delivery', documentId: doc.id, customerId: doc.customer_id ?? '' } })} />
-          <ListRow icon="alarm-outline" title="Add follow-up task" onPress={() => router.push({ pathname: '/tasks/edit', params: { documentId: doc.id, customerId: doc.customer_id ?? '' } })} />
-          <ListRow icon="copy-outline" title="Duplicate as new draft" onPress={duplicate} />
-          {doc.payments.length === 0 ? <ListRow icon="close-circle-outline" title={`Void ${noun.toLowerCase()}`} destructive onPress={voidIt} /> : null}
-        </Group>
+        <View>
+          <SectionTitle title="More actions" />
+          {!isInvoice && live ? <LedgerRow icon="thumbs-up-outline" title="Mark accepted" onPress={accept} /> : null}
+          {!isInvoice && (live || doc.status === 'accepted') ? <LedgerRow icon="thumbs-down-outline" title="Mark declined" onPress={decline} /> : null}
+          {!isInvoice && ['issued', 'sent', 'accepted'].includes(doc.status) && !doc.invoice_id ? <LedgerRow icon="swap-horizontal-outline" title="Create invoice from quote" meta="Copies the lines into a draft invoice, once" onPress={convert} /> : null}
+          <LedgerRow icon="mail-outline" title={isInvoice ? (s.isOpen ? 'Draft payment reminder' : 'Draft thank-you') : 'Draft quote email'} onPress={() => router.push({ pathname: '/email', params: { template: isInvoice ? (s.isOpen ? 'invoice_reminder' : 'thank_you') : 'quote_delivery', documentId: doc.id, customerId: doc.customer_id ?? '' } })} />
+          <LedgerRow icon="alarm-outline" title="Add follow-up task" onPress={() => router.push({ pathname: '/tasks/edit', params: { documentId: doc.id, customerId: doc.customer_id ?? '' } })} />
+          <LedgerRow icon="copy-outline" title="Duplicate as new draft" onPress={() => duplicate()} />
+          {s.paid === 0 ? <LedgerRow icon="remove-circle-outline" title={`Void ${noun.toLowerCase()}`} valueColor="danger" onPress={voidIt} /> : <LedgerRow icon="information-circle-outline" title="Voiding is blocked" meta="Reverse recorded payments first, then void." />}
+        </View>
       ) : (
-        <Button title="Duplicate as new draft" variant="secondary" fullWidth onPress={duplicate} />
+        <Button title="Duplicate as new draft" variant="secondary" fullWidth onPress={() => duplicate()} />
       )}
 
-      {doc.notes ? <Card><Text variant="overline" color="textMuted">Notes</Text><Text variant="body">{doc.notes}</Text></Card> : null}
+      <View style={{ gap: space.xs }}>
+        <Text variant="caption" color="textMuted">Issued {doc.issued_at ? formatLocalDate(doc.issue_date, ws.locale) : ''}{doc.sent_at ? ' · marked sent' : ''}. The issued document keeps its original customer and business details.</Text>
+        {doc.notes ? <Text variant="callout" color="textMuted">Note: {doc.notes}</Text> : null}
+      </View>
+      <View style={styles.spacer}><Icon name="lock-closed-outline" size={14} color="textMuted" /><Text variant="caption" color="textMuted">Contents locked after issue</Text></View>
     </Screen>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.row}>
-      <Text variant="callout" color="textMuted">{label}</Text>
-      <Text variant="bodyStrong" tabular>{value}</Text>
-    </View>
-  );
-}
-
-function TotalsCard({ subtotal, discount, tax, total, currency, paid, balance }: { subtotal: number; discount: number; tax: number; total: number; currency: string; paid?: number; balance?: number }) {
-  const ws = useWorkspace();
-  const money = (m: number) => formatMoney(m, currency, ws.locale);
-  return (
-    <Card style={{ gap: space.sm }} accessibilityLabel={`Total ${money(total)}`}>
-      <Row label="Subtotal" value={money(subtotal)} />
-      {discount ? <Row label="Discount" value={`−${money(discount)}`} /> : null}
-      {tax ? <Row label="Tax" value={money(tax)} /> : null}
-      <Divider />
-      <View style={styles.row}>
-        <Text variant="heading">Total</Text>
-        <Text variant="amount" tabular>{money(total)}</Text>
-      </View>
-      {paid !== undefined && paid > 0 ? <Row label="Paid" value={`−${money(paid)}`} /> : null}
-      {balance !== undefined && paid !== undefined && paid > 0 ? (
-        <View style={styles.row}>
-          <Text variant="subheading">Balance due</Text>
-          <Text variant="heading" tabular>{money(balance)}</Text>
-        </View>
-      ) : null}
-    </Card>
-  );
-}
-
 const styles = StyleSheet.create({
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  item: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md },
-  reorder: { gap: 2, marginLeft: -space.xs },
-  addItem: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, minHeight: 48 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: space.md },
-  pad: { padding: space.md },
+  items: { borderWidth: 1, borderRadius: radius.lg, overflow: 'hidden' },
+  item: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg },
+  spacer: { flexDirection: 'row', alignItems: 'center', gap: space.xs, justifyContent: 'center' },
 });

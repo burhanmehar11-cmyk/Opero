@@ -54,5 +54,28 @@ export function currencyOptions(current?: string): { value: string; label: strin
     }
   })();
   const list = [...new Set([...(current ? [current] : []), deviceCurrency(), ...SUPPORTED_CURRENCIES])];
-  return list.map((c) => ({ value: c, label: `${c}${names ? ` — ${names.of(c)}` : ''}` }));
+  void names;
+  return list.map((c) => ({ value: c, label: currencyLabel(c) }));
+}
+
+/** "New York · Eastern Time" style label for a time zone. */
+export function timeZoneLabel(tz: string): string {
+  const city = tz.split('/').pop()?.replace(/_/g, ' ') ?? tz;
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'long' }).formatToParts(new Date());
+    const name = parts.find((p) => p.type === 'timeZoneName')?.value?.replace(/ (Standard|Daylight) Time$/, ' Time');
+    return name && name !== tz ? `${city} · ${name}` : city;
+  } catch {
+    return city;
+  }
+}
+
+/** "USD · US dollar". */
+export function currencyLabel(code: string): string {
+  try {
+    const name = new Intl.DisplayNames(['en'], { type: 'currency' }).of(code);
+    return name ? `${code} · ${name.charAt(0).toUpperCase()}${name.slice(1)}` : code;
+  } catch {
+    return code;
+  }
 }

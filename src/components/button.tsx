@@ -8,7 +8,7 @@ import { radius, space, touchTarget } from '@/theme/tokens';
 import { Icon, type IconName } from './icon';
 import { Text } from './text';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'accent' | 'inverse';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'accent' | 'inverse' | 'link';
 
 export interface ButtonProps extends Omit<PressableProps, 'children' | 'style'> {
   title: string;
@@ -29,11 +29,13 @@ export function Button({ title, variant = 'primary', size = 'md', icon, loading,
     secondary: { bg: colors.surface, fg: 'text' as const, border: colors.borderStrong },
     ghost: { bg: 'transparent', fg: 'primary' as const, border: 'transparent' },
     danger: { bg: colors.dangerSoft, fg: 'danger' as const, border: colors.dangerSoft },
+    // Text-only secondary action under a primary button ("Save draft", "Keep draft").
+    link: { bg: 'transparent', fg: 'primary' as const, border: 'transparent' },
     // For use on brand-colored (dark spruce) surfaces in either theme.
     inverse: { bg: 'rgba(247,245,240,0.10)', fg: 'text' as const, border: 'rgba(247,245,240,0.22)', raw: brandColors.paper },
   }[variant] as { bg: string; fg: 'onPrimary' | 'onAccent' | 'text' | 'primary' | 'danger'; border: string; raw?: string };
   const fgColor = palette.raw ?? colors[palette.fg];
-  const height = size === 'lg' ? 56 : size === 'sm' ? 40 : touchTarget;
+  const height = size === 'lg' ? 54 : size === 'sm' ? 40 : touchTarget;
   const isDisabled = disabled || loading;
   return (
     <Pressable
@@ -43,7 +45,7 @@ export function Button({ title, variant = 'primary', size = 'md', icon, loading,
       disabled={isDisabled}
       hitSlop={size === 'sm' ? 4 : 0}
       onPress={(e) => {
-        if (haptic) Haptics.selectionAsync().catch(() => {});
+        if (haptic && (variant === 'primary' || variant === 'accent')) Haptics.selectionAsync().catch(() => {});
         onPress?.(e);
       }}
       style={({ pressed }) => [
@@ -65,7 +67,7 @@ export function Button({ title, variant = 'primary', size = 'md', icon, loading,
       ) : (
         <View style={styles.row}>
           {icon && <Icon name={icon} size={size === 'sm' ? 16 : 19} color={palette.fg} rawColor={palette.raw} />}
-          <Text variant={size === 'sm' ? 'subheading' : 'bodyStrong'} color={palette.fg} style={palette.raw ? { color: palette.raw } : undefined} numberOfLines={1}>
+          <Text variant={size === 'sm' ? 'subheading' : variant === 'link' ? 'subheading' : 'bodyStrong'} color={palette.fg} style={palette.raw ? { color: palette.raw } : undefined} numberOfLines={1}>
             {title}
           </Text>
         </View>
@@ -75,6 +77,6 @@ export function Button({ title, variant = 'primary', size = 'md', icon, loading,
 }
 
 const styles = StyleSheet.create({
-  base: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth * 2, alignItems: 'center', justifyContent: 'center' },
+  base: { borderRadius: radius.md, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });

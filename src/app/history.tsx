@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { Button } from '@/components/button';
 import { ListRow } from '@/components/list-row';
 import { Group } from '@/components/section';
+import { PageHeader } from '@/components/ledger';
 import { Screen } from '@/components/screen';
 import { EmptyState } from '@/components/states';
 import { Text } from '@/components/text';
@@ -24,6 +25,7 @@ export default function History() {
   });
   return (
     <Screen>
+      <PageHeader title="Capture history" />
       {!settings.storeAssistantHistory ? <Text variant="callout" color="textMuted">History of what you typed or said is off (Settings → Privacy). Confirmed actions are still listed.</Text> : null}
       {!q.data?.length ? (
         <EmptyState icon="time-outline" title="No captures yet" message="Your confirmed and cancelled captures appear here." />

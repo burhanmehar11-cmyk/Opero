@@ -9,6 +9,15 @@ import Capture from '@/app/capture';
 import Customers from '@/app/(tabs)/customers';
 import Documents from '@/app/(tabs)/documents';
 import Today from '@/app/(tabs)/index';
+import CustomerDetail from '@/app/customers/[id]';
+import DocumentScreen from '@/app/documents/[id]';
+import RecordPayment from '@/app/documents/payment';
+import Paywall from '@/app/paywall';
+import Billing from '@/app/settings/billing';
+import Data from '@/app/settings/data';
+import { createCustomer } from '@/features/customers/repo';
+import * as docs from '@/features/documents/repo';
+import { createWorkspace } from '@/features/workspace/repo';
 
 jest.mock('expo-sqlite', () => ({}));
 jest.mock('expo-notifications', () => ({
@@ -21,15 +30,17 @@ jest.mock('expo-notifications', () => ({
   IosAuthorizationStatus: { PROVISIONAL: 3 },
   SchedulableTriggerInputTypes: { DATE: 'date' },
 }));
+let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => mockParams,
   Stack: { Screen: () => null },
   Redirect: () => null,
 }));
 
 // Native dialogs: choose the first ("Cancel") button.
 beforeEach(() => {
+  mockParams = {};
   jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => buttons?.[0]?.onPress?.());
 });
 
@@ -44,10 +55,13 @@ describe('screens render with real data', () => {
     const db = await demoDb();
     await renderWithApp(<Today />, db);
     expect(await screen.findByText('Sample Studio')).toBeTruthy();
-    expect(await screen.findByText("You're exploring sample data")).toBeTruthy();
-    // Invoice 1: 600 + 250 = 850 outstanding; invoice 2: 350 − 150 paid = 200 → $1,050.00
-    expect(await screen.findByText('$1,050.00')).toBeTruthy();
-    expect(await screen.findByText('Overdue invoices')).toBeTruthy();
+    expect(await screen.findByText('Sample data')).toBeTruthy();
+    // Invoice 1: 600 + 250 = 850 outstanding; invoice 2: 350 − 150 paid = 200 → USD 1,050.00
+    expect(await screen.findByText('USD 1,050.00')).toBeTruthy();
+    expect(await screen.findByText('Outstanding invoices')).toBeTruthy();
+    // The next commitment gets the most space.
+    expect(await screen.findByText('Overdue follow-up')).toBeTruthy();
+    expect(screen.getByText('Call Maya about the overdue invoice')).toBeTruthy();
   });
 
   it('Customers lists and filters', async () => {
@@ -70,10 +84,12 @@ describe('screens render with real data', () => {
     const db = await demoDb();
     await renderWithApp(<Capture />, db);
     await fireEvent.changeText(await screen.findByLabelText('Instruction'), 'Quote Priya $900 for logo design and remind me Friday at 10');
-    await act(async () => await fireEvent.press(screen.getByLabelText('Review')));
-    expect(await screen.findByText('Quote draft')).toBeTruthy();
+    await act(async () => await fireEvent.press(screen.getByLabelText('Review actions')));
+    expect(await screen.findByText('3 proposed actions')).toBeTruthy();
+    expect(screen.getByText('Quote draft')).toBeTruthy();
     expect(screen.getByText('New customer')).toBeTruthy();
-    await act(async () => await fireEvent.press(screen.getByLabelText('Confirm 3 actions')));
+    expect(screen.getByText('Follow-up task')).toBeTruthy();
+    await act(async () => await fireEvent.press(screen.getByLabelText('Create customer, quote and task')));
     expect(await screen.findByText('Handled.')).toBeTruthy();
     const docs = await db.all<{ total_minor: number }>("SELECT total_minor FROM documents WHERE status = 'draft'");
     expect(docs.map((d) => d.total_minor)).toContain(90000);
@@ -84,9 +100,91 @@ describe('screens render with real data', () => {
     const before = (await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM tasks'))!.n;
     await renderWithApp(<Capture />, db);
     await fireEvent.changeText(await screen.findByLabelText('Instruction'), 'Remind me to call Omar tomorrow at 9');
-    await act(async () => await fireEvent.press(screen.getByLabelText('Review')));
-    expect((await screen.findAllByText('Task')).length).toBeGreaterThan(0);
-    await act(async () => await fireEvent.press(screen.getByLabelText('Cancel')));
+    await act(async () => await fireEvent.press(screen.getByLabelText('Review actions')));
+    expect(await screen.findByText('Follow-up task')).toBeTruthy();
+    await act(async () => await fireEvent.press(screen.getByLabelText('Cancel capture')));
     expect((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM tasks'))!.n).toBe(before);
+  });
+});
+
+describe('ledger screens with the guide\'s reference transaction', () => {
+  // Fieldwork Studio · Sarah Malik (Acme Studio) · USD 750 quote → invoice → USD 250 paid.
+  async function reference() {
+    const db = await createTestDb();
+    const ws = await createWorkspace(db, { name: 'Fieldwork Studio', currency: 'USD', locale: 'en-US', timezone: 'America/New_York' });
+    const sarah = await createCustomer(db, ws.id, { name: 'Sarah Malik', company: 'Acme Studio' });
+    const today = '2026-12-02';
+    const q = await docs.createDraft(db, ws, { type: 'quote', customerId: sarah.id, items: [{ description: 'Brand identity design', quantity_milli: 1000, unit_price_minor: 75000 }] }, { today });
+    await docs.issueDocument(db, ws, q);
+    const inv = await docs.convertQuoteToInvoice(db, ws, q, { today });
+    await docs.issueDocument(db, ws, inv);
+    await docs.recordPayment(db, ws.id, inv, { amount_minor: 25000, paid_on: today, method: 'Bank transfer' });
+    return { db, ws, sarah, quoteId: q, invoiceId: inv };
+  }
+
+  it('customer page leads with the balance and links history', async () => {
+    const { db, sarah } = await reference();
+    mockParams = { id: sarah.id };
+    await renderWithApp(<CustomerDetail />, db);
+    expect(await screen.findByText('Sarah Malik')).toBeTruthy();
+    // Hero balance + the invoice row both show the USD 500.00 still due.
+    expect((await screen.findAllByText('USD 500.00')).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Outstanding · 1 invoice')).toBeTruthy();
+    expect(screen.getByText('Next commitment')).toBeTruthy();
+    expect(screen.getByText('History')).toBeTruthy();
+  });
+
+  it('invoice after payment shows balance due, breakdown and payment history', async () => {
+    const { db, invoiceId } = await reference();
+    mockParams = { id: invoiceId };
+    await renderWithApp(<DocumentScreen />, db);
+    expect(await screen.findByText('Balance due')).toBeTruthy();
+    expect(screen.getAllByText('USD 500.00').length).toBeGreaterThan(0);
+    expect(screen.getByText('Payments received')).toBeTruthy();
+    expect(screen.getByText('Payment history')).toBeTruthy();
+    expect(screen.getByText('Part paid')).toBeTruthy();
+    expect(screen.getByLabelText('Record another payment')).toBeTruthy();
+  });
+
+  it('payment sheet previews the balance and records once on double tap', async () => {
+    const { db, invoiceId } = await reference();
+    mockParams = { documentId: invoiceId };
+    await renderWithApp(<RecordPayment />, db);
+    expect((await screen.findAllByText('Record payment')).length).toBeGreaterThan(0);
+    await fireEvent.changeText(screen.getByLabelText('Amount received · USD'), '200');
+    expect(await screen.findByText('Balance after payment: USD 300.00')).toBeTruthy();
+    const button = screen.getByLabelText('Record USD 200.00');
+    await act(async () => {
+      fireEvent.press(button);
+      fireEvent.press(button);
+    });
+    await waitFor(async () => {
+      const n = await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM payment_records WHERE document_id = ? AND kind = 'payment'", [invoiceId]);
+      expect(n?.n).toBe(2);
+    });
+  });
+
+  it('paywall never offers a purchase without a real store price', async () => {
+    const { db } = await reference();
+    mockParams = { reason: 'issue', documentId: 'x' };
+    await renderWithApp(<Paywall />, db);
+    expect(await screen.findByText('Issue more documents')).toBeTruthy();
+    expect(await screen.findByText('Plans unavailable')).toBeTruthy();
+    expect(screen.getByLabelText('Subscribe').props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByLabelText('Keep draft')).toBeTruthy();
+  });
+
+  it('billing shows usage counted once per issued document', async () => {
+    const { db } = await reference();
+    await renderWithApp(<Billing />, db);
+    expect(await screen.findByText('Opero Free')).toBeTruthy();
+    expect(await screen.findByText('Issued this month')).toBeTruthy();
+  });
+
+  it('data & backup shows that no export has been made', async () => {
+    const { db } = await reference();
+    await renderWithApp(<Data />, db);
+    expect(await screen.findByText('Never — export one now')).toBeTruthy();
+    expect(screen.getByLabelText('Export business backup')).toBeTruthy();
   });
 });

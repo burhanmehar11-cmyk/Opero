@@ -8,7 +8,6 @@ import {
   addItem,
   convertQuoteToInvoice,
   createDraft,
-  deletePayment,
   deriveState,
   duplicateDocument,
   getDocument,
@@ -19,6 +18,7 @@ import {
   parseSnapshot,
   receivablesByCurrency,
   recordPayment,
+  reversePayment,
   removeItem,
   updateDraft,
   updateItem,
@@ -114,7 +114,8 @@ describe('documents', () => {
     expect(invoice.source_quote_id).toBe(q);
     expect(invoice.total_minor).toBe(50000);
     expect((await getDocument(db, q))!.status).toBe('accepted');
-    await expect(convertQuoteToInvoice(db, ws, q, { today: TODAY })).rejects.toThrow(/already been converted/);
+    // A repeat request reopens the same invoice instead of creating another.
+    expect(await convertQuoteToInvoice(db, ws, q, { today: TODAY })).toBe(inv);
     // Explicit duplication is still possible.
     const copy = await duplicateDocument(db, ws, q, { today: TODAY, asType: 'invoice' });
     expect((await getDocument(db, copy))!.source_quote_id).toBeNull();
@@ -133,10 +134,14 @@ describe('documents', () => {
     const p2 = await recordPayment(db, ws.id, id, { amount_minor: 6000, paid_on: TODAY });
     d = (await getDocument(db, id))!;
     expect(deriveState(d, TODAY)).toMatchObject({ balance: 0, displayStatus: 'paid', isOpen: false });
-    await expect(voidDocument(db, ws.id, id, null)).rejects.toThrow(/Remove recorded payments/);
-    await deletePayment(db, ws.id, p2);
+    await expect(voidDocument(db, ws.id, id, null)).rejects.toThrow(/Reverse the recorded payments/);
+    await expect(reversePayment(db, ws.id, p2, '  ')).rejects.toThrow(/reason/);
+    await reversePayment(db, ws.id, p2, 'Entered twice by mistake');
+    await expect(reversePayment(db, ws.id, p2, 'again')).rejects.toThrow(/already been reversed/);
     d = (await getDocument(db, id))!;
     expect(deriveState(d, TODAY).balance).toBe(6000);
+    // The original payment stays in the audit trail next to its reversal.
+    expect(d.payments.map((p) => p.kind)).toEqual(['payment', 'payment', 'reversal']);
   });
 
   it('derives overdue from due date and balance', async () => {
@@ -192,5 +197,40 @@ describe('documents', () => {
     await expect(
       db.run("UPDATE documents SET workspace_id = ? WHERE id = ?", [other.id, id]),
     ).rejects.toThrow(/FOREIGN KEY/);
+  });
+});
+
+describe('repeat requests', () => {
+  it('issuing twice returns the same number and counts usage once', async () => {
+    const { db, ws, john } = await setup();
+    const id = await createDraft(db, ws, { type: 'quote', customerId: john.id, items: [item('X', 1, 1000)] }, { today: TODAY });
+    const [a, b] = [await issueDocument(db, ws, id), await issueDocument(db, ws, id)];
+    expect(a).toBe('Q-0001');
+    expect(b).toBe('Q-0001');
+    const n = await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM usage_events');
+    expect(n?.n).toBe(1);
+    const next = await createDraft(db, ws, { type: 'quote', customerId: john.id, items: [item('Y', 1, 1000)] }, { today: TODAY });
+    expect(await issueDocument(db, ws, next)).toBe('Q-0002');
+  });
+
+  it('voiding keeps the usage entry', async () => {
+    const { db, ws, john } = await setup();
+    const id = await createDraft(db, ws, { type: 'invoice', customerId: john.id, items: [item('X', 1, 1000)] }, { today: TODAY });
+    await issueDocument(db, ws, id);
+    await voidDocument(db, ws.id, id, 'mistake');
+    const n = await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM usage_events');
+    expect(n?.n).toBe(1);
+  });
+
+  it('a payment submitted twice with the same id is recorded once', async () => {
+    const { db, ws, john } = await setup();
+    const id = await createDraft(db, ws, { type: 'invoice', customerId: john.id, items: [item('X', 1, 75000)] }, { today: TODAY });
+    await issueDocument(db, ws, id);
+    const pid = '11111111-1111-4111-8111-111111111111';
+    await recordPayment(db, ws.id, id, { amount_minor: 25000, paid_on: TODAY }, { id: pid });
+    await recordPayment(db, ws.id, id, { amount_minor: 25000, paid_on: TODAY }, { id: pid });
+    const d = (await getDocument(db, id))!;
+    expect(d.payments).toHaveLength(1);
+    expect(deriveState(d, TODAY)).toMatchObject({ balance: 50000, displayStatus: 'partially_paid' });
   });
 });

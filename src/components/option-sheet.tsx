@@ -113,10 +113,10 @@ export function SelectField<T extends string>({ label, value, placeholder = 'Cho
         accessibilityLabel={`${label}: ${current?.label ?? placeholder}`}
         accessibilityHint="Opens a list of choices"
         onPress={() => setOpen(true)}
-        style={[styles.select, { borderColor: colors.border, backgroundColor: colors.surface }]}
+        style={[styles.select, { borderColor: colors.borderStrong, backgroundColor: colors.surface }]}
       >
         <Text variant="body" color={current ? 'text' : 'textSubtle'} style={{ flex: 1 }} numberOfLines={1}>{current?.label ?? placeholder}</Text>
-        <Icon name="chevron-down" size={18} color="textSubtle" />
+        <Icon name="chevron-forward" size={18} color="textMuted" />
       </Pressable>
       {hint ? <Text variant="caption" color="textMuted">{hint}</Text> : null}
       <OptionSheet
@@ -140,5 +140,5 @@ const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginHorizontal: space.lg, marginBottom: space.sm, paddingHorizontal: space.md, borderRadius: radius.md, minHeight: 44 },
   searchInput: { flex: 1, fontFamily: fonts.regular, fontSize: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: touchTarget + 4, paddingHorizontal: space.lg, borderBottomWidth: StyleSheet.hairlineWidth },
-  select: { flexDirection: 'row', alignItems: 'center', minHeight: touchTarget, borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: space.md, gap: space.sm },
+  select: { flexDirection: 'row', alignItems: 'center', minHeight: touchTarget, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.lg, gap: space.sm },
 });

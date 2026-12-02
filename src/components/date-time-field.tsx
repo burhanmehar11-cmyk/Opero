@@ -110,7 +110,7 @@ function PickerShell({ label, text, placeholder, hint, error, onClear, mode, ini
           accessibilityLabel={`${label}: ${text ?? placeholder}`}
           accessibilityHint="Opens a date picker"
           onPress={open}
-          style={[styles.field, { borderColor: error ? colors.danger : colors.border, backgroundColor: colors.surface }]}
+          style={[styles.field, { borderColor: error ? colors.danger : colors.borderStrong, backgroundColor: colors.surface }]}
         >
           <Icon name={mode === 'date' ? 'calendar-outline' : 'time-outline'} size={18} color="textMuted" />
           <Text variant="body" color={text ? 'text' : 'textSubtle'} style={{ flex: 1 }}>{text ?? placeholder}</Text>
@@ -148,7 +148,7 @@ function PickerShell({ label, text, placeholder, hint, error, onClear, mode, ini
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  field: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: touchTarget, borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: space.md },
+  field: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: touchTarget + 2, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space.lg },
   clear: { width: 36, height: touchTarget, alignItems: 'center', justifyContent: 'center' },
   backdrop: { ...StyleSheet.absoluteFill },
   iosSheet: { position: 'absolute', left: space.md, right: space.md, bottom: space.xxxl, borderRadius: radius.xl, padding: space.md, gap: space.md },

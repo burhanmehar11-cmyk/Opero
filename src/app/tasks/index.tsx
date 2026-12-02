@@ -1,24 +1,23 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { Pressable } from 'react-native';
 
-import { Group } from '@/components/section';
+import { HeaderAction, PageHeader } from '@/components/ledger';
+import { View } from 'react-native';
 import { Screen } from '@/components/screen';
 import { FilterChips } from '@/components/segmented';
 import { EmptyState, LoadingState } from '@/components/states';
 import { TaskRow } from '@/components/task-row';
-import { Text } from '@/components/text';
 import { listTasks, type TaskFilter } from '@/features/tasks/repo';
 import { useLiveQuery } from '@/hooks/use-live-query';
 import { useDb } from '@/providers/database-provider';
 import { useWorkspace } from '@/providers/workspace-provider';
 
-type View = Extract<TaskFilter, 'open' | 'overdue' | 'upcoming' | 'done'>;
+type TaskView = Extract<TaskFilter, 'open' | 'overdue' | 'upcoming' | 'done'>;
 
 export default function Tasks() {
   const db = useDb();
   const ws = useWorkspace();
-  const [view, setView] = useState<View>('open');
+  const [view, setView] = useState<TaskView>('open');
   const q = useLiveQuery(
     async () => {
       const now = new Date().toISOString();
@@ -34,7 +33,7 @@ export default function Tasks() {
     [db, ws.id],
   );
   const list = q.data?.[view] ?? [];
-  const empty: Record<View, [string, string]> = {
+  const empty: Record<TaskView, [string, string]> = {
     open: ['All clear', 'No open tasks. Add one, or capture “Remind me to call John tomorrow at 9”.'],
     overdue: ['Nothing overdue', 'You are on top of things.'],
     upcoming: ['Nothing scheduled', 'Tasks with future due dates show up here.'],
@@ -43,11 +42,8 @@ export default function Tasks() {
 
   return (
     <Screen>
-      <Stack.Screen options={{ headerRight: () => (
-        <Pressable accessibilityRole="button" accessibilityLabel="New task" onPress={() => router.push('/tasks/edit')} hitSlop={10}>
-          <Text variant="bodyStrong" color="primary">New</Text>
-        </Pressable>
-      ) }} />
+      <Stack.Screen options={{ headerRight: () => <HeaderAction label="New task" onPress={() => router.push('/tasks/edit')} /> }} />
+      <PageHeader title="Tasks" subtitle="Follow-ups and reminders" />
       <FilterChips
         value={view}
         onChange={setView}
@@ -59,7 +55,7 @@ export default function Tasks() {
         ]}
       />
       {q.loading ? <LoadingState /> : list.length ? (
-        <Group>{list.map((t) => <TaskRow key={t.id} task={t} />)}</Group>
+        <View>{list.map((t) => <TaskRow key={t.id} task={t} />)}</View>
       ) : (
         <EmptyState icon="checkmark-done-outline" title={empty[view][0]} message={empty[view][1]} action={view === 'open' ? 'New task' : undefined} onAction={() => router.push('/tasks/edit')} />
       )}

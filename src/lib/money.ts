@@ -139,15 +139,20 @@ export function minorToMajorString(minor: number, currency: CurrencyCode): strin
 
 const formatterCache = new Map<string, Intl.NumberFormat>();
 
-export function formatMoney(minor: number, currency: CurrencyCode, locale = 'en-US'): string {
+/**
+ * Locale-formatted money. `display: 'code'` gives the ledger style "USD 1,200.00", used in
+ * lists so mixed currencies are unambiguous.
+ */
+export function formatMoney(minor: number, currency: CurrencyCode, locale = 'en-US', display: 'symbol' | 'code' = 'symbol'): string {
   const digits = currencyDigits(currency);
-  const key = `${locale}|${currency}`;
+  const key = `${locale}|${currency}|${display}`;
   let fmt = formatterCache.get(key);
   if (!fmt) {
     try {
       fmt = new Intl.NumberFormat(locale, {
         style: 'currency',
         currency,
+        currencyDisplay: display,
         minimumFractionDigits: digits,
         maximumFractionDigits: digits,
       });
@@ -157,7 +162,20 @@ export function formatMoney(minor: number, currency: CurrencyCode, locale = 'en-
     formatterCache.set(key, fmt);
   }
   // Division here is display-only; values originate from exact integers.
-  return fmt.format(minor / 10 ** digits);
+  return fmt.format(minor / 10 ** digits).replace(/\u00a0/g, ' ');
+}
+
+/** "USD 1,200.00" */
+export const formatCode = (minor: number, currency: CurrencyCode, locale = 'en-US') => formatMoney(minor, currency, locale, 'code');
+
+/** Number only, grouped: "1,200.00" (for aligned figures inside a single-currency document). */
+export function formatAmount(minor: number, currency: CurrencyCode, locale = 'en-US'): string {
+  const digits = currencyDigits(currency);
+  try {
+    return new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(minor / 10 ** digits);
+  } catch {
+    return minorToMajorString(minor, currency);
+  }
 }
 
 /**

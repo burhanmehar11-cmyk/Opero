@@ -1,7 +1,7 @@
 import type { Db } from '@/db/types';
 import { countActiveCustomers } from '@/features/customers/repo';
-import { countIssuedSince } from '@/features/documents/repo';
-import { zonedInstant, zonedParts } from '@/lib/dates';
+import { countIssuedInPeriod, periodKey } from '@/features/documents/repo';
+import { zonedParts, type LocalDate } from '@/lib/dates';
 
 /**
  * Plan definitions. Prices and limits are hypotheses (docs/PRODUCT.md) and configurable.
@@ -40,16 +40,26 @@ export type PlanId = keyof typeof PLANS;
 export interface Usage {
   activeCustomers: number;
   issuedThisMonth: number;
+  /** Usage period (calendar month in the business time zone), e.g. "2026-12". */
+  period: string;
+  /** First day of the next period — when the monthly allowance resets. */
+  resetsOn: LocalDate;
 }
 
+/**
+ * Local usage meter. Trade-off (documented in docs/DECISIONS.md): a device-only workspace can
+ * be reset by reinstalling without a backup or by changing the device clock. Server-side
+ * reconciliation is required before any paid metered cloud feature.
+ */
 export async function getUsage(db: Db, workspaceId: string, timezone: string, now = new Date()): Promise<Usage> {
+  const period = periodKey(now, timezone);
   const p = zonedParts(now, timezone);
-  const monthStart = zonedInstant(timezone, p.year, p.month, 1, 0, 0).toISOString();
+  const next = p.month === 12 ? `${p.year + 1}-01-01` : `${p.year}-${String(p.month + 1).padStart(2, '0')}-01`;
   const [activeCustomers, issuedThisMonth] = await Promise.all([
     countActiveCustomers(db, workspaceId),
-    countIssuedSince(db, workspaceId, monthStart),
+    countIssuedInPeriod(db, workspaceId, period),
   ]);
-  return { activeCustomers, issuedThisMonth };
+  return { activeCustomers, issuedThisMonth, period, resetsOn: next };
 }
 
 export type LimitCheck = { allowed: true } | { allowed: false; reason: string };

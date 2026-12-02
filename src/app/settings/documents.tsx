@@ -1,0 +1,84 @@
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+
+import { Button } from '@/components/button';
+import { PageHeader, SectionTitle } from '@/components/ledger';
+import { Screen } from '@/components/screen';
+import { Segmented } from '@/components/segmented';
+import { Text } from '@/components/text';
+import { TextField } from '@/components/text-field';
+import { setSetting } from '@/features/settings/repo';
+import { getCounterPrefixes, setCounterPrefix, updateWorkspace } from '@/features/workspace/repo';
+import { useAction } from '@/hooks/use-action';
+import { isAppError } from '@/lib/errors';
+import { formatRateBp, parseRateInput } from '@/lib/money';
+import { useDb } from '@/providers/database-provider';
+import { useSettings, useWorkspace } from '@/providers/workspace-provider';
+import { space } from '@/theme/tokens';
+
+/** Defaults for new documents. Changing them never alters issued documents. */
+export default function DocumentSettings() {
+  const db = useDb();
+  const ws = useWorkspace();
+  const settings = useSettings();
+  const [terms, setTerms] = useState(String(ws.payment_terms_days));
+  const [validity, setValidity] = useState(String(ws.quote_validity_days));
+  const [tax, setTax] = useState(ws.default_tax_rate_bp ? formatRateBp(ws.default_tax_rate_bp).replace('%', '') : '');
+  const [instructions, setInstructions] = useState(ws.payment_instructions ?? '');
+  const [footer, setFooter] = useState(ws.document_footer ?? '');
+  const [prefixes, setPrefixes] = useState({ quote: 'Q-', invoice: 'INV-' });
+  const [next, setNext] = useState({ quote: 1, invoice: 1 });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    getCounterPrefixes(db, ws.id).then((p) => {
+      setPrefixes({ quote: p.quote?.prefix ?? 'Q-', invoice: p.invoice?.prefix ?? 'INV-' });
+      setNext({ quote: p.quote?.next_number ?? 1, invoice: p.invoice?.next_number ?? 1 });
+    });
+  }, [db, ws.id]);
+
+  const [save, saving] = useAction(async () => {
+    const e: Record<string, string> = {};
+    const t = Number(terms);
+    const v = Number(validity);
+    const taxBp = tax.trim() ? parseRateInput(tax) : 0;
+    if (!Number.isInteger(t) || t < 0 || t > 365) e.terms = 'Enter 0–365 days';
+    if (!Number.isInteger(v) || v < 0 || v > 365) e.validity = 'Enter 0–365 days';
+    if (taxBp === null) e.tax = 'Enter a rate from 0 to 100';
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    try {
+      await updateWorkspace(db, ws.id, { payment_terms_days: t, quote_validity_days: v, default_tax_rate_bp: taxBp ?? 0, payment_instructions: instructions, document_footer: footer });
+      await setCounterPrefix(db, ws.id, 'quote', prefixes.quote);
+      await setCounterPrefix(db, ws.id, 'invoice', prefixes.invoice);
+      router.back();
+    } catch (err) {
+      if (isAppError(err) && err.code === 'validation') return setErrors({ prefix: err.message });
+      throw err;
+    }
+  });
+
+  const pad = (n: number) => String(n).padStart(4, '0');
+  return (
+    <Screen footer={<Button title="Save" size="lg" fullWidth loading={saving} onPress={save} />}>
+      <PageHeader title="Documents & numbering" subtitle="Defaults for new quotes and invoices. Issued documents never change." />
+      <SectionTitle title="Terms" />
+      <View style={{ flexDirection: 'row', gap: space.md }}>
+        <View style={{ flex: 1 }}><TextField label="Invoice due in" value={terms} onChangeText={setTerms} keyboardType="number-pad" hint="Days after issue" error={errors.terms} /></View>
+        <View style={{ flex: 1 }}><TextField label="Quote valid for" value={validity} onChangeText={setValidity} keyboardType="number-pad" hint="Days after issue" error={errors.validity} /></View>
+      </View>
+      <TextField label="Default tax rate %" optional value={tax} onChangeText={setTax} keyboardType="decimal-pad" error={errors.tax} hint="Applied to new line items. Opero never infers tax — check what applies to you." />
+      <TextField label="Payment instructions" optional value={instructions} onChangeText={setInstructions} multiline hint="Added to new invoices (e.g. bank details)" />
+      <TextField label="Document footer" optional value={footer} onChangeText={setFooter} multiline hint="e.g. registered company details" />
+      <SectionTitle title="Numbering" />
+      <View style={{ flexDirection: 'row', gap: space.md }}>
+        <View style={{ flex: 1 }}><TextField label="Quote prefix" value={prefixes.quote} onChangeText={(v) => setPrefixes((p) => ({ ...p, quote: v }))} autoCapitalize="characters" hint={`Next: ${prefixes.quote}${pad(next.quote)}`} /></View>
+        <View style={{ flex: 1 }}><TextField label="Invoice prefix" value={prefixes.invoice} onChangeText={(v) => setPrefixes((p) => ({ ...p, invoice: v }))} autoCapitalize="characters" error={errors.prefix} hint={`Next: ${prefixes.invoice}${pad(next.invoice)}`} /></View>
+      </View>
+      <Text variant="caption" color="textMuted">Numbers are assigned once, in order, when a document is issued. Voided numbers are never reused.</Text>
+      <SectionTitle title="PDF paper size" />
+      <Segmented value={settings.paper} onChange={(v) => setSetting(db, 'paper', v)} options={[{ value: 'A4', label: 'A4' }, { value: 'Letter', label: 'US Letter' }]} />
+    </Screen>
+  );
+}

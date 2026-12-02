@@ -5,6 +5,7 @@ import { Linking, View } from 'react-native';
 import { Button } from '@/components/button';
 import { DateTimeField } from '@/components/date-time-field';
 import { SelectField } from '@/components/option-sheet';
+import { HeaderAction, PageHeader } from '@/components/ledger';
 import { Screen } from '@/components/screen';
 import { Segmented } from '@/components/segmented';
 import { Banner } from '@/components/states';
@@ -19,7 +20,7 @@ import { useLiveQuery } from '@/hooks/use-live-query';
 import { confirm } from '@/lib/confirm';
 import { isAppError } from '@/lib/errors';
 import { useDb } from '@/providers/database-provider';
-import { useWorkspace } from '@/providers/workspace-provider';
+import { useSettings, useWorkspace } from '@/providers/workspace-provider';
 import { space } from '@/theme/tokens';
 
 type ReminderChoice = 'none' | 'at' | '15' | '60' | '1440';
@@ -39,7 +40,10 @@ export default function EditTask() {
   const [notes, setNotes] = useState('');
   const [customerId, setCustomerId] = useState<string | null>(params.customerId ?? null);
   const [dueAt, setDueAt] = useState<string | null>(null);
-  const [reminder, setReminder] = useState<ReminderChoice>('none');
+  const settings = useSettings();
+  // New tasks start with the reminder preference from Settings → Reminders.
+  const defaultChoice: ReminderChoice = settings.defaultReminderMinutes < 0 ? 'none' : settings.defaultReminderMinutes === 0 ? 'at' : (String(settings.defaultReminderMinutes) as ReminderChoice);
+  const [reminder, setReminder] = useState<ReminderChoice>(params.id ? 'none' : defaultChoice);
   const [priority, setPriority] = useState<TaskPriority>('normal');
   const [documentId, setDocumentId] = useState<string | null>(params.documentId ?? null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -103,10 +107,11 @@ export default function EditTask() {
 
   return (
     <Screen footer={<Button title={params.id ? 'Save task' : 'Add task'} size="lg" fullWidth loading={saving} onPress={save} />}>
-      <Stack.Screen options={{ title: params.id ? 'Edit task' : 'New task' }} />
+      <Stack.Screen options={{ headerLeft: () => <HeaderAction label="Cancel" onPress={() => router.back()} /> }} />
+      <PageHeader title={params.id ? 'Edit task' : 'New task'} />
       <TextField label="Task" value={title} onChangeText={setTitle} placeholder="e.g. Call Sarah about the proposal" autoFocus={!params.id} error={errors.title} />
       <SelectField label="Customer" value={customerId ?? ''} options={customerOptions} onChange={(v) => setCustomerId(v || null)} searchable />
-      <DateTimeField label="Due" optional value={dueAt} onChange={(v) => { setDueAt(v); if (!v) setReminder('none'); }} timezone={ws.timezone} locale={ws.locale} hint={dueAt ? `Shown in ${ws.timezone.replace(/_/g, ' ')}` : undefined} />
+      <DateTimeField label="Due" optional value={dueAt} onChange={(v) => { if (v && !dueAt && !params.id) setReminder(defaultChoice); setDueAt(v); if (!v) setReminder('none'); }} timezone={ws.timezone} locale={ws.locale} hint={dueAt ? `Shown in ${ws.timezone.replace(/_/g, ' ')}` : undefined} />
       {dueAt ? (
         <SelectField label="Reminder" value={reminder} options={REMINDER_OPTIONS} onChange={setReminder} hint="Local notification on this device. Your phone's settings can delay or silence it." />
       ) : null}

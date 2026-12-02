@@ -124,3 +124,12 @@ describe('quantity and rate parsing', () => {
     expect(parseRateInput('101')).toBeNull();
   });
 });
+
+describe('code display', () => {
+  it('formats ledger-style amounts', () => {
+    const { formatCode, formatAmount } = jest.requireActual('./money') as typeof import('./money');
+    expect(formatCode(120000, 'USD')).toBe('USD 1,200.00');
+    expect(formatCode(1234, 'JPY')).toBe('JPY 1,234');
+    expect(formatAmount(75000, 'USD')).toBe('750.00');
+  });
+});

@@ -1,12 +1,11 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Card } from '@/components/card';
-import { DocumentRow } from '@/components/document-row';
+import { Button } from '@/components/button';
 import { Icon, type IconName } from '@/components/icon';
-import { Group, SectionHeader } from '@/components/section';
+import { HeaderAction, HeroCard, LedgerRow, SectionTitle } from '@/components/ledger';
 import { Screen } from '@/components/screen';
-import { Banner, EmptyState } from '@/components/states';
+import { Banner } from '@/components/states';
 import { TaskRow } from '@/components/task-row';
 import { Text } from '@/components/text';
 import { listActivity } from '@/features/activity/repo';
@@ -19,8 +18,8 @@ import { useCreateDocument } from '@/hooks/use-create-document';
 import { useLiveQuery } from '@/hooks/use-live-query';
 import { useToday } from '@/hooks/use-today';
 import { confirm } from '@/lib/confirm';
-import { addDaysLocal, formatRelativeInstant, greetingFor, parseLocalDate, zonedInstant } from '@/lib/dates';
-import { formatMoney } from '@/lib/money';
+import { addDaysLocal, formatInstant, formatLocalDate, formatRelativeInstant, parseLocalDate, zonedInstant } from '@/lib/dates';
+import { formatAmount, formatCode } from '@/lib/money';
 import { useDb } from '@/providers/database-provider';
 import { useWorkspace } from '@/providers/workspace-provider';
 import { useTheme } from '@/theme/theme-provider';
@@ -30,159 +29,178 @@ export default function Today() {
   const db = useDb();
   const ws = useWorkspace();
   const today = useToday();
-  const { colors } = useTheme();
   const [createDoc] = useCreateDocument();
 
-  const data = useLiveQuery(
+  const q = useLiveQuery(
     async () => {
       const now = new Date().toISOString();
-      const { year, month, day } = parseLocalDate(addDaysLocal(today, 1));
-      const dayEnd = zonedInstant(ws.timezone, year, month, day).toISOString();
-      const weekEnd = (() => {
-        const p = parseLocalDate(addDaysLocal(today, 8));
+      const at = (d: string) => {
+        const p = parseLocalDate(d);
         return zonedInstant(ws.timezone, p.year, p.month, p.day).toISOString();
-      })();
-      const [overdue, upcoming, receivables, overdueInvoices, drafts, activity] = await Promise.all([
-        listTasks(db, ws.id, 'overdue', { now }),
-        listTasks(db, ws.id, 'upcoming', { now, limit: 30 }),
+      };
+      const [open, receivables, drafts, activity] = await Promise.all([
+        listTasks(db, ws.id, 'open', { now }),
         receivablesByCurrency(db, ws.id, today),
-        listDocuments(db, ws.id, { type: 'invoice', filter: 'overdue', today, limit: 3 }),
         listDocuments(db, ws.id, { filter: 'draft', today, limit: 3 }),
         listActivity(db, ws.id, { limit: 6 }),
       ]);
-      const dueToday = upcoming.filter((t) => t.due_at && t.due_at < dayEnd);
-      const thisWeek = upcoming.filter((t) => t.due_at && t.due_at >= dayEnd && t.due_at < weekEnd).slice(0, 4);
-      return { overdue, dueToday, thisWeek, receivables, overdueInvoices, drafts, activity };
+      const weekEnd = at(addDaysLocal(today, 8));
+      const dated = open.filter((t) => t.due_at);
+      const next = dated[0] ?? open[0] ?? null;
+      const rest = open.filter((t) => t.id !== next?.id);
+      const overdue = rest.filter((t) => t.due_at && t.due_at < now);
+      const upcoming = rest.filter((t) => t.due_at && t.due_at >= now && t.due_at < weekEnd).slice(0, 5);
+      return { next, overdue, upcoming, receivables, drafts, activity, openCount: open.length };
     },
     ['tasks', 'documents', 'payment_records', 'activity_events', 'customers'],
     [db, ws.id, ws.timezone, today],
   );
 
   const [startFresh] = useAction(async () => {
-    const ok = await confirm({
-      title: 'Clear sample data?',
-      message: 'This deletes the sample workspace so you can set up your own business.',
-      confirmLabel: 'Clear and set up',
-      destructive: true,
-    });
+    const ok = await confirm({ title: 'Clear sample data?', message: 'This deletes the sample workspace so you can set up your own business.', confirmLabel: 'Clear and set up', destructive: true });
     if (!ok) return;
     await cancelAllReminders();
     await eraseAllData(db);
     router.replace('/onboarding');
   });
 
-  const d = data.data;
-  const firstName = ws.owner_name?.split(/\s+/)[0];
-  const nothingYet = d && !d.overdue.length && !d.dueToday.length && !d.thisWeek.length && !d.receivables.length && !d.drafts.length && !d.activity.length;
+  const d = q.data;
+  const empty = d && !d.next && !d.receivables.length && !d.drafts.length && !d.activity.length;
+  const nextWhen = d?.next?.due_at ? formatRelativeInstant(d.next.due_at, ws.timezone, ws.locale) : null;
+  const nextOverdue = !!d?.next?.due_at && d.next.due_at < new Date().toISOString();
 
   return (
-    <Screen topInset onRefresh={data.refresh}>
-      <View style={styles.header}>
-        <View style={{ flex: 1 }}>
-          <Text variant="callout" color="textMuted">{greetingFor(ws.timezone)}{firstName ? `, ${firstName}` : ''}</Text>
-          <Text variant="title" accessibilityRole="header" numberOfLines={1}>{ws.name}</Text>
+    <Screen topInset onRefresh={q.refresh}>
+      <View style={styles.topRow}>
+        <Text variant="callout" color="textMuted" numberOfLines={1} style={{ flex: 1 }}>{ws.name}</Text>
+        <HeaderAction label="Search" onPress={() => router.push('/search')} />
+      </View>
+      <View style={{ gap: 2, marginTop: -space.sm }}>
+        <Text variant="overline" color="textMuted">{formatLocalDate(today, ws.locale, { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
+        <Text variant="hero" accessibilityRole="header">Today</Text>
+      </View>
+
+      {ws.is_demo ? <Banner tone="warning" icon="flask-outline" title="Sample data" message="Records marked “Sample” are examples." action="Start fresh" onAction={startFresh} /> : null}
+
+      {d?.next ? (
+        <HeroCard
+          overline={nextOverdue ? 'Overdue follow-up' : 'Next follow-up'}
+          title={d.next.title}
+          meta={[nextWhen, d.next.customer_name?.replace(/^Sample · /, '')].filter(Boolean).join(' · ') || 'No due date'}
+          onPress={() => router.push(`/tasks/${d.next!.id}`)}
+        />
+      ) : null}
+
+      <QuickCreate
+        items={[
+          { icon: 'document-text-outline', label: 'Quote', onPress: () => createDoc('quote') },
+          { icon: 'receipt-outline', label: 'Invoice', onPress: () => createDoc('invoice') },
+          { icon: 'checkbox-outline', label: 'Task', onPress: () => router.push('/tasks/edit') },
+          { icon: 'person-add-outline', label: 'Customer', onPress: () => router.push('/customers/edit') },
+        ]}
+      />
+
+      {empty ? (
+        <View style={{ gap: space.md }}>
+          <SectionTitle title="Get started" />
+          <Text variant="body" color="textMuted">Tap Capture and try “Quote Sarah Malik USD 750 for brand identity design and remind me Friday at 10 AM to follow up” — or start by hand.</Text>
+          <View style={{ flexDirection: 'row', gap: space.sm }}>
+            <Button title="Create a quote" style={{ flex: 1 }} onPress={() => createDoc('quote')} />
+            <Button title="Add a customer" variant="secondary" style={{ flex: 1 }} onPress={() => router.push('/customers/edit')} />
+          </View>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Search" onPress={() => router.push('/search')} style={[styles.iconBtn, { backgroundColor: colors.surface, borderColor: colors.border }]} hitSlop={6}>
-          <Icon name="search" size={20} />
-        </Pressable>
-      </View>
-
-      {ws.is_demo ? (
-        <Banner tone="warning" icon="flask-outline" title="You're exploring sample data" message="Records marked “Sample” are examples." action="Start fresh" onAction={startFresh} />
       ) : null}
 
-      {/* Receivables — real totals, grouped by currency (never summed across currencies). */}
-      <Card style={[styles.money, { backgroundColor: colors.primary, borderColor: colors.primary }]} onPress={() => router.push({ pathname: '/(tabs)/documents', params: { tab: 'invoice', filter: 'open' } })} accessibilityLabel="Outstanding invoices">
-        <Text variant="overline" color="onPrimary" style={{ opacity: 0.8 }}>Outstanding</Text>
-        {d?.receivables.length ? (
-          d.receivables.map((r) => (
-            <View key={r.currency} style={{ gap: 2 }}>
-              <Text variant="amount" color="onPrimary" tabular>{formatMoney(r.outstanding, r.currency, ws.locale)}</Text>
-              <Text variant="callout" color="onPrimary" style={{ opacity: 0.85 }}>
-                {r.count} open {r.count === 1 ? 'invoice' : 'invoices'}
-                {r.overdueCount ? ` · ${formatMoney(r.overdue, r.currency, ws.locale)} overdue` : ''}
-              </Text>
-            </View>
-          ))
-        ) : (
-          <Text variant="heading" color="onPrimary">{d ? 'Nothing outstanding' : ' '}</Text>
-        )}
-      </Card>
-
-      <View style={styles.quick}>
-        <QuickAction icon="document-text-outline" label="Quote" onPress={() => createDoc('quote')} />
-        <QuickAction icon="receipt-outline" label="Invoice" onPress={() => createDoc('invoice')} />
-        <QuickAction icon="checkbox-outline" label="Task" onPress={() => router.push('/tasks/edit')} />
-        <QuickAction icon="person-add-outline" label="Customer" onPress={() => router.push('/customers/edit')} />
-      </View>
-
-      {nothingYet ? (
-        <Card>
-          <EmptyState icon="sparkles-outline" title="Your day starts here" message="Tap Capture and try “Quote Sarah $750 for branding and remind me Friday at 10”, or use the quick actions above." />
-        </Card>
+      {d?.receivables.length ? (
+        <View>
+          <SectionTitle title="Outstanding invoices" />
+          {d.receivables.map((r) => (
+            <LedgerRow
+              key={r.currency}
+              title={formatCode(r.outstanding, r.currency, ws.locale)}
+              meta={`${r.count} open ${r.count === 1 ? 'invoice' : 'invoices'}${r.overdueCount ? ` · ${formatAmount(r.overdue, r.currency, ws.locale)} overdue` : ''}`}
+              value="View"
+              valueColor="primary"
+              onPress={() => router.push({ pathname: '/(tabs)/documents', params: { tab: 'invoice', filter: 'open', currency: r.currency } })}
+              accessibilityLabel={`Outstanding ${formatCode(r.outstanding, r.currency, ws.locale)} across ${r.count} invoices. View invoices`}
+            />
+          ))}
+        </View>
       ) : null}
 
-      {d && (d.overdue.length > 0 || d.dueToday.length > 0) ? (
-        <Group title={d.overdue.length ? `Needs attention · ${d.overdue.length + d.dueToday.length}` : `Today · ${d.dueToday.length}`} action="All tasks" onAction={() => router.push('/tasks')}>
-          {[...d.overdue, ...d.dueToday].slice(0, 6).map((t) => <TaskRow key={t.id} task={t} />)}
-        </Group>
+      {d?.overdue.length ? (
+        <View>
+          <SectionTitle title={`Overdue · ${d.overdue.length}`} action="All tasks" onAction={() => router.push('/tasks')} />
+          {d.overdue.slice(0, 5).map((t) => <TaskRow key={t.id} task={t} />)}
+        </View>
       ) : null}
 
-      {d?.thisWeek.length ? (
-        <Group title="Coming up" action={d.overdue.length || d.dueToday.length ? undefined : 'All tasks'} onAction={() => router.push('/tasks')}>
-          {d.thisWeek.map((t) => <TaskRow key={t.id} task={t} />)}
-        </Group>
-      ) : null}
-
-      {d?.overdueInvoices.length ? (
-        <Group title="Overdue invoices" action="Follow up" onAction={() => router.push({ pathname: '/(tabs)/documents', params: { tab: 'invoice', filter: 'overdue' } })}>
-          {d.overdueInvoices.map((doc) => <DocumentRow key={doc.id} doc={doc} today={today} />)}
-        </Group>
+      {d?.upcoming.length ? (
+        <View>
+          <SectionTitle title="Upcoming" action={d.overdue.length ? undefined : 'All tasks'} onAction={() => router.push('/tasks')} />
+          {d.upcoming.map((t) => <TaskRow key={t.id} task={t} />)}
+        </View>
       ) : null}
 
       {d?.drafts.length ? (
-        <Group title="Drafts to finish">
-          {d.drafts.map((doc) => <DocumentRow key={doc.id} doc={doc} today={today} />)}
-        </Group>
+        <View>
+          <SectionTitle title="Drafts to finish" />
+          {d.drafts.map((doc) => (
+            <LedgerRow
+              key={doc.id}
+              title={`${doc.type === 'quote' ? 'Quote' : 'Invoice'} draft${doc.customer_name ? ` · ${doc.customer_name.replace(/^Sample · /, '')}` : ''}`}
+              meta={doc.title ?? 'No description yet'}
+              value={doc.total_minor ? formatAmount(doc.total_minor, doc.currency, ws.locale) : null}
+              onPress={() => router.push(`/documents/${doc.id}`)}
+            />
+          ))}
+        </View>
       ) : null}
 
       {d?.activity.length ? (
-        <View style={{ gap: space.sm }}>
-          <SectionHeader title="Recent activity" />
-          <Card padded={false}>
-            {d.activity.map((a, i) => (
-              <View key={a.id} style={[styles.activity, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
-                <Text variant="callout" style={{ flex: 1 }} numberOfLines={2}>{a.summary}</Text>
-                <Text variant="caption" color="textSubtle">{formatRelativeInstant(a.created_at, ws.timezone, ws.locale).replace(/,.*$/, '')}</Text>
-              </View>
-            ))}
-          </Card>
+        <View>
+          <SectionTitle title="Recent activity" />
+          {d.activity.map((a) => (
+            <LedgerRow
+              key={a.id}
+              title={a.summary}
+              meta={formatInstant(a.created_at, ws.timezone, ws.locale, { hour: 'numeric', minute: '2-digit' })}
+              value={relativeDay(a.created_at, ws.timezone, ws.locale)}
+              valueColor="textMuted"
+              valueMeta={a.amount_minor !== null && a.currency ? formatAmount(Math.abs(a.amount_minor), a.currency, ws.locale) : null}
+            />
+          ))}
         </View>
       ) : null}
     </Screen>
   );
 }
 
-function QuickAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+function relativeDay(iso: string, tz: string, locale: string) {
+  return formatRelativeInstant(iso, tz, locale).split(',')[0] ?? '';
+}
+
+function QuickCreate({ items }: { items: { icon: IconName; label: string; onPress: () => void }[] }) {
   const { colors } = useTheme();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`New ${label.toLowerCase()}`}
-      onPress={onPress}
-      style={({ pressed }) => [styles.quickItem, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && { opacity: 0.8 }]}
-    >
-      <Icon name={icon} size={22} color="primary" />
-      <Text variant="caption" color="text" maxFontSizeMultiplier={1.4}>{label}</Text>
-    </Pressable>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }} accessibilityLabel="Create manually">
+      {items.map((i) => (
+        <Pressable
+          key={i.label}
+          accessibilityRole="button"
+          accessibilityLabel={`New ${i.label.toLowerCase()}`}
+          onPress={i.onPress}
+          style={({ pressed }) => [styles.chip, { borderColor: colors.borderStrong, backgroundColor: colors.surface }, pressed && { opacity: 0.7 }]}
+        >
+          <Icon name={i.icon} size={18} color="primary" />
+          <Text variant="subheading">{i.label}</Text>
+        </Pressable>
+      ))}
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
-  money: { gap: space.sm, paddingVertical: space.xl },
-  quick: { flexDirection: 'row', gap: space.sm },
-  quickItem: { flex: 1, alignItems: 'center', gap: space.xs, paddingVertical: space.md, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, minHeight: 72, justifyContent: 'center' },
-  activity: { flexDirection: 'row', gap: space.md, alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.md },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, minHeight: 44, borderRadius: radius.pill, borderWidth: 1 },
 });

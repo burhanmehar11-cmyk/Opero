@@ -1,8 +1,9 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
+import { HeaderAction } from '@/components/ledger';
 import { ListRow } from '@/components/list-row';
 import { Group } from '@/components/section';
 import { Screen } from '@/components/screen';
@@ -55,17 +56,13 @@ export default function TaskDetail() {
         <Button title={done ? 'Reopen task' : 'Mark complete'} icon={done ? 'refresh' : 'checkmark'} size="lg" fullWidth loading={toggling} onPress={toggle} />
       </>
     }>
-      <Stack.Screen options={{ headerRight: () => (
-        <Pressable accessibilityRole="button" accessibilityLabel="Edit task" onPress={() => router.push({ pathname: '/tasks/edit', params: { id } })} hitSlop={10}>
-          <Text variant="bodyStrong" color="primary">Edit</Text>
-        </Pressable>
-      ) }} />
+      <Stack.Screen options={{ headerRight: () => <HeaderAction label="Edit" onPress={() => router.push({ pathname: '/tasks/edit', params: { id } })} /> }} />
       <View style={{ gap: space.sm }}>
         <View style={{ flexDirection: 'row', gap: space.sm }}>
           {done ? <Tag label="Completed" tone="success" bg="successSoft" /> : overdue ? <Tag label="Overdue" tone="danger" bg="dangerSoft" /> : <Tag label="Open" tone="info" bg="infoSoft" />}
           {t.priority !== 'normal' ? <Tag label={`${t.priority === 'high' ? 'High' : 'Low'} priority`} tone={t.priority === 'high' ? 'warning' : 'textMuted'} bg={t.priority === 'high' ? 'warningSoft' : 'surfaceSunken'} /> : null}
         </View>
-        <Text variant="title" accessibilityRole="header" style={done && { textDecorationLine: 'line-through' }}>{t.title}</Text>
+        <Text variant="hero" accessibilityRole="header" style={done && { textDecorationLine: 'line-through' }}>{t.title}</Text>
       </View>
       <Group>
         <ListRow icon="calendar-outline" title={t.due_at ? fmt(t.due_at) : 'No due date'} subtitle="Due" />

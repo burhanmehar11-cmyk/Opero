@@ -21,6 +21,6 @@ export function Card({ style, padded = true, onPress, accessibilityLabel, childr
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth },
+  card: { borderRadius: radius.lg, borderWidth: 1 },
   padded: { padding: space.lg },
 });

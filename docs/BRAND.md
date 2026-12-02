@@ -4,11 +4,13 @@
 **Tagline (editable):** *Your business, handled.*
 
 ## Concepts explored
-1. **The Loop (chosen).** An open ring — a lowercase *o*, and the idea of closing the loop on follow-through — with a signal-amber dot resting in the opening: the captured moment. Simple geometry that survives 16 px, works in one color, and is ownable. Deep spruce green reads as money-adjacent and calm without copying fintech blues.
-2. **The Ledger Mark.** A stacked *o* built from three horizontal strokes (records, lines on an invoice). Strong for documents but felt accountant-like and lost legibility under 24 px.
-3. **Speech Fold.** A speech-bubble corner folded into a document corner. Communicated "voice → paperwork" literally, but drifted toward generic chat-app iconography the brief asks us to avoid.
+Rendered side by side at app-icon size, at an actual 24 px and in monochrome: `assets/brand/concepts/concept-comparison.png` (regenerate with `node scripts/brand/concepts.mjs`; SVG masters `loop.svg`, `ledger.svg`, `fold.svg`).
 
-Concept 1 was chosen for legibility, distinctiveness and emotional fit (calm completion rather than "AI magic"). Concepts 2 and 3 were evaluated as written sketches only; no files were produced for them.
+| Concept | Idea | 24 px | Mono | Similarity risk | Verdict |
+|---|---|---|---|---|---|
+| **A · The Loop** | Open ring = a lowercase *o* and "closing the loop"; signal dot = the captured moment | Distinct | Works | Low (no common app glyph) | **Selected** |
+| B · Open ledger | Two facing pages with ruled lines | Lines merge into a block | Works | Medium (books / reading apps) | Rejected |
+| C · Folded document | Page with folded corner and a check | Readable but generic | Works | High (many file, task and invoice apps) | Rejected |
 
 ## Assets
 All generated from code: `npm run brand` (`scripts/brand/build-brand.mjs`). Edit geometry or `assets/brand/palette.json`, then regenerate.
@@ -30,6 +32,22 @@ All generated from code: `npm run brand` (`scripts/brand/build-brand.mjs`). Edit
 **Usage rules:** clear space around the lockup = the symbol's dot diameter × 2. Minimum symbol size 16 px (digital). Do not recolor the dot except in mono versions; do not rotate, outline, add effects or place on busy photography. The wordmark is always lowercase.
 
 ## Color
+### App palette — "working ledger" (premium build guide §3)
+Warm paper, deep ink, one petrol-green action colour, rules instead of shadows. Source: `src/theme/colors.ts`.
+
+| Role | Light | Dark |
+|---|---|---|
+| Canvas / surface | `#F6F5EF` / `#FFFFFF` | `#101B19` / `#182823` |
+| Text / secondary | `#142922` / `#52645B` | `#F0F5EF` / `#B4C5BA` |
+| Action / on-action | `#0D6150` / `#FFFFFF` | `#9EDFC4` / `#10271D` (contrast reverses) |
+| Selected surface / divider | `#E1F1E8` / `#CFD8D0` | `#203B31` / `#3B5146` |
+| Essential stroke (inputs) | `#7D8C84` (≥3:1) | `#6C8478` (≥3:1) |
+| Hero card | `#173D33` | `#1D3A31` |
+| Warning / destructive | `#815110` / `#9E3438` | `#F5CC86` / `#FFB4AE` |
+
+Status always pairs text with an icon (never colour alone). PDFs stay white in dark mode.
+
+### Brand marks
 | Token | Hex | Role |
 |---|---|---|
 | Spruce | `#1D5C4C` | Primary brand / light-mode primary |
@@ -44,18 +62,19 @@ All generated from code: `npm run brand` (`scripts/brand/build-brand.mjs`). Edit
 Semantic UI roles (success, warning, danger, info and their soft fills) live in `src/theme/colors.ts`. **Every text/background pairing is unit-tested for WCAG AA** (`src/theme/colors.test.ts`): 4.5:1 for text, 3:1 for large/graphic elements.
 
 ## Typography
-- **Fraunces** (SIL OFL 1.1) — display: titles, amounts, wordmark. Soft, editorial, premium.
-- **Inter** (SIL OFL 1.1) — UI and body; tabular numerals for money.
-Both are free for commercial use, bundled via `@expo-google-fonts`. Scale in `src/theme/tokens.ts` (hero 34 → caption 12). Dynamic Type is respected with per-role caps.
+- **Instrument Sans** (SIL OFL 1.1) — all UI, with tabular numerals for money.
+- **Instrument Serif** (SIL OFL 1.1) — welcome statement and the live transcript.
+- **Fraunces SemiBold** (SIL OFL 1.1) — the *opero* wordmark only.
+Scale: 34/40 screen heading · 26/32 financial total · 20/26 section · 17/24 body & fields · 15/20 metadata · 13/18 labels · 12 caps overline. Native text scaling is respected with per-role caps; labels stay visible above fields.
 
 ## Layout & components
-4-pt spacing scale; radii 8/12/16/22; 48 pt minimum touch targets; hairline borders and very soft shadows (none in dark mode). Components: `src/components/` — Button (primary, secondary, ghost, danger, accent, inverse), Card, Group/ListRow, TextField, SelectField/OptionSheet, DateField/DateTimeField, Segmented/FilterChips, StatusPill/Tag, Banner, EmptyState, TabBar, Logo.
+4-unit grid, 20-unit page gutters, 12-unit control radii, 16-unit card/sheet radii, 48 pt minimum touch targets. Money lists are full-width rules with a date and a right-aligned figure (`src/components/ledger.tsx`), not stacks of shadowed cards. The strongest filled button is reserved for the next consequential action; secondary actions are text links beneath it. Components: `src/components/` — PageHeader, SectionTitle, LedgerRow, SummaryRow, HeroCard, InfoNote, Avatar, RadioOption, TextLink, HeaderAction (`ledger.tsx`); Button (primary, secondary, link, danger, accent, inverse), TextField, SelectField/OptionSheet, DateField/DateTimeField, Segmented/FilterChips, StatusPill (text + icon), Banner, EmptyState, TabBar, Logo/Wordmark; Capture's ActionCard (`src/screens/capture/action-card.tsx`).
 
 ## Iconography
 Ionicons outline set (MIT), 20–23 pt, filled variant only for the active tab. No robot heads, sparkles or stock "AI" glyphs.
 
 ## Motion
-Restrained: 140 ms (fast), 220 ms (base), 360 ms (slow). Onboarding fades/rises once; reduced-motion users get no movement. Haptics: selection on buttons, success on confirm/complete.
+Short: 160–200 ms; one fade on the welcome screen; the recording waveform follows the real microphone level and becomes static with Reduce Motion. Haptics (toggle in Appearance): selection on primary actions, success on a confirmed capture.
 
 ## Voice & tone
 Plain, warm, brief. Say what happened and what's next. Never overpromise ("may be delayed by your device settings"), never blame the user, never claim legal/tax compliance.

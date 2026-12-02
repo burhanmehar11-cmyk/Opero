@@ -186,9 +186,20 @@ function parseTask(clause: string, ctx: ParseContext, previous: ProposedAction |
   const person = /\b(?:call|ring|phone|email|e-mail|text|message|meet(?: with)?|follow up with|follow-up with|chase|ping|visit|see|send\s+\w+\s+to|invoice|pay)\s+([A-Za-z][\w'’-]*(?:\s+[A-Z][\w'’-]*){0,2})/i.exec(title);
   if (person) {
     const n = takeName(person[1]!);
-    if (n && !/^(me|him|her|them|back|up|the|a|an|my|it)$/i.test(n.name)) customer = unresolved(n.name);
+    if (n && !NOT_A_NAME.test(n.name.split(' ')[0]!)) customer = unresolved(n.name);
   }
 
+  // "…and remind me Friday to follow up / chase payment" right after a quote or invoice:
+  // a generic follow-up refers to that document and its customer.
+  const docBefore = previous && (previous.type === 'create_quote_draft' || previous.type === 'create_invoice_draft') ? previous : null;
+  if (docBefore && (!title || GENERIC_FOLLOW_UP.test(title))) {
+    const who = docBefore.customer?.name;
+    const noun = docBefore.type === 'create_quote_draft' ? 'quote' : 'invoice';
+    const verb = /chase|payment|pay/i.test(title) ? 'Chase payment on' : 'Follow up on';
+    title = `${verb} ${noun}${who ? ` for ${who}` : ''}`;
+    customer = docBefore.customer;
+    documentRef = docBefore.ref;
+  }
   if (!title) {
     // "…and remind me Friday at 10" — follow up on the previous action.
     if (previous && (previous.type === 'create_quote_draft' || previous.type === 'create_invoice_draft')) {
@@ -284,6 +295,11 @@ function parseSearch(clause: string): ClauseResult | null {
   if (m) return { intent: 'search_records', actions: [{ type: 'search_records', kind: 'text', query: clean(m[1]!).slice(0, 200) }], assumptions: [], missing: [] };
   return null;
 }
+
+/** Words that follow "call/chase/email" but are not people. */
+const NOT_A_NAME = /^(me|him|her|them|back|up|the|a|an|my|it|payment|payments|invoice|invoices|quote|quotes|deposit|money|client|customer|about|regarding|in|on)$/i;
+/** Task text that only says "follow up" without new content. */
+const GENERIC_FOLLOW_UP = /^(?:to\s+)?(?:follow[- ]?up|check in|chase(?: (?:it|them|payment|the payment|up))?|chase payment|ping (?:them|her|him)|get paid|send (?:a )?reminder)(?:\s+(?:on|about|with)\s+(?:it|this|that|the (?:quote|invoice)|them|her|him))?$/i;
 
 const TASK_START = /^(?:please\s+)?(?:remind|reminder|set (?:a )?reminder|don'?t let me forget|add (?:a )?(?:task|to-?do)|(?:new )?task\b|to-?do\b|call|ring|phone|email|e-mail|text|message|follow[- ]?up|chase|ping|meet|book|schedule|send|pay|check|review|visit|pick up|buy|order)/i;
 

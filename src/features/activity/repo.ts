@@ -12,18 +12,20 @@ export interface ActivityEvent {
   customer_id: string | null;
   kind: string;
   summary: string;
+  amount_minor: number | null;
+  currency: string | null;
   created_at: string;
 }
 
 /** Append-only audit trail shown on Today and customer timelines. Never stores secrets. */
 export async function logActivity(
   db: Db,
-  e: { workspaceId: string; entityType: EntityType; entityId: string; customerId?: string | null; kind: string; summary: string },
+  e: { workspaceId: string; entityType: EntityType; entityId: string; customerId?: string | null; kind: string; summary: string; amountMinor?: number | null; currency?: string | null },
 ): Promise<void> {
   await db.run(
-    `INSERT INTO activity_events (id, workspace_id, entity_type, entity_id, customer_id, kind, summary, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    [newId(), e.workspaceId, e.entityType, e.entityId, e.customerId ?? null, e.kind, e.summary, nowIso()],
+    `INSERT INTO activity_events (id, workspace_id, entity_type, entity_id, customer_id, kind, summary, amount_minor, currency, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [newId(), e.workspaceId, e.entityType, e.entityId, e.customerId ?? null, e.kind, e.summary, e.amountMinor ?? null, e.currency ?? null, nowIso()],
   );
 }
 

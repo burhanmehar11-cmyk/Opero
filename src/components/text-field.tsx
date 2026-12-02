@@ -18,12 +18,12 @@ export interface TextFieldProps extends ComponentProps<typeof TextInput> {
 export function TextField({ label, hint, error, optional, prefix, multiline, style, onFocus, onBlur, ...rest }: TextFieldProps) {
   const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
-  const borderColor = error ? colors.danger : focused ? colors.primary : colors.border;
+  const borderColor = error ? colors.danger : focused ? colors.primary : colors.borderStrong;
   return (
     <View style={styles.wrap}>
       <View style={styles.labelRow}>
         <Text variant="subheading" color="text">{label}</Text>
-        {optional && <Text variant="caption" color="textSubtle">Optional</Text>}
+        {optional && <Text variant="caption" color="textMuted">Optional</Text>}
       </View>
       <View style={[styles.field, { borderColor, backgroundColor: colors.surface }, multiline && styles.multiline]}>
         {prefix && <Text variant="body" color="textMuted" style={styles.prefix}>{prefix}</Text>}
@@ -47,7 +47,7 @@ export function TextField({ label, hint, error, optional, prefix, multiline, sty
         />
       </View>
       {error ? (
-        <Text variant="caption" color="danger" accessibilityLiveRegion="polite">{error}</Text>
+        <Text variant="caption" color="danger" accessibilityLiveRegion="polite" accessibilityRole="alert">{error}</Text>
       ) : hint ? (
         <Text variant="caption" color="textMuted">{hint}</Text>
       ) : null}
@@ -58,9 +58,9 @@ export function TextField({ label, hint, error, optional, prefix, multiline, sty
 const styles = StyleSheet.create({
   wrap: { gap: space.xs + 2 },
   labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  field: { flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderRadius: radius.md, minHeight: touchTarget, paddingHorizontal: space.md },
+  field: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: radius.md, minHeight: touchTarget + 2, paddingHorizontal: space.lg },
   multiline: { alignItems: 'flex-start', paddingVertical: space.sm },
   prefix: { marginRight: space.xs },
-  input: { flex: 1, fontFamily: fonts.regular, fontSize: 16, paddingVertical: space.sm },
+  input: { flex: 1, fontFamily: fonts.regular, fontSize: 17, paddingVertical: space.sm },
   inputMultiline: { minHeight: 96, textAlignVertical: 'top' },
 });

@@ -30,7 +30,12 @@ npm run check
 ```
 Also run `npx expo export --platform ios --platform android` when touching native config or imports. Update `docs/PROGRESS.md` and `CHANGELOG.md` for user-visible changes. Commit messages: conventional style (`feat:`, `fix:`, `docs:`, `chore:`, `test:`). Work on feature branches; never force-push shared branches.
 
+## Design (read docs/BRAND.md)
+"Working ledger" UI: use `src/components/ledger.tsx` primitives (PageHeader, SectionTitle, LedgerRow, SummaryRow, HeroCard, InfoNote) and `formatCode` for money in lists. Page titles render in content (34 pt); the native header shows only the back label and one text action. One filled primary button per screen; secondary actions are `variant="link"`.
+
 ## Current state (keep updated)
 - Phase 0–2 complete; Phase 3 assistant complete for the deterministic parser + native speech (speech untested on device).
+- Premium ledger UI (v0.2) implemented across all screens; payment reversals, usage ledger and idempotent issue/convert/payment in schema v2.
+- Purchases: store adapter reports unavailable (no RevenueCat yet); `ENFORCE_LIMITS=false`.
 - Cloud auth/sync (Supabase), RevenueCat subscriptions and any AI provider are **not implemented** and require founder approval.
 - See `docs/PROGRESS.md` for the F01–F15 matrix and known gaps.

@@ -3,7 +3,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { brandColors } from '@/theme/palette';
 import { useTheme } from '@/theme/theme-provider';
-import { space } from '@/theme/tokens';
+import { fonts, space } from '@/theme/tokens';
 
 import { Text } from './text';
 
@@ -28,11 +28,20 @@ export function LogoSymbol({ size = 40, ring, dot }: { size?: number; ring?: str
   );
 }
 
-export function Logo({ size = 28 }: { size?: number }) {
+export function Logo({ size = 28, symbol = true }: { size?: number; symbol?: boolean }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }} accessible accessibilityRole="image" accessibilityLabel="Opero">
-      <LogoSymbol size={size} />
-      <Text variant="title" style={{ fontSize: size * 1.05, lineHeight: size * 1.3 }}>opero</Text>
+      {symbol ? <LogoSymbol size={size} /> : null}
+      <Wordmark size={size * 1.05} />
     </View>
+  );
+}
+
+/** The lowercase serif wordmark (Fraunces SemiBold). */
+export function Wordmark({ size = 28, color }: { size?: number; color?: 'text' | 'textMuted' }) {
+  return (
+    <Text color={color ?? 'text'} maxFontSizeMultiplier={1.2} style={{ fontFamily: fonts.brand, fontSize: size, lineHeight: size * 1.25, letterSpacing: -0.3 }}>
+      opero
+    </Text>
   );
 }

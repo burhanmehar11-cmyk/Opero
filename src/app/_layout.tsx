@@ -1,10 +1,10 @@
 // Import single weights (not the package index) so only the 6 fonts we use are bundled.
-import { Fraunces_400Regular } from '@expo-google-fonts/fraunces/400Regular';
 import { Fraunces_600SemiBold } from '@expo-google-fonts/fraunces/600SemiBold';
-import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
-import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
-import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
-import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
+import { InstrumentSans_400Regular } from '@expo-google-fonts/instrument-sans/400Regular';
+import { InstrumentSans_500Medium } from '@expo-google-fonts/instrument-sans/500Medium';
+import { InstrumentSans_600SemiBold } from '@expo-google-fonts/instrument-sans/600SemiBold';
+import { InstrumentSans_700Bold } from '@expo-google-fonts/instrument-sans/700Bold';
+import { InstrumentSerif_400Regular } from '@expo-google-fonts/instrument-serif/400Regular';
 import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
 import { router, Stack } from 'expo-router';
@@ -25,11 +25,17 @@ import { fonts } from '@/theme/tokens';
 import { ThemeProvider, useTheme } from '@/theme/theme-provider';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+const SETTINGS_ROUTES = [
+  'settings/business', 'settings/documents', 'settings/region', 'settings/appearance', 'settings/reminders',
+  'settings/capture', 'settings/billing', 'settings/data', 'settings/privacy', 'settings/help', 'settings/legal', 'settings/about',
+];
 initNotifications();
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Fraunces_400Regular, Fraunces_600SemiBold,
+    InstrumentSans_400Regular, InstrumentSans_500Medium, InstrumentSans_600SemiBold, InstrumentSans_700Bold,
+    InstrumentSerif_400Regular, Fraunces_600SemiBold,
   });
   if (!fontsLoaded && !fontError) return null;
   return (
@@ -99,9 +105,11 @@ function AppStack({ ready }: { ready: boolean }) {
   const header = {
     headerStyle: { backgroundColor: colors.background },
     headerTitleStyle: { fontFamily: fonts.semibold, color: colors.text },
-    headerTintColor: colors.primary,
+    headerTintColor: colors.textMuted,
     headerShadowVisible: false,
-    headerBackButtonDisplayMode: 'minimal' as const,
+    headerBackButtonDisplayMode: 'default' as const,
+    headerTitle: '',
+    headerBackTitleStyle: { fontFamily: fonts.medium },
     contentStyle: { backgroundColor: colors.background },
   };
 
@@ -111,25 +119,25 @@ function AppStack({ ready }: { ready: boolean }) {
       <Stack screenOptions={header}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
         <Stack.Screen name="capture" options={{ presentation: 'fullScreenModal', headerShown: false }} />
-        <Stack.Screen name="customers/[id]" options={{ title: '' }} />
-        <Stack.Screen name="customers/edit" options={{ presentation: 'modal', title: 'Customer' }} />
-        <Stack.Screen name="customers/note" options={{ presentation: 'modal', title: 'Note' }} />
-        <Stack.Screen name="tasks/index" options={{ title: 'Tasks' }} />
-        <Stack.Screen name="tasks/[id]" options={{ title: 'Task' }} />
-        <Stack.Screen name="tasks/edit" options={{ presentation: 'modal', title: 'Task' }} />
-        <Stack.Screen name="documents/[id]" options={{ title: '' }} />
-        <Stack.Screen name="documents/item" options={{ presentation: 'modal', title: 'Line item' }} />
-        <Stack.Screen name="documents/payment" options={{ presentation: 'modal', title: 'Record payment' }} />
-        <Stack.Screen name="email" options={{ presentation: 'modal', title: 'Email draft' }} />
-        <Stack.Screen name="search" options={{ title: 'Search' }} />
-        <Stack.Screen name="history" options={{ title: 'Capture history' }} />
-        <Stack.Screen name="settings/business" options={{ title: 'Business profile' }} />
-        <Stack.Screen name="settings/backup" options={{ title: 'Backup & restore' }} />
-        <Stack.Screen name="settings/privacy" options={{ title: 'Privacy & data' }} />
-        <Stack.Screen name="settings/plan" options={{ title: 'Plan' }} />
-        <Stack.Screen name="settings/about" options={{ title: 'About Opero' }} />
+        <Stack.Screen name="paywall" options={{ presentation: 'modal', headerShown: false }} />
+        <Stack.Screen name="customers/[id]" options={{ headerBackTitle: 'Customers' }} />
+        <Stack.Screen name="customers/edit" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="customers/note" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="tasks/index" options={{ headerBackTitle: 'Back' }} />
+        <Stack.Screen name="tasks/[id]" options={{ headerBackTitle: 'Tasks' }} />
+        <Stack.Screen name="tasks/edit" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="documents/[id]" options={{ headerBackTitle: 'Documents' }} />
+        <Stack.Screen name="documents/preview" options={{ headerBackTitle: 'Back' }} />
+        <Stack.Screen name="documents/item" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="documents/payment" options={{ presentation: 'modal', headerShown: false }} />
+        <Stack.Screen name="email" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="search" options={{ headerBackTitle: 'Back' }} />
+        <Stack.Screen name="history" options={{ headerBackTitle: 'Back' }} />
+        {SETTINGS_ROUTES.map((name) => (
+          <Stack.Screen key={name} name={name} options={{ headerBackTitle: 'More' }} />
+        ))}
       </Stack>
     </NavThemeProvider>
   );

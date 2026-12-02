@@ -22,6 +22,14 @@
 | D-018 | Placeholder bundle id `com.opero.app` | Must be verified before store registration |
 | D-019 | Repository `burhanmehar11-cmyk/Opero` already existed (public, empty). GitHub names are case-insensitive, so a separate `opero` repo can't coexist. On 1 Dec 2026 the founder chose to keep it **public** and push there | Founder decision; can be made private any time in GitHub settings |
 | D-021 | EAS project `@burhanjaved/opero` (id `d4bddd01-…`); EAS Update with `runtimeVersion.policy = sdkVersion` (`exposdk:58.0.0`) so previews open in Expo Go. `platforms` limited to iOS/Android | Lets the founder test on a phone without a computer. **Switch to `appVersion`/`fingerprint` before the first store or development build** |
+| D-022 | Adopt the premium guide's "working ledger" UI: palette roles, Instrument Sans/Serif, 34/26/17/15/13 scale, ledger rows; logo/wordmark kept (approved branding) | Founder's premium build guide, 2 Dec 2026 |
+| D-023 | Five-tab bar with Capture as a modal action that returns to the origin tab | Guide §3 interaction |
+| D-024 | Payment corrections are linked reversal rows (kind='reversal', reverses_id unique) with a required reason; payments are never deleted; voiding requires net paid = 0 | Guide §5 audit trail |
+| D-025 | Usage ledger `usage_events`: one row per document on first issue, keyed by calendar month in the business time zone; voids keep their row | Guide §6 quota decisions. Trade-off: device-only counts can be reset by reinstalling without backup or changing the device clock; server reconciliation required before paid cloud features |
+| D-026 | Repeat requests are no-ops: issue returns the existing number, convert reopens the linked invoice, payments use a form-generated id | Double taps and retries must never duplicate financial records |
+| D-027 | Store adapter returns "unavailable" until RevenueCat + store products are approved; purchase button disabled, no fake prices; Restore/Manage open real store pages | Guide §6 "enable purchase only with a real product and price" |
+| D-028 | In-app PDF preview renders the same HTML in a WebView (white paper in both themes); paper size A4 or US Letter (US-style locales default to Letter) | Preview must match the shared PDF exactly |
+| D-029 | Generic follow-ups ("…and remind me Friday to follow up") attach to the quote/invoice drafted in the same sentence and its customer | Guide §1 first demo |
 | D-020 | Development on branch `claude/determined-keller-9gtzvd` (session branch) | Session constraint; feature-branch + PR workflow documented for later |
 
 ## Assumptions

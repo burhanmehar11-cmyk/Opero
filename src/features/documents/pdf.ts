@@ -21,7 +21,8 @@ async function logoDataUri(uri: string | null | undefined): Promise<string | nul
 /** Renders the document to a PDF file in the cache directory. Works offline. */
 export async function createPdf(ctx: Omit<PdfContext, 'logoDataUri'>): Promise<string> {
   const html = renderDocumentHtml({ ...ctx, logoDataUri: await logoDataUri(ctx.business.logo_uri) });
-  const { uri } = await Print.printToFileAsync({ html, width: 595, height: 842 });
+  const size = ctx.paper === 'Letter' ? { width: 612, height: 792 } : { width: 595, height: 842 };
+  const { uri } = await Print.printToFileAsync({ html, ...size });
   // Give the file a human-friendly name for the share sheet.
   const name = `${typeLabel(ctx.doc.type)}-${(ctx.doc.number ?? 'Draft').replace(/[^\w-]+/g, '_')}.pdf`;
   try {
@@ -37,7 +38,22 @@ export async function createPdf(ctx: Omit<PdfContext, 'logoDataUri'>): Promise<s
 export async function sharePdf(ctx: Omit<PdfContext, 'logoDataUri'>): Promise<void> {
   const uri = await createPdf(ctx);
   if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device');
-  await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: `${typeLabel(ctx.doc.type)} ${ctx.doc.number ?? ''}`.trim() });
+  try {
+    await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: `${typeLabel(ctx.doc.type)} ${ctx.doc.number ?? ''}`.trim() });
+  } finally {
+    // The temporary file is removed once the share sheet closes; re-sharing regenerates it
+    // from the same issued snapshot. Sharing never marks a document as sent.
+    try {
+      new File(uri).delete();
+    } catch {
+      // already gone
+    }
+  }
+}
+
+/** HTML for the in-app paper preview (same renderer as the PDF). */
+export async function previewHtml(ctx: Omit<PdfContext, 'logoDataUri' | 'screen'>): Promise<string> {
+  return renderDocumentHtml({ ...ctx, screen: true, logoDataUri: await logoDataUri(ctx.business.logo_uri) });
 }
 
 /** Opens the native print preview (also a PDF preview on iOS/Android). */

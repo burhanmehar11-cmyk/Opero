@@ -1,10 +1,11 @@
 import * as Clipboard from 'expo-clipboard';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, Share, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { SelectField } from '@/components/option-sheet';
+import { HeaderAction, PageHeader } from '@/components/ledger';
 import { Screen } from '@/components/screen';
 import { Banner } from '@/components/states';
 import { Text } from '@/components/text';
@@ -104,7 +105,8 @@ export default function EmailDraft() {
         <Button title="Open in email app" icon="mail-outline" size="lg" fullWidth onPress={openMail} />
       </View>
     }>
-      <Stack.Screen options={{ title: TEMPLATE_LABEL[template] }} />
+      <Stack.Screen options={{ headerLeft: () => <HeaderAction label="Cancel" onPress={() => router.back()} /> }} />
+      <PageHeader title={TEMPLATE_LABEL[template]} />
       <SelectField label="Template" value={template} options={TEMPLATES.map((t) => ({ value: t, label: TEMPLATE_LABEL[t] }))} onChange={setTemplate} />
       <SelectField label="Customer" value={customerId ?? ''} options={[{ value: '', label: 'No customer' }, ...(customers.data ?? []).map((c) => ({ value: c.id, label: c.name, description: c.email }))]} onChange={(v) => { setCustomerId(v || null); setDocChoice(undefined); }} searchable />
       {customerId ? <SelectField label="About" value={documentId ?? ''} options={docOptions} onChange={(v) => setDocChoice(v || null)} /> : null}

@@ -45,6 +45,8 @@ export interface SpeechSession {
 }
 
 export interface SpeechHandlers {
+  /** Input level, roughly -2 (silence) … 10 (loud), ~10× per second. */
+  onVolume?: (level: number) => void;
   onPartial: (text: string) => void;
   onFinal: (text: string) => void;
   onError: (message: string) => void;
@@ -78,6 +80,7 @@ export async function startListening(locale: string, h: SpeechHandlers): Promise
       else h.onPartial(text);
     }),
     m.addListener('error', (e) => h.onError(ERROR_TEXT[e.error] ?? e.message ?? 'Voice capture failed.')),
+    m.addListener('volumechange', (e) => h.onVolume?.(e.value)),
     m.addListener('end', () => {
       subs.forEach((s) => s.remove());
       h.onEnd();
@@ -89,6 +92,7 @@ export async function startListening(locale: string, h: SpeechHandlers): Promise
     continuous: false,
     requiresOnDeviceRecognition: m.supportsOnDeviceRecognition(),
     addsPunctuation: true,
+    volumeChangeEventOptions: { enabled: true, intervalMillis: 100 },
   });
   return { stop: () => m.stop(), abort: () => m.abort() };
 }

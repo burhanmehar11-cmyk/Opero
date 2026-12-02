@@ -1,48 +1,50 @@
 # Progress & requirements traceability
 
-_Last updated: 1 Dec 2026 — end of Phase 2 / assistant core._
+_Last updated: 2 Dec 2026 — v0.2.0, premium ledger UI (premium build guide)._
 
-## Phase status
-| Phase | Status | Gate |
-|---|---|---|
-| 0 Discovery | ✅ Done | Competitor matrix, brand, architecture, decisions, costs |
-| 1 Foundation | ✅ Done (local) | App bundles for iOS & Android; workspace isolation tests pass. **Not yet run on a simulator/device** (no simulator in the build environment). Cloud auth not started (needs approval) |
-| 2 Business core | ✅ Done | End-to-end manual workflow tested without AI or network (integration + screen tests) |
-| 3 Assistant | ✅ Core done | Deterministic parser, preview, atomic idempotent confirm, undo, history, provider fallback. Native speech integrated but **untested on device** |
-| 4 Monetization & polish | 🟡 Partial | Plan model + usage UI; purchases not implemented (needs RevenueCat + store accounts + approval). Analytics not implemented |
-| 5 Release | ⬜ Not started | Needs developer accounts, device testing, approval |
+## Checkpoint
+- **Phase:** 0–3 complete for the local workflow; 4A (commercial) blocked on store/RevenueCat approval; 4B partially done; 5 not started.
+- **Working journey:** fresh workspace → Capture “Quote Sarah Malik USD 750 for brand identity design and remind me Friday at 10 AM to follow up” → review (customer + quote + follow-up, or quote + follow-up for a known customer) → create → issue Q-0001 → preview PDF → accept → invoice → record USD 250 → USD 500 due on invoice, Today and customer → record USD 500 → paid.
+- **Evidence:** `src/features/assistant/demo-flow.test.ts` runs that journey on the real SQLite schema with a fixed clock (Wed 2 Dec 2026, America/New_York) and asserts the reminder is **Fri, Dec 4, 2026, 10:00 AM** Eastern; `src/test/screens.test.tsx` renders the screens over the same data.
+- **Not yet observed on a device** — see “Untested” below.
+
+## Commands run (2 Dec 2026)
+| Command | Result |
+|---|---|
+| `npx jest --ci` | 14 suites, **163 tests passed** |
+| `npx tsc --noEmit` | clean |
+| `npx eslint src` | clean |
+| `npx expo export --platform ios --platform android` | both Hermes bundles built (4.4 MB each) |
+| `eas update --branch preview` (v0.1) | published; founder opened it in Expo Go |
 
 ## F01–F15
-Legend: ✅ implemented & tested · 🟡 implemented, partially tested · ⛔ blocked · ⏸ deferred
+✅ implemented & tested · 🟡 implemented, device check pending · ⛔ blocked · ⏸ deferred
 
-| ID | Feature | Status | Implementation | Tests |
+| ID | Status | Implementation | Evidence | Gap |
 |---|---|---|---|---|
-| F01 | Onboarding without account/network | ✅ | `app/onboarding/*`, `features/workspace` | Workspace repo tests; demo workspace used by screen tests. Device run pending |
-| F02 | Today with real metrics | ✅ | `app/(tabs)/index.tsx`, `receivablesByCurrency` | Currency grouping test; screen test asserts $1,050.00 computed from seed |
-| F03 | Capture (text, voice, preview, confirm) | 🟡 | `app/capture.tsx`, `features/assistant`, `features/voice` | 33 parser/confirm tests; screen test: typed → preview → confirm creates quote; cancel creates nothing. Voice untested (needs dev build) |
-| F04 | Customers | ✅ | `app/(tabs)/customers.tsx`, `app/customers/*` | Search/archive/delete-guard tests; screen search test |
-| F05 | Tasks & reminders | 🟡 | `app/tasks/*`, `features/tasks`, `features/notifications` | Overdue/complete/snooze/notification-id tests. OS notification delivery untested on device |
-| F06 | Quotes | ✅ | `app/documents/[id].tsx` | Issue/number/convert-once/accept/void tests |
-| F07 | Invoices & payments | ✅ | `app/documents/*` | Partial/full payment, overpayment rejected, balance tests |
-| F08 | PDF | 🟡 | `features/documents/pdf-html.ts`, `pdf.ts` | 48-line invoice rendered to a 4-page PDF in Chromium: header repeats, no clipped rows, totals correct. expo-print on device untested |
-| F09 | Follow-ups & email templates | ✅ | `app/email.tsx`, `email-templates.ts` | Draft built from verified data; copy/share/open mail app; no sending |
-| F10 | Memory / search | ✅ | `app/search.tsx`, `features/search` | Search via repo + capture search preview; links to real records only |
-| F11 | Settings | ✅ | `app/settings/*`, `(tabs)/more.tsx` | Snapshot test: workspace edits don't change issued docs |
-| F12 | Backup & restore | ✅ | `features/backup`, `app/settings/backup.tsx` | Round-trip preserves IDs/amounts/statuses/links; invalid backup rejected without changes |
-| F13 | Paywall | ⛔ | `features/billing/plans.ts`, `app/settings/plan.tsx` | Limit logic tested. Purchases blocked on RevenueCat + store accounts + approval |
-| F14 | Privacy | ✅ | `app/settings/privacy.tsx` | Erase-all test; history toggle test. No cloud account exists |
-| F15 | Offline | 🟡 | Entire app is local | All tests run without network. Airplane-mode device run pending |
+| F01 Onboarding | ✅ | `app/onboarding/*` | Setup saves a draft and resumes; creating twice reuses the workspace | Airplane-mode device run |
+| F02 Today | ✅ | `app/(tabs)/index.tsx` | Screen test: USD 1,050.00 computed, next follow-up hero; repo tests: currencies never summed | — |
+| F03 Capture | 🟡 | `app/capture.tsx`, `screens/capture/action-card.tsx`, `features/assistant/*` | Demo test (known/unknown customer, retry writes once, two Sarahs ask which); screen test: typed → review (3 actions) → create; cancel writes nothing | Real-device speech |
+| F04 Customers | ✅ | `app/(tabs)/customers.tsx`, `app/customers/*` | Archive/delete-guard tests; snapshot test keeps original name on issued docs; customer page test | — |
+| F05 Tasks | 🟡 | `app/tasks/*`, `features/notifications` | Snooze/complete/notification-id tests; DST date tests | Notification tap + delivery on device |
+| F06 Quotes | ✅ | `app/documents/[id].tsx` | Issue once (same number on repeat), convert once (repeat reopens), accept/decline/void tests | — |
+| F07 Invoices | ✅ | `app/documents/[id].tsx`, `payment.tsx` | Partial/full payment, overpayment rejected, double-tap payment recorded once, reversal with reason, void blocked until reversed | — |
+| F08 PDF | 🟡 | `features/documents/pdf-html.ts`, `pdf.ts`, `app/documents/preview.tsx` | 48-line invoice rendered to 4 A4 pages in Chromium; A4/Letter; draft watermark | expo-print on device; page numbers not rendered (WebKit print lacks `@page` margin boxes) |
+| F09 Follow-ups | ✅ | `app/email.tsx` | Reminder uses actual remaining balance; copy/share; no sending | — |
+| F10 Memory | ✅ | `app/search.tsx`, `features/search` | Results link to real records; capture search preview | — |
+| F11 Settings | ✅ | `app/settings/*` | Business, documents & numbering, region, appearance, reminders, capture, billing, data, privacy, help, legal, about; defaults never change issued snapshots (test) | — |
+| F12 Backup | ✅ | `features/backup`, `app/settings/data.tsx` | Round-trip preserves IDs/amounts/statuses/links; invalid/newer backups rejected without changes; dry-run preview before replace | Restore on a fresh physical install |
+| F13 Paywall | ⛔ | `features/billing/*`, `app/paywall.tsx`, `app/settings/billing.tsx` | Usage ledger counts once per issue; paywall disables purchase without a real store price (test) | Needs RevenueCat, App Store/Play products, dev build and founder approval |
+| F14 Privacy | ✅ | `app/settings/privacy.tsx`, `capture.tsx` | Mic explained at Record; typing always available; erase-all test | No cloud account exists |
+| F15 Offline | 🟡 | Entire app is local | All tests run with no network | Airplane-mode device walkthrough |
 
-## Commands run (1 Dec 2026)
-- `npx jest --ci` → **12 suites, 132 tests passed**
-- `npx tsc --noEmit` → clean · `npx eslint src` → clean
-- `npx expo export --platform ios` / `android` → both bundles built (4.3 MB Hermes bytecode each)
-- `expo-doctor` → 18/20; the 2 failures need the Expo API, which this environment can't reach
-- GitHub Actions CI on `claude/determined-keller-9gtzvd` → **passing** (lint, typecheck, tests, audit, iOS + Android bundle)
+## Untested / founder input needed
+- **Device evidence** (small-phone screenshots in both themes, VoiceOver/TalkBack order, largest text, Reduce Motion): needs a device or an EAS cloud simulator session (billed — approval needed).
+- **Voice, notifications, share sheet, image/document pickers**: native behaviour; voice needs a development build (EAS build credits — approval needed).
+- **Purchases**: RevenueCat project, App Store Connect / Play Console products and sandbox testers.
+- **Name/trademark clearance and bundle id** before store registration.
 
-## Not yet tested / known gaps
-- Running on a real iOS/Android device or simulator (none available here). Recommended next step: Expo Go for everything except voice; a development build for voice.
-- Voice recognition, local notification delivery, expo-print/share sheet, image picker, document picker — native behaviours.
-- Small/large screens, Dynamic Type extremes, screen readers, dark mode on device.
-- Maestro end-to-end flows (planned once a simulator is available).
-- Cloud auth/sync, subscriptions, analytics: not implemented by design (approval required).
+## Next slice
+1. Device pass on the published preview (founder), then fix findings.
+2. With approval: development build → voice + notification deep-link checks; Maestro flows for the first demo.
+3. With approval: RevenueCat sandbox integration behind the existing store adapter; enable limits.

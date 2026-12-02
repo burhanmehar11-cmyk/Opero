@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/theme/theme-provider';
-import { space } from '@/theme/tokens';
+import { gutter, space } from '@/theme/tokens';
 
 interface ScreenProps {
   children: ReactNode;
@@ -44,7 +44,7 @@ export function Screen({ children, scroll = true, topInset, bottomInset = true, 
         <View style={[styles.flex, padding]}>{children}</View>
       )}
       {footer && (
-        <View style={[styles.footer, { paddingBottom: insets.bottom + space.md, backgroundColor: colors.background, borderTopColor: colors.border }]}>
+        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.md), backgroundColor: colors.background }]}>
           {footer}
         </View>
       )}
@@ -54,6 +54,6 @@ export function Screen({ children, scroll = true, topInset, bottomInset = true, 
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { paddingHorizontal: space.lg, paddingTop: space.md, gap: space.lg },
-  footer: { paddingHorizontal: space.lg, paddingTop: space.md, borderTopWidth: StyleSheet.hairlineWidth, gap: space.sm },
+  content: { paddingHorizontal: gutter, paddingTop: space.md, gap: space.xl },
+  footer: { paddingHorizontal: gutter, paddingTop: space.md, gap: space.xs },
 });

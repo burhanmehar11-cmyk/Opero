@@ -3,14 +3,16 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { ListRow } from '@/components/list-row';
-import { Group } from '@/components/section';
+import { Avatar, HeaderAction, PageHeader } from '@/components/ledger';
 import { Screen } from '@/components/screen';
 import { Segmented } from '@/components/segmented';
 import { EmptyState, LoadingState } from '@/components/states';
 import { Text } from '@/components/text';
 import { listCustomers } from '@/features/customers/repo';
+import { deriveState, listDocuments } from '@/features/documents/repo';
 import { useLiveQuery } from '@/hooks/use-live-query';
+import { useToday } from '@/hooks/use-today';
+import { formatCode } from '@/lib/money';
 import { useDb } from '@/providers/database-provider';
 import { useWorkspace } from '@/providers/workspace-provider';
 import { useTheme } from '@/theme/theme-provider';
@@ -19,30 +21,43 @@ import { fonts, radius, space } from '@/theme/tokens';
 export default function Customers() {
   const db = useDb();
   const ws = useWorkspace();
+  const today = useToday();
   const { colors } = useTheme();
   const [q, setQ] = useState('');
   const [view, setView] = useState<'active' | 'archived'>('active');
   const list = useLiveQuery(
-    () => listCustomers(db, ws.id, { search: q, archivedOnly: view === 'archived' }),
-    ['customers'],
-    [db, ws.id, q, view],
+    async () => {
+      const [customers, invoices] = await Promise.all([
+        listCustomers(db, ws.id, { search: q, archivedOnly: view === 'archived' }),
+        listDocuments(db, ws.id, { type: 'invoice', filter: 'open', today }),
+      ]);
+      const due = new Map<string, Map<string, { amount: number; overdue: boolean }>>();
+      for (const d of invoices) {
+        if (!d.customer_id) continue;
+        const s = deriveState(d, today);
+        const byCur = due.get(d.customer_id) ?? new Map();
+        const cur = byCur.get(d.currency) ?? { amount: 0, overdue: false };
+        cur.amount += s.balance;
+        cur.overdue ||= s.isOverdue;
+        byCur.set(d.currency, cur);
+        due.set(d.customer_id, byCur);
+      }
+      return { customers, due };
+    },
+    ['customers', 'documents', 'payment_records'],
+    [db, ws.id, q, view, today],
   );
 
   return (
     <Screen topInset>
-      <View style={styles.header}>
-        <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>Customers</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Add customer" onPress={() => router.push('/customers/edit')} style={[styles.add, { backgroundColor: colors.primary }]}>
-          <Icon name="add" size={24} color="onPrimary" />
-        </Pressable>
-      </View>
-      <View style={[styles.search, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Icon name="search" size={18} color="textSubtle" />
+      <PageHeader title="Customers" right={<HeaderAction label="Add" onPress={() => router.push('/customers/edit')} />} />
+      <View style={[styles.search, { backgroundColor: colors.surface, borderColor: colors.borderStrong }]}>
+        <Icon name="search" size={18} color="textMuted" />
         <TextInput
           value={q}
           onChangeText={setQ}
           placeholder="Search name, company, email or phone"
-          placeholderTextColor={colors.textSubtle}
+          placeholderTextColor={colors.textMuted}
           style={[styles.searchInput, { color: colors.text }]}
           accessibilityLabel="Search customers"
           autoCorrect={false}
@@ -53,33 +68,54 @@ export default function Customers() {
       <Segmented value={view} onChange={setView} options={[{ value: 'active', label: 'Active' }, { value: 'archived', label: 'Archived' }]} />
       {list.loading ? (
         <LoadingState />
-      ) : !list.data?.length ? (
+      ) : !list.data?.customers.length ? (
         q ? (
-          <EmptyState icon="search-outline" title="No matches" message={`Nothing found for “${q}”.`} />
+          <EmptyState icon="search-outline" title="No matches" message={`No customer matches “${q}”.`} />
         ) : view === 'archived' ? (
           <EmptyState icon="archive-outline" title="No archived customers" message="Archived customers keep their history but stay out of your way." />
         ) : (
-          <EmptyState icon="people-outline" title="No customers yet" message="Add your first customer, or say “Add Sarah from Acme” in Capture." action="Add customer" onAction={() => router.push('/customers/edit')} />
+          <EmptyState icon="people-outline" title="No customers yet" message="Add one by hand, or say “Add Sarah Malik from Acme Studio” in Capture. Contact details are optional." action="Add customer" onAction={() => router.push('/customers/edit')} />
         )
       ) : (
-        <Group footer={`${list.data.length} ${list.data.length === 1 ? 'customer' : 'customers'}`}>
-          {list.data.map((c) => (
-            <ListRow
-              key={c.id}
-              title={c.name}
-              subtitle={[c.company, c.email ?? c.phone].filter(Boolean).join(' · ') || null}
-              onPress={() => router.push(`/customers/${c.id}`)}
-            />
-          ))}
-        </Group>
+        <View>
+          {list.data.customers.map((c) => {
+            const owed = list.data!.due.get(c.id);
+            const sub = [c.company, c.email ?? c.phone].filter(Boolean).join(' · ');
+            return (
+              <Pressable
+                key={c.id}
+                accessibilityRole="button"
+                accessibilityLabel={[c.name, sub, owed ? `owes ${[...owed].map(([cur, v]) => formatCode(v.amount, cur, ws.locale)).join(' and ')}` : null].filter(Boolean).join(', ')}
+                onPress={() => router.push(`/customers/${c.id}`)}
+                style={({ pressed }) => [styles.row, { borderBottomColor: colors.border }, pressed && { opacity: 0.6 }]}
+              >
+                <Avatar name={c.name} size={40} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text variant="bodyStrong" numberOfLines={1}>{c.name}</Text>
+                  {sub ? <Text variant="callout" color="textMuted" numberOfLines={1}>{sub}</Text> : null}
+                </View>
+                {owed ? (
+                  <View style={{ alignItems: 'flex-end' }}>
+                    {[...owed].map(([cur, v]) => (
+                      <Text key={cur} variant="callout" color={v.overdue ? 'danger' : 'text'} tabular style={{ fontWeight: '600' }}>{formatCode(v.amount, cur, ws.locale)}</Text>
+                    ))}
+                    <Text variant="caption" color="textMuted">due</Text>
+                  </View>
+                ) : null}
+              </Pressable>
+            );
+          })}
+          <Text variant="caption" color="textMuted" style={{ marginTop: space.md }}>
+            {list.data.customers.length} {view === 'archived' ? 'archived' : 'active'} {list.data.customers.length === 1 ? 'customer' : 'customers'}
+          </Text>
+        </View>
       )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center' },
-  add: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, minHeight: 46 },
-  searchInput: { flex: 1, fontFamily: fonts.regular, fontSize: 16, paddingVertical: space.sm },
+  search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, borderRadius: radius.md, borderWidth: 1, minHeight: 50 },
+  searchInput: { flex: 1, fontFamily: fonts.regular, fontSize: 17, paddingVertical: space.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, borderBottomWidth: StyleSheet.hairlineWidth, minHeight: 64 },
 });

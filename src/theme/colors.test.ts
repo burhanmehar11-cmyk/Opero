@@ -21,6 +21,12 @@ const pairs: [keyof ColorRoles, keyof ColorRoles, number][] = [
   ['danger', 'dangerSoft', AA_TEXT],
   ['info', 'infoSoft', AA_TEXT],
   ['danger', 'surface', AA_TEXT],
+  ['onHero', 'hero', AA_TEXT],
+  ['onHeroMuted', 'hero', AA_TEXT],
+  ['primary', 'primarySoft', AA_TEXT],
+  ['borderStrong', 'surface', AA_LARGE],
+  ['warning', 'background', AA_TEXT],
+  ['danger', 'background', AA_TEXT],
 ];
 
 describe.each([

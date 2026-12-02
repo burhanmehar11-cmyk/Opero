@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
+import { HeaderAction, PageHeader } from '@/components/ledger';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
@@ -74,7 +75,8 @@ export default function ItemEditor() {
         {itemId ? <Button title="Remove line" variant="ghost" fullWidth onPress={remove} /> : null}
       </>
     }>
-      <Stack.Screen options={{ title: itemId ? 'Edit line item' : 'New line item' }} />
+      <Stack.Screen options={{ headerLeft: () => <HeaderAction label="Cancel" onPress={() => router.back()} /> }} />
+      <PageHeader title={itemId ? 'Edit line item' : 'New line item'} />
       <TextField label="Description" value={description} onChangeText={setDescription} multiline autoFocus={!itemId} error={errors.description} placeholder="e.g. Website design — 5 pages" />
       <View style={{ flexDirection: 'row', gap: space.md }}>
         <View style={{ flex: 1 }}><TextField label="Quantity" value={qty} onChangeText={setQty} keyboardType="decimal-pad" error={errors.qty} /></View>
