@@ -38,4 +38,5 @@ Also run `npx expo export --platform ios --platform android` when touching nativ
 - Premium ledger UI (v0.2) implemented across all screens; payment reversals, usage ledger and idempotent issue/convert/payment in schema v2.
 - Purchases: store adapter reports unavailable (no RevenueCat yet); `ENFORCE_LIMITS=false`.
 - Cloud auth/sync (Supabase), RevenueCat subscriptions and any AI provider are **not implemented** and require founder approval.
+- Releases: push to `main` → EAS Workflows (`.eas/workflows/`) publishes an Android OTA update, or builds + submits to Play when the fingerprint changes. Expo Go previews: `APP_VARIANT=expo-go eas update --branch preview --environment preview`. Don't edit `runtimeVersion` in app.json — it lives in `app.config.ts`.
 - See `docs/PROGRESS.md` for the F01–F15 matrix and known gaps.

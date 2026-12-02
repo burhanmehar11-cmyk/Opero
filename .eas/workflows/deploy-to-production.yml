@@ -1,0 +1,67 @@
+# Push to `main` → checks → Android goes live.
+# - JS/asset-only change: the fingerprint matches an existing production build,
+#   so an OTA update is published to the `production` channel (users get it on next launch).
+# - Native change (new package, permission, app.json native field, SDK): no build
+#   matches, so a new production .aab is built and submitted to Google Play
+#   (internal track, as a draft you roll out in Play Console).
+# Add `[eas skip]` to a commit message to skip a run.
+name: Deploy to production
+
+on:
+  push:
+    branches: ['main']
+
+concurrency:
+  group: deploy-production
+  cancel_in_progress: false
+
+jobs:
+  checks:
+    name: Lint, typecheck and tests
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - name: npm run check
+        run: npm run check
+
+  fingerprint:
+    name: Fingerprint
+    needs: [checks]
+    type: fingerprint
+    environment: production
+
+  get_android_build:
+    name: Find matching Android build
+    needs: [fingerprint]
+    type: get-build
+    params:
+      platform: android
+      profile: production
+      fingerprint_hash: ${{ needs.fingerprint.outputs.android_fingerprint_hash }}
+
+  build_android:
+    name: Build Android (native change)
+    needs: [get_android_build]
+    if: ${{ !needs.get_android_build.outputs.build_id }}
+    type: build
+    params:
+      platform: android
+      profile: production
+
+  submit_android:
+    name: Submit to Google Play
+    needs: [build_android]
+    type: submit
+    params:
+      build_id: ${{ needs.build_android.outputs.build_id }}
+      profile: production
+
+  publish_android_update:
+    name: Publish OTA update
+    needs: [get_android_build]
+    if: ${{ needs.get_android_build.outputs.build_id }}
+    type: update
+    environment: production
+    params:
+      channel: production
+      platform: android

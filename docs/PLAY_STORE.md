@@ -86,4 +86,5 @@ npx eas-cli@latest build --platform android --profile production
 ```
 - EAS creates and stores the upload keystore; enrol in **Play App Signing** when you upload the first `.aab`.
 - After the first manual upload, later builds go up with `eas submit --platform android` (needs a Google service-account JSON key, which you create in Google Cloud and add to EAS secrets — never commit it).
+- After setup, pushes to `main` do this automatically — see docs/RELEASE.md → Automatic releases.
 - `eas.json` → `preview` makes an installable `.apk` for quick device testing; `production` makes the `.aab` for Play.

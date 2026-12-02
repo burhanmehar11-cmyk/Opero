@@ -24,6 +24,11 @@ _Last updated: 2 Dec 2026 — v0.2.0, premium ledger UI (premium build guide)._
 | production (AAB, versionCode 2, channel `production`) | 543cf21c-4a69-4e47-b492-4bb6a57ada45 | ✅ finished | `.aab` for Play Console internal testing |
 Package `app.operopro`; upload keystore generated and held by EAS. Not yet installed on a physical device.
 
+## Release automation (2 Dec 2026)
+- `.eas/workflows/deploy-to-production.yml` and `preview.yml` validated with `eas workflow:validate`.
+- Runtime policy switched to fingerprint for builds (`app.config.ts`); `APP_VARIANT=expo-go eas update --branch preview` published group `e240228f-2374-4675-a981-5c37b20468f4` on runtime `exposdk:58.0.0` (Expo Go path confirmed).
+- Not yet run end to end: needs the GitHub repo linked in the Expo project and a Play service-account key in EAS. Builds 954708d3 / 543cf21c (runtime `exposdk:58.0.0`) won't receive production OTA updates; the first `main` run builds versionCode 3.
+
 ## F01–F15
 ✅ implemented & tested · 🟡 implemented, device check pending · ⛔ blocked · ⏸ deferred
 

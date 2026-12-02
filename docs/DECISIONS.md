@@ -30,6 +30,7 @@
 | D-027 | Store adapter returns "unavailable" until RevenueCat + store products are approved; purchase button disabled, no fake prices; Restore/Manage open real store pages | Guide §6 "enable purchase only with a real product and price" |
 | D-028 | In-app PDF preview renders the same HTML in a WebView (white paper in both themes); paper size A4 or US Letter (US-style locales default to Letter) | Preview must match the shared PDF exactly |
 | D-029 | Generic follow-ups ("…and remind me Friday to follow up") attach to the quote/invoice drafted in the same sentence and its customer | Guide §1 first demo |
+| D-030 | Releases flow GitHub → EAS Workflows → Google Play: a push to `main` runs checks, then either publishes an OTA update to the `production` channel (JS-only) or builds and submits a new `.aab` (native change). Runtime version uses the **fingerprint** policy for builds; Expo Go previews keep `sdkVersion` via `APP_VARIANT=expo-go` in `app.config.ts` | Founder asked for changes to go live quickly (2 Dec 2026). Fingerprint stops JS that needs new native code reaching old binaries. Trade-off: builds made before this (runtime `exposdk:58.0.0`) don't receive production OTA updates; the first `main` run builds versionCode 3. Native-change builds use EAS build credits; Play submissions land on the internal track as drafts |
 | D-020 | Development on branch `claude/determined-keller-9gtzvd` (session branch) | Session constraint; feature-branch + PR workflow documented for later |
 
 ## Assumptions

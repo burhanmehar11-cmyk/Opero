@@ -1,0 +1,21 @@
+# Push to a work branch → publish an Expo Go preview to the `preview` branch,
+# so the latest work opens in Expo Go (and the internal preview APK) without a build.
+name: Expo Go preview
+
+on:
+  push:
+    branches: ['claude/**', 'feature/**']
+
+concurrency:
+  group: preview
+  cancel_in_progress: true
+
+jobs:
+  publish_preview:
+    name: Publish Expo Go preview
+    type: update
+    environment: preview
+    env:
+      APP_VARIANT: expo-go
+    params:
+      branch: preview

@@ -3,12 +3,14 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/); versioning: SemVer.
 
 ## [0.2.1] — 2026-12-02 (unreleased)
+### Added
+- Automatic releases: pushes to `main` publish an over-the-air update to Android users, or build and submit a new Play release when native code changes (EAS Workflows). Work-branch pushes refresh the Expo Go preview.
+- docs/PLAY_STORE.md — listing copy, policy-form answers, tester plan, build steps.
 ### Changed
+- Update runtime version now follows the native fingerprint for store builds (`app.config.ts`); Expo Go previews keep the SDK runtime.
 - Pro prices and purchase controls are hidden until store purchases are live (“Plan & usage”, beta: everything unlocked).
 - Help links to support@operopro.app and operopro.app; Privacy and Terms link to the full online policies.
 - Android notification icon; phone-only on iOS for v1; Play build/submit profiles (`.apk` preview, `.aab` production, internal track).
-### Added
-- docs/PLAY_STORE.md — listing copy, policy-form answers, tester plan, build steps.
 
 ## [0.2.0] — 2026-12-02 (unreleased)
 ### Changed

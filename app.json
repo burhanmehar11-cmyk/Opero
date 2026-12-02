@@ -95,9 +95,6 @@
       }
     },
     "owner": "burhanjaved",
-    "runtimeVersion": {
-      "policy": "sdkVersion"
-    },
     "updates": {
       "url": "https://u.expo.dev/d4bddd01-9824-4b6b-a9f5-575a588df46a"
     },

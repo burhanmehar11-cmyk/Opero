@@ -8,6 +8,20 @@ Apple Developer account · Google Play Console account · legal business name/ad
 - First iOS beta: `npx eas-cli@latest build --profile production --platform ios` then `eas submit` — **only after approval**.
 - `ios.config.usesNonExemptEncryption = false` (no custom crypto).
 
+## Automatic releases (GitHub → Expo → Google Play)
+Files: `.eas/workflows/deploy-to-production.yml`, `.eas/workflows/preview.yml`, `app.config.ts`.
+
+| You push to | What happens | Reaches users |
+|---|---|---|
+| `main` (JS/design/text change) | checks → fingerprint matches the production build → OTA update on channel `production` (Android) | Next app launch (downloads in background, applies on the following launch) |
+| `main` (native change: new package, permission, plugin, SDK, native `app.json` field) | checks → no matching build → `eas build` production `.aab` → `eas submit` to Play **internal** track as **draft** | After you roll the draft out (or promote it to closed testing) in Play Console |
+| `claude/**`, `feature/**` | Expo Go preview update on branch `preview` (runtime `exposdk:58.0.0`) | Expo Go / preview APK |
+
+- Add `[eas skip]` to a commit message to skip the workflows for that push.
+- One-time setup: link the GitHub repo in the Expo project (Project settings → GitHub), and upload a Google Play service-account JSON key to EAS (expo.dev → Credentials → Android → `app.operopro` → Google Service Account Key). Never commit that key.
+- Manual equivalents: `APP_VARIANT=expo-go npx eas-cli@latest update --branch preview --environment preview` (Expo Go preview); `npx eas-cli@latest update --channel production --platform android --environment production` (live OTA).
+- An OTA update can't change native code, permissions or the app icon/name — those always go through a store build.
+
 ## Store listing draft
 - **Name:** Opero — Business Assistant (verify availability)
 - **Subtitle (iOS, 30):** Quotes, invoices & follow-ups
