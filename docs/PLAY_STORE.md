@@ -12,7 +12,7 @@ _Prepared 2 Dec 2026. Verify current Play Console wording before submitting._
 ## App identity (permanent once uploaded)
 | Field | Value |
 |---|---|
-| Package name | `app.operopro` (recommended — reverse of the domain you own) · current config: see `app.json` |
+| Package name | `app.operopro` (decided 2 Dec 2026) |
 | App name (≤30) | **Opero: Quotes & Invoices** |
 | Default language | English (United States) — add English (UK) later |
 | App or game / Free or paid | App · Free (Pro arrives later as an in-app subscription) |

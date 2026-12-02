@@ -19,7 +19,7 @@
 | D-015 | Quote → invoice conversion once (unique index); duplicate for more copies | Prevents accidental double billing |
 | D-016 | Overpayment rejected | Simpler, safer bookkeeping; credit notes are future scope |
 | D-017 | Typography: Fraunces (display) + Inter (UI), both SIL OFL | Premium feel; commercially licensed; tabular numerals |
-| D-018 | Placeholder bundle id `com.opero.app` | Must be verified before store registration |
+| D-018 | Android package and iOS bundle id `app.operopro` (reverse of the owned domain operopro.app), chosen 2 Dec 2026 | Permanent once uploaded to Google Play |
 | D-019 | Repository `burhanmehar11-cmyk/Opero` already existed (public, empty). GitHub names are case-insensitive, so a separate `opero` repo can't coexist. On 1 Dec 2026 the founder chose to keep it **public** and push there | Founder decision; can be made private any time in GitHub settings |
 | D-021 | EAS project `@burhanjaved/opero` (id `d4bddd01-…`); EAS Update with `runtimeVersion.policy = sdkVersion` (`exposdk:58.0.0`) so previews open in Expo Go. `platforms` limited to iOS/Android | Lets the founder test on a phone without a computer. **Switch to `appVersion`/`fingerprint` before the first store or development build** |
 | D-022 | Adopt the premium guide's "working ledger" UI: palette roles, Instrument Sans/Serif, 34/26/17/15/13 scale, ledger rows; logo/wordmark kept (approved branding) | Founder's premium build guide, 2 Dec 2026 |

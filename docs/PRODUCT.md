@@ -43,7 +43,7 @@ Direct page fetches from this build environment are blocked, so these come from 
 ## Name check (not legal clearance)
 - App Store / Google Play search (via web search, 1 Dec 2026): no app named exactly "Opero" found. Nearby marks: **Opera** (browser, Opera Norway AS — large, well-known brand; phonetic similarity is a real risk to evaluate), **Opervo** (Google Play developer, purpose unknown).
 - Trademark databases (USPTO, UKIPO, EUIPO) and domains were **not** searched — the build environment cannot reach them. **Founder action:** run a professional trademark search in classes 9 and 42 (and 35/36 if relevant) in the US, UK and EU, and check domain availability, before registering bundle IDs or spending on brand.
-- Placeholder bundle identifier `com.opero.app` must be verified before App Store / Play registration.
+- Package / bundle identifier: `app.operopro` (founder decision, 2 Dec 2026).
 
 ## Requirements (P0, this release)
 Implemented and tracked in [PROGRESS.md](PROGRESS.md): onboarding without account; guest local workspace; business profile; Today dashboard; typed + voice capture; structured preview and confirmation; customers; tasks and reminders; quotes; invoices with PDF sharing; manual payment status; notes and search; email drafts; settings, privacy, data deletion; entitlement model; offline manual workflows; accessible empty/loading/error states.

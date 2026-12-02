@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#F7F5F0",
     "ios": {
-      "bundleIdentifier": "com.opero.app",
+      "bundleIdentifier": "app.operopro",
       "supportsTablet": false,
       "config": {
         "usesNonExemptEncryption": false
@@ -20,7 +20,7 @@
       }
     },
     "android": {
-      "package": "com.opero.app",
+      "package": "app.operopro",
       "adaptiveIcon": {
         "backgroundColor": "#133F34",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
