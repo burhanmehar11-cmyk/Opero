@@ -1,10 +1,22 @@
 {
   "expo": {
     "name": "Opero AI",
-    "slug": "opero-ai",
+    "slug": "opero",
     "scheme": "operoai",
-    "platforms": ["web"],
-    "web": { "output": "server" },
-    "plugins": ["expo-router"]
+    "platforms": [
+      "web"
+    ],
+    "web": {
+      "output": "server"
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "owner": "burhanjaved",
+    "extra": {
+      "eas": {
+        "projectId": "d4bddd01-9824-4b6b-a9f5-575a588df46a"
+      }
+    }
   }
 }

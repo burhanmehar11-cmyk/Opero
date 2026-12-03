@@ -12,7 +12,7 @@
 | Supabase | Optional auth/sync/backup | Free tier, then paid per project | Not used; needs approval |
 | RevenueCat | Subscriptions | Free up to a revenue threshold, then % of revenue | Not used; needs approval |
 | Gemini API (Opero AI) | Optional AI capture | Per token on a **billed** Cloud project (free tier may train on prompts — not used). Hard cap = the key's daily request quota in Google Cloud (e.g. 200/day ≈ USD 0.75/day) | Code ready in `server/ai`, **not deployed** |
-| EAS Hosting | AI endpoint (`/api/assist`) | Free-tier request allowance, then per plan (expo.dev/pricing) | Not deployed; needs founder OK to create the `opero-ai` project |
+| EAS Hosting | AI endpoint (`/api/assist`) | Free-tier request allowance, then per plan (expo.dev/pricing) | Preview deployed on the `opero` project (`opero-ai--beta.expo.app`) |
 | Apple/Google commission | Subscription revenue | 15–30% | Applies once Pro is sold |
 | OS speech recognition | Voice capture | No fee to us; OS may rate-limit | In use (dev build) |
 

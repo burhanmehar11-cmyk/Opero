@@ -13,15 +13,24 @@ App ◀───────────── { plan } ────────
 **What is sent:** the instruction text and the workspace locale. Customer lists, documents,
 amounts and contact details stay on the phone. The text is not logged or stored.
 
-## Settings (expo.dev → project `opero-ai` → Environment variables)
+## Where it runs
+Deployed with EAS Hosting under the **opero** Expo project (`app.json` here uses its project id),
+so it shares that project's environment variables. Dev domain: `opero-ai`.
+- Preview alias used by testers: `https://opero-ai--beta.expo.app/api/assist`
+- `GET /api/assist` is a health check: whether a key is set, the configured model, whether the key
+  can use it, and which Flash models the key can see. No secrets, no user data.
+
+## Settings (expo.dev → opero → Environment variables)
 | Name | Visibility | Value |
 |---|---|---|
 | `GEMINI_API_KEY` | **Secret** | the Gemini key (paste it here, nowhere else) |
-| `GEMINI_MODEL` | Plain text | the current stable Flash model id from ai.google.dev/gemini-api/docs/models |
-| `AI_ENABLED` | Plain text | `true`, or `false` to switch AI off (redeploy after changing) |
+| `GEMINI_MODEL` | Plain text | `gemini-3.8-flash` (newest stable Flash the key could see on 3 Dec 2026) |
+| `GEMINI_FALLBACK_MODELS` | Plain text | comma-separated, tried when the main model is overloaded, e.g. `gemini-3.7-flash` |
+| `GEMINI_THINKING_LEVEL` | Plain text | optional; default `low` |
+| `AI_ENABLED` | Plain text | `false` switches AI off (redeploy after changing) |
 
-Then in the **Opero app** project add `EXPO_PUBLIC_AI_ENDPOINT` = `https://<deployment>.expo.app/api/assist`
-(preview environment first). That public URL is not a secret.
+In the app, `EXPO_PUBLIC_AI_ENDPOINT` = `https://opero-ai--beta.expo.app/api/assist` (preview
+environment) turns on the Opero AI switch. Set it only once the endpoint answers reliably.
 
 ## Cost controls
 | Control | Where |
@@ -29,13 +38,15 @@ Then in the **Opero app** project add `EXPO_PUBLIC_AI_ENDPOINT` = `https://<depl
 | **Hard cap:** requests per day / per minute on the key | Google Cloud console → APIs & Services → Generative Language API → Quotas (set e.g. 200 requests/day) |
 | Budget alert (emails only, does not stop spending) | Google Cloud → Billing → Budgets & alerts, e.g. USD 10/month |
 | Kill switch | `AI_ENABLED=false` + redeploy → app falls back to the offline parser |
-| Input ≤ 2,000 chars, output ≤ 2,048 tokens, 20 s timeout | `app/api/assist+api.ts` |
+| Input ≤ 2,000 chars, output ≤ 2,048 tokens, 27 s budget, low thinking | `app/api/assist+api.ts` |
 | Best-effort 10 requests/min per IP (per server instance, not a hard cap) | `app/api/assist+api.ts` |
 
 There are no per-user accounts, so there's no per-user monthly limit yet; the Google quota is
 the real limit. Add accounts (or App Check-style attestation) before a public launch.
 
-**Data terms:** use a key from a Google Cloud project **with billing turned on**. On Gemini's
+**Use a billed key.** On 3 Dec 2026 the founder's key answered `429 RESOURCE_EXHAUSTED … check
+your plan and billing details` and `503 high demand` on every Flash model, which is what Gemini's
+free tier does. **Data terms:** use a key from a Google Cloud project **with billing turned on**. On Gemini's
 free tier Google may use prompts to improve its products and humans may review them, which
 isn't acceptable for customer details.
 
@@ -43,10 +54,11 @@ isn't acceptable for customer details.
 ```bash
 cd server/ai
 npm ci
-npm run deploy        # preview URL
-npm run deploy:prod   # production URL
+npx expo export -p web
+eas deploy --environment preview --alias beta   # updates https://opero-ai--beta.expo.app
+eas deploy --environment production --prod      # https://opero-ai.expo.app (needs founder OK)
 ```
-The first `eas deploy` links this folder to an `opero-ai` project on the Expo account.
+If the alias still serves the old version, run `eas deploy:alias --alias beta --id <deployment id>`.
 
 ## Develop
 ```bash
