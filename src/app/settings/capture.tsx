@@ -5,7 +5,7 @@ import { InfoNote, LedgerRow, PageHeader, SectionTitle } from '@/components/ledg
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { clearAssistantHistory } from '@/features/assistant/confirm';
-import { geminiProvider, isAiConfigured } from '@/features/assistant/gemini-provider';
+import { isAiConfigured } from '@/features/assistant/gemini-provider';
 import { setSetting } from '@/features/settings/repo';
 import { speechAvailability } from '@/features/voice/speech';
 import { useAction } from '@/hooks/use-action';
@@ -33,7 +33,6 @@ export default function CaptureSettings() {
       if (ok) await setSetting(db, 'aiEnabled', true);
     } else {
       await setSetting(db, 'aiEnabled', false);
-      await geminiProvider()?.signOut().catch(() => {});
     }
   });
   const [clear] = useAction(async () => {

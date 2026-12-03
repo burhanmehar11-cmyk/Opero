@@ -1,5 +1,5 @@
 import { planToProposal, type AiPlan } from './ai-plan';
-import { createGeminiProvider, type TokenStore } from './gemini-provider';
+import { createGeminiProvider } from './gemini-provider';
 import { parseWithProviders } from './provider';
 import { validateProposal } from './schema';
 
@@ -107,51 +107,42 @@ describe('planToProposal', () => {
 });
 
 describe('Opero AI provider', () => {
-  const config = { endpoint: 'https://ai.example.com/assist', firebaseApiKey: 'public-web-key' };
-  const memoryStore = (): TokenStore & { value: string | null } => {
-    const s = { value: null as string | null, get: async () => s.value, set: async (t: string | null) => void (s.value = t) };
-    return s;
-  };
+  const endpoint = 'https://opero-ai.expo.app/api/assist';
   const json = (status: number, body: unknown) => ({ status, json: async () => body }) as Response;
   const goodPlan = plan({ search: { kind: 'outstanding', query: '' } });
-
-  it('signs in anonymously, sends only the text and locale, and returns a checked proposal', async () => {
+  const withResponses = (...responses: (Response | Error)[]) => {
     const calls: { url: string; init: RequestInit }[] = [];
-    const responses = [json(200, { idToken: 'id-1', refreshToken: 'r-1', expiresIn: '3600' }), json(200, { version: 1, plan: goodPlan })];
-    const store = memoryStore();
-    const provider = createGeminiProvider({ config, store, fetch: (async (url: string, init: RequestInit) => (calls.push({ url, init }), responses.shift()!)) as unknown as typeof fetch });
+    const f = (async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      const r = responses.shift()!;
+      if (r instanceof Error) throw r;
+      return r;
+    }) as unknown as typeof fetch;
+    return { provider: createGeminiProvider({ endpoint, fetch: f }), calls };
+  };
+
+  it('sends only the text and locale, and returns a checked proposal', async () => {
+    const { provider, calls } = withResponses(json(200, { version: 1, plan: goodPlan }));
     const out = await parseWithProviders('Who owes me money?', ctx, provider);
     expect(out.providerId).toBe('opero-ai@1');
     expect(out.proposal.actions).toEqual([{ type: 'search_records', kind: 'outstanding', query: '' }]);
-    expect(calls[0]!.url).toContain('accounts:signUp?key=public-web-key');
-    expect(calls[1]!.init.headers).toMatchObject({ Authorization: 'Bearer id-1' });
-    expect(JSON.parse(String(calls[1]!.init.body))).toEqual({ text: 'Who owes me money?', locale: 'en-GB' });
-    expect(store.value).toBe('r-1');
+    expect(calls[0]!.url).toBe(endpoint);
+    expect(JSON.parse(String(calls[0]!.init.body))).toEqual({ text: 'Who owes me money?', locale: 'en-GB' });
   });
 
-  it('refreshes once on 401 and falls back to the offline parser when the quota is used up', async () => {
-    const store = memoryStore();
-    store.value = 'r-old';
-    const responses = [
-      json(200, { id_token: 'id-a', refresh_token: 'r-old', expires_in: '3600' }),
-      json(401, { error: { code: 'unauthenticated', message: 'expired' } }),
-      json(200, { id_token: 'id-b', refresh_token: 'r-new', expires_in: '3600' }),
-      json(429, { error: { code: 'quota', message: "You've used this month's 50 AI requests." } }),
-    ];
-    const provider = createGeminiProvider({ config, store, fetch: (async () => responses.shift()!) as unknown as typeof fetch });
-    await expect(provider.parse('hi', ctx, new AbortController().signal)).rejects.toMatchObject({ code: 'quota' });
-    expect(store.value).toBe('r-new');
+  it('falls back to the offline parser when over the limit or offline, saying why', async () => {
+    const limited = withResponses(json(429, { error: { code: 'rate_limited', message: 'Too many AI requests. Try again in a minute.' } }));
+    await expect(limited.provider.parse('hi', ctx, new AbortController().signal)).rejects.toMatchObject({ code: 'quota' });
 
-    const offline = createGeminiProvider({ config, store, fetch: (async () => { throw new TypeError('Network request failed'); }) as unknown as typeof fetch });
-    const out = await parseWithProviders('Remind me to call Omar tomorrow at 9', ctx, offline);
+    const offline = withResponses(new TypeError('Network request failed'));
+    const out = await parseWithProviders('Remind me to call Omar tomorrow at 9', ctx, offline.provider);
     expect(out.providerId).toBe('opero-rules@1');
     expect(out.fallbackReason).toBe('Opero AI needs an internet connection. Used the offline parser instead.');
     expect(out.proposal.actions[0]).toMatchObject({ type: 'create_task' });
   });
 
   it('treats an invalid plan from the server as unavailable', async () => {
-    const responses = [json(200, { idToken: 'id', refreshToken: 'r', expiresIn: '3600' }), json(200, { plan: { actions: [{ type: 'mark_paid' }] } })];
-    const provider = createGeminiProvider({ config, store: memoryStore(), fetch: (async () => responses.shift()!) as unknown as typeof fetch });
+    const { provider } = withResponses(json(200, { plan: { actions: [{ type: 'mark_paid' }] } }));
     const out = await parseWithProviders('Mark Sarah paid', ctx, provider);
     expect(out.providerId).toBe('opero-rules@1');
     expect(out.fallbackReason).toContain('offline parser');

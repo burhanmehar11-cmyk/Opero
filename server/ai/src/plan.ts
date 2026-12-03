@@ -1,4 +1,3 @@
-import { Type, type Schema } from '@google/genai';
 import { z } from 'zod';
 
 /**
@@ -39,16 +38,29 @@ export const planSchema = z.object({
 });
 export type Plan = z.infer<typeof planSchema>;
 
-const str = (description: string, nullable = false): Schema => ({ type: Type.STRING, description, nullable });
+/** Gemini REST structured-output schema (OpenAPI subset). */
+export interface Schema {
+  type: 'STRING' | 'INTEGER' | 'BOOLEAN' | 'OBJECT' | 'ARRAY';
+  description?: string;
+  nullable?: boolean;
+  enum?: string[];
+  format?: string;
+  items?: Schema;
+  properties?: Record<string, Schema>;
+  required?: string[];
+  propertyOrdering?: string[];
+}
+
+const str = (description: string, nullable = false): Schema => ({ type: 'STRING', description, nullable });
 const obj = (properties: Record<string, Schema>, description?: string, nullable = false): Schema => ({
-  type: Type.OBJECT,
+  type: 'OBJECT',
   properties,
   required: Object.keys(properties),
   propertyOrdering: Object.keys(properties),
   description,
   nullable,
 });
-const arr = (items: Schema, description: string): Schema => ({ type: Type.ARRAY, items, description });
+const arr = (items: Schema, description: string): Schema => ({ type: 'ARRAY', items, description });
 
 /** Structured-output schema sent to Gemini (OpenAPI subset). Mirrors planSchema. */
 export const planResponseSchema: Schema = obj({
@@ -64,7 +76,7 @@ export const planResponseSchema: Schema = obj({
   ),
   documents: arr(
     obj({
-      type: { type: Type.STRING, enum: ['quote', 'invoice'], format: 'enum' },
+      type: { type: 'STRING', enum: ['quote', 'invoice'], format: 'enum' },
       customer_name: str('Who it is for, as written.', true),
       currency: str('ISO 4217 code, only if the user wrote a currency symbol, word or code.', true),
       title: str('Short title if the user gave one.', true),
@@ -84,21 +96,21 @@ export const planResponseSchema: Schema = obj({
       title: str('Short task title, e.g. "Call Omar", "Follow up on quote for Sarah".'),
       when: str('The exact date/time words from the instruction, e.g. "Friday at 10 AM", "tomorrow", "next Tuesday 3pm". Never convert to a date. Null if none.', true),
       customer_name: str('Customer the task is about, as written.', true),
-      document_index: { type: Type.INTEGER, description: 'Zero-based index into documents when the task follows up on one of them.', nullable: true },
-      remind: { type: Type.BOOLEAN, description: 'True if the user asked to be reminded or gave a time.' },
+      document_index: { type: 'INTEGER', description: 'Zero-based index into documents when the task follows up on one of them.', nullable: true },
+      remind: { type: 'BOOLEAN', description: 'True if the user asked to be reminded or gave a time.' },
     }),
     'Tasks, to-dos and reminders.',
   ),
   notes: arr(obj({ customer_name: str('Customer the note is about.'), body: str('The note, in the user’s words.') }), 'Notes about a customer.'),
   emails: arr(
     obj({
-      template: { type: Type.STRING, enum: ['follow_up', 'quote_delivery', 'invoice_reminder', 'thank_you'], format: 'enum' },
+      template: { type: 'STRING', enum: ['follow_up', 'quote_delivery', 'invoice_reminder', 'thank_you'], format: 'enum' },
       customer_name: str('Who the email is to, as written.', true),
     }),
     'Email drafts the user asks to write. Opero never sends them.',
   ),
   search: obj(
-    { kind: { type: Type.STRING, enum: ['outstanding', 'text'], format: 'enum' }, query: str('Search words; empty for outstanding.') },
+    { kind: { type: 'STRING', enum: ['outstanding', 'text'], format: 'enum' }, query: str('Search words; empty for outstanding.') },
     '"Who owes me money?" is outstanding. "Find …" / "search …" is text. Null otherwise.',
     true,
   ),

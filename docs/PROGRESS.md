@@ -40,10 +40,10 @@ Package `app.operopro`; upload keystore generated and held by EAS. Not yet insta
 Device checks pending: QR scanning from a printed PDF, WhatsApp/SMS hand-off, receipt picker, CSV share sheet.
 
 ## Opero AI (3 Dec 2026) — code ready, **not deployed**
-- Server: `server/ai` (Cloud Functions 2nd gen, Gemini via `@google/genai`, Firebase anonymous auth, Firestore quotas, kill switch). `npm run typecheck` clean. Never run against Gemini.
+- Server: `server/ai`, an API-only Expo project for EAS Hosting (`POST /api/assist`, Gemini REST, key as EAS Secret, kill switch, per-IP limit). Typecheck clean; `expo export -p web` builds the route; local `expo serve` answers 503 “not set up” without a key. Never run against Gemini.
 - App: `features/assistant/ai-plan.ts` (plan → checked proposal), `gemini-provider.ts`, Settings → Capture & voice → Opero AI (off by default, consent dialog, hidden without config).
-- Evidence: `assistant/ai-plan.test.ts` (13 tests: hallucinated price/currency/quantity/name/phone/date dropped, 5-action cap, auth refresh, quota and offline fallback).
-- Founder steps: server/ai/README.md (project, billing + budget alert, key in Secret Manager, deploy, two EAS variables, Data safety + privacy policy before production).
+- Evidence: `assistant/ai-plan.test.ts` (13 tests: hallucinated price/currency/quantity/name/phone/date dropped, 5-action cap, rate-limit and offline fallback).
+- Founder steps: server/ai/README.md (OK to create the `opero-ai` EAS project, key as EAS Secret, Google quota cap, `EXPO_PUBLIC_AI_ENDPOINT`, Data safety + privacy policy before production).
 
 ## Commands run (3 Dec 2026)
 | Command | Result |

@@ -1,0 +1,95 @@
+import { z } from 'zod';
+
+import { MAX_INPUT_CHARS, PLAN_VERSION, planResponseSchema, planSchema, SYSTEM_INSTRUCTION } from '../../src/plan';
+
+/**
+ * POST /api/assist  { text, locale? }  →  { version, plan }
+ *
+ * Runs on EAS Hosting. The Gemini key is a server-side secret (GEMINI_API_KEY, visibility
+ * "Secret" on expo.dev) and never reaches the app. The user's text is not logged or stored.
+ *
+ * Limits:
+ *  - AI_ENABLED=false turns the endpoint off (kill switch; the app falls back offline).
+ *  - Input ≤ 2,000 characters, output ≤ 2,048 tokens, 20 s timeout.
+ *  - Best-effort per-IP limit per server instance (not a hard cap: instances don't share it).
+ *  - The hard cost cap is the Gemini API quota set on the key's Google Cloud project.
+ */
+
+const PER_IP_PER_MINUTE = 10;
+const hits = new Map<string, { windowStart: number; count: number }>();
+
+function rateLimited(ip: string): boolean {
+  const now = Date.now();
+  const h = hits.get(ip);
+  if (!h || now - h.windowStart > 60_000) {
+    if (hits.size > 5000) hits.clear();
+    hits.set(ip, { windowStart: now, count: 1 });
+    return false;
+  }
+  h.count += 1;
+  return h.count > PER_IP_PER_MINUTE;
+}
+
+const requestSchema = z.object({ text: z.string().trim().min(1).max(MAX_INPUT_CHARS), locale: z.string().max(35).optional() }).strict();
+
+type ErrorCode = 'bad_request' | 'rate_limited' | 'disabled' | 'upstream';
+const STATUS: Record<ErrorCode, number> = { bad_request: 400, rate_limited: 429, disabled: 503, upstream: 502 };
+const fail = (code: ErrorCode, message: string) => Response.json({ error: { code, message } }, { status: STATUS[code], headers: { 'Cache-Control': 'no-store' } });
+
+export async function POST(request: Request): Promise<Response> {
+  const started = Date.now();
+  const key = process.env.GEMINI_API_KEY;
+  const model = process.env.GEMINI_MODEL;
+  if (process.env.AI_ENABLED === 'false') return fail('disabled', 'Opero AI is turned off right now.');
+  if (!key || !model) return fail('disabled', 'Opero AI is not set up yet.');
+
+  const ip = request.headers.get('cf-connecting-ip') ?? request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown';
+  if (rateLimited(ip)) return fail('rate_limited', 'Too many AI requests. Try again in a minute.');
+
+  let body: z.infer<typeof requestSchema>;
+  try {
+    const parsed = requestSchema.safeParse(await request.json());
+    if (!parsed.success) return fail('bad_request', `Instruction must be 1–${MAX_INPUT_CHARS} characters.`);
+    body = parsed.data;
+  } catch {
+    return fail('bad_request', 'Send JSON.');
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+        contents: [{ role: 'user', parts: [{ text: `Locale: ${body.locale ?? 'unknown'}\nInstruction:\n"""\n${body.text}\n"""` }] }],
+        generationConfig: { temperature: 0, maxOutputTokens: 2048, responseMimeType: 'application/json', responseSchema: planResponseSchema },
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch {
+    console.error('assist: Gemini unreachable', { ms: Date.now() - started });
+    return fail('upstream', 'Opero AI is unavailable right now.');
+  }
+
+  if (!res.ok) {
+    // Status only: Gemini error bodies can echo parts of the request.
+    console.error('assist: Gemini error', { status: res.status, ms: Date.now() - started });
+    return res.status === 429 ? fail('rate_limited', 'Opero AI has reached its limit for now.') : fail('upstream', 'Opero AI is unavailable right now.');
+  }
+
+  type GeminiResponse = { candidates?: { content?: { parts?: { text?: string }[] } }[]; usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } };
+  const data = (await res.json().catch(() => null)) as GeminiResponse | null;
+  const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return fail('upstream', 'The AI response could not be read.');
+  }
+  const plan = planSchema.safeParse(raw);
+  if (!plan.success) return fail('upstream', 'The AI response did not match the expected format.');
+
+  console.log('assist ok', { ms: Date.now() - started, inTokens: data?.usageMetadata?.promptTokenCount, outTokens: data?.usageMetadata?.candidatesTokenCount });
+  return Response.json({ version: PLAN_VERSION, plan: plan.data }, { headers: { 'Cache-Control': 'no-store' } });
+}

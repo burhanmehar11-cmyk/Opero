@@ -1,24 +1,27 @@
 {
   "name": "opero-ai",
   "private": true,
-  "description": "Opero AI endpoint (Cloud Functions for Firebase, 2nd gen). Turns a typed or spoken instruction into a structured plan that the app validates and shows for approval.",
-  "main": "lib/index.js",
-  "engines": {
-    "node": "22"
-  },
+  "version": "1.0.0",
+  "description": "Opero AI endpoint on EAS Hosting. Holds the Gemini key server-side and turns a Capture instruction into a plan the app checks and shows for approval.",
+  "main": "expo-router/entry",
   "scripts": {
-    "build": "tsc -p .",
-    "typecheck": "tsc -p . --noEmit",
-    "deploy": "firebase deploy --only functions:assist"
+    "typecheck": "tsc --noEmit",
+    "export": "expo export -p web",
+    "deploy": "expo export -p web && eas deploy",
+    "deploy:prod": "expo export -p web && eas deploy --prod"
   },
   "dependencies": {
-    "@google/genai": "^3.7.0",
-    "firebase-admin": "^14.5.1",
-    "firebase-functions": "^7.4.0",
+    "expo": "~58.1.0",
+    "expo-router": "~58.0.34",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-web": "~0.21.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
-    "typescript": "^6.0.3"
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
   }
 }

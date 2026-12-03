@@ -1,0 +1,10 @@
+{
+  "expo": {
+    "name": "Opero AI",
+    "slug": "opero-ai",
+    "scheme": "operoai",
+    "platforms": ["web"],
+    "web": { "output": "server" },
+    "plugins": ["expo-router"]
+  }
+}

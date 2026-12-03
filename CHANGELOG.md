@@ -9,7 +9,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - **Deposits** on quotes and invoices (percentage or fixed amount), carried from quote to invoice and shown as “Deposit due now” until paid.
 - **Recurring invoices:** repeat an issued invoice weekly, monthly, quarterly or yearly; Opero prepares a draft on each date for you to check and issue.
 - **Expenses** with categories, tax, customer link and receipt photo; **Reports** of invoiced, received, expenses and profit per currency, by customer and by category, with CSV export for your accountant.
-- **Opero AI (beta, off by default):** optional Gemini-powered Capture that understands longer, messier instructions and other languages. Every price, name and date is checked against your words before you review it; it falls back to the offline parser when unavailable. Not active until Opero’s AI server is deployed (server/ai).
+- **Opero AI (beta, off by default):** optional Gemini-powered Capture that understands longer, messier instructions and other languages. Every price, name and date is checked against your words before you review it; it falls back to the offline parser when unavailable. Not active until Opero’s AI endpoint is deployed on EAS Hosting (server/ai).
 ### Changed
 - Database migration 3 (payment links, deposits, recurring schedules, expenses). Backups include the new tables.
 
