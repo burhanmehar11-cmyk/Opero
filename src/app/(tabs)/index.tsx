@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -11,6 +12,7 @@ import { Text } from '@/components/text';
 import { listActivity } from '@/features/activity/repo';
 import { eraseAllData } from '@/features/backup/backup';
 import { listChase } from '@/features/chase/repo';
+import { runDueRecurring } from '@/features/recurring/repo';
 import { listDocuments, receivablesByCurrency } from '@/features/documents/repo';
 import { cancelAllReminders } from '@/features/notifications/reminders';
 import { listTasks } from '@/features/tasks/repo';
@@ -31,6 +33,11 @@ export default function Today() {
   const ws = useWorkspace();
   const today = useToday();
   const [createDoc] = useCreateDocument();
+
+  // Recurring invoices become drafts on their dates (checked when Today opens).
+  useEffect(() => {
+    runDueRecurring(db, ws, today).catch(() => undefined);
+  }, [db, ws, today]);
 
   const q = useLiveQuery(
     async () => {
