@@ -15,6 +15,12 @@ import RecordPayment from '@/app/documents/payment';
 import Paywall from '@/app/paywall';
 import Billing from '@/app/settings/billing';
 import Data from '@/app/settings/data';
+import ChaseList from '@/app/chase';
+import PayScreen from '@/app/documents/pay';
+import Remind from '@/app/remind';
+import Reports from '@/app/reports';
+import { createExpense } from '@/features/expenses/repo';
+import { todayLocal } from '@/lib/dates';
 import { createCustomer } from '@/features/customers/repo';
 import * as docs from '@/features/documents/repo';
 import { createWorkspace } from '@/features/workspace/repo';
@@ -189,5 +195,49 @@ describe('ledger screens with the guide\'s reference transaction', () => {
     await renderWithApp(<Data />, db);
     expect(await screen.findByText('Never — export one now')).toBeTruthy();
     expect(screen.getByLabelText('Export business backup')).toBeTruthy();
+  });
+});
+
+describe('money screens', () => {
+  async function money() {
+    const db = await createTestDb();
+    const ws = await createWorkspace(db, { name: 'Fieldwork Studio', currency: 'USD', locale: 'en-US', timezone: 'America/New_York', payment_link: 'https://buy.stripe.com/test_1' });
+    const sarah = await createCustomer(db, ws.id, { name: 'Sarah Malik', phone: '+44 7700 900123' });
+    const today = todayLocal(ws.timezone);
+    // An invoice issued long ago is overdue whatever day the suite runs.
+    const inv = await docs.createDraft(db, ws, { type: 'invoice', customerId: sarah.id, items: [{ description: 'Brand identity design', quantity_milli: 1000, unit_price_minor: 75000 }], issueDate: '2026-01-05' }, { today: '2026-01-05' });
+    await docs.issueDocument(db, ws, inv);
+    await docs.recordPayment(db, ws.id, inv, { amount_minor: 25000, paid_on: today });
+    await createExpense(db, ws.id, { spent_on: today, amount_minor: 4000, currency: 'USD', category: 'Software & subscriptions', customer_id: sarah.id });
+    return { db, ws, inv };
+  }
+
+  it('Get paid lists the overdue invoice and drafts a WhatsApp reminder with the payment link', async () => {
+    const { db, inv } = await money();
+    await renderWithApp(<ChaseList />, db);
+    expect(await screen.findByText('Sarah Malik')).toBeTruthy();
+    expect(screen.getByText(/Overdue · 1/)).toBeTruthy();
+    mockParams = { documentId: inv };
+    await renderWithApp(<Remind />, db);
+    expect(await screen.findByText('Open in WhatsApp')).toBeTruthy();
+    expect(screen.getByDisplayValue(/Pay online: https:\/\/buy\.stripe\.com\/test_1/)).toBeTruthy();
+  });
+
+  it('pay screen shows the QR code and balance', async () => {
+    const { db, inv } = await money();
+    mockParams = { id: inv };
+    await renderWithApp(<PayScreen />, db);
+    expect(await screen.findByText('Pay online')).toBeTruthy();
+    expect(screen.getByLabelText('QR code for the payment link')).toBeTruthy();
+    expect(screen.getByText('USD 500.00')).toBeTruthy();
+  });
+
+  it('reports show cash profit per currency', async () => {
+    const { db } = await money();
+    await renderWithApp(<Reports />, db);
+    expect(await screen.findByText('Received')).toBeTruthy();
+    expect(screen.getAllByText('USD 250.00').length).toBeGreaterThan(0);
+    expect(screen.getByText('USD 210.00')).toBeTruthy(); // 250 received − 40 expenses
+    expect(screen.getByText('Profit by customer')).toBeTruthy();
   });
 });

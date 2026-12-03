@@ -136,6 +136,9 @@ function AppStack({ ready }: { ready: boolean }) {
         <Stack.Screen name="email" options={{ presentation: 'modal' }} />
         <Stack.Screen name="chase" options={{ headerBackTitle: 'Back' }} />
         <Stack.Screen name="recurring/index" options={{ headerBackTitle: 'Back' }} />
+        <Stack.Screen name="expenses/index" options={{ headerBackTitle: 'Back' }} />
+        <Stack.Screen name="expenses/edit" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="reports" options={{ headerBackTitle: 'Back' }} />
         <Stack.Screen name="recurring/edit" options={{ presentation: 'modal' }} />
         <Stack.Screen name="remind" options={{ presentation: 'modal' }} />
         <Stack.Screen name="search" options={{ headerBackTitle: 'Back' }} />

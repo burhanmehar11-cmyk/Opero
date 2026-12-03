@@ -105,6 +105,7 @@ export default function Today() {
         items={[
           { icon: 'document-text-outline', label: 'Quote', onPress: () => createDoc('quote') },
           { icon: 'receipt-outline', label: 'Invoice', onPress: () => createDoc('invoice') },
+          { icon: 'wallet-outline', label: 'Expense', onPress: () => router.push('/expenses/edit') },
           { icon: 'checkbox-outline', label: 'Task', onPress: () => router.push('/tasks/edit') },
           { icon: 'person-add-outline', label: 'Customer', onPress: () => router.push('/customers/edit') },
         ]}

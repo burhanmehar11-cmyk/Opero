@@ -44,9 +44,15 @@ export default function More() {
       </View>
 
       <View>
-        <SectionTitle title="Work" />
+        <SectionTitle title="Money" />
         <LedgerRow icon="cash-outline" title="Get paid" meta="Overdue invoices, deposits and quotes to chase" onPress={() => router.push('/chase')} />
+        <LedgerRow icon="wallet-outline" title="Expenses" meta="Costs and receipts" onPress={() => router.push('/expenses')} />
+        <LedgerRow icon="stats-chart-outline" title="Reports" meta="Profit, tax totals and CSV export" onPress={() => router.push('/reports')} />
         <LedgerRow icon="repeat-outline" title="Recurring invoices" onPress={() => router.push('/recurring')} />
+      </View>
+
+      <View>
+        <SectionTitle title="Work" />
         <LedgerRow icon="checkbox-outline" title="Tasks & follow-ups" onPress={() => router.push('/tasks')} />
         <LedgerRow icon="search-outline" title="Search records" onPress={() => router.push('/search')} />
         <LedgerRow icon="time-outline" title="Capture history" onPress={() => router.push('/history')} />
