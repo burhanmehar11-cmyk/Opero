@@ -79,6 +79,16 @@ export function addDaysLocal(d: LocalDate, days: number): LocalDate {
   return `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`;
 }
 
+/** Adds calendar months, clamping to the last day of shorter months (31 Jan + 1 → 28/29 Feb). */
+export function addMonthsLocal(d: LocalDate, months: number): LocalDate {
+  const { year, month, day } = parseLocalDate(d);
+  const index = year * 12 + (month - 1) + months;
+  const y = Math.floor(index / 12);
+  const m = index - y * 12 + 1;
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(Math.min(day, last)).padStart(2, '0')}`;
+}
+
 export function compareLocalDates(a: LocalDate, b: LocalDate): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }

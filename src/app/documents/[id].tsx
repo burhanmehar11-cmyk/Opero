@@ -40,7 +40,8 @@ import { useToday } from '@/hooks/use-today';
 import { confirm } from '@/lib/confirm';
 import { formatLocalDate } from '@/lib/dates';
 import { currencyOptions } from '@/lib/locale';
-import { calculateTotals, formatAmount, formatCode, formatQuantity, formatRateBp, lineAmount, minorToMajorString, parseMoneyInput, parseRateInput, type DiscountType } from '@/lib/money';
+import { isHttpsUrl } from '@/lib/validation';
+import { calculateTotals, depositAmount, formatAmount, formatCode, formatQuantity, formatRateBp, lineAmount, minorToMajorString, parseMoneyInput, parseRateInput, type DiscountType } from '@/lib/money';
 import { useDb } from '@/providers/database-provider';
 import { useSettings, useWorkspace } from '@/providers/workspace-provider';
 import { useTheme } from '@/theme/theme-provider';
@@ -78,7 +79,11 @@ function DraftEditor({ doc, today }: { doc: DocumentDetail; today: string }) {
     doc.discount_type === 'percent' ? formatRateBp(doc.discount_value).replace('%', '') : doc.discount_type === 'amount' ? minorToMajorString(doc.discount_value, doc.currency) : '',
   );
   const [showDiscount, setShowDiscount] = useState(doc.discount_type !== 'none');
-  const [errors, setErrors] = useState<{ customer?: string; items?: string; discount?: string }>({});
+  const [payLink, setPayLink] = useState(doc.payment_link ?? '');
+  const [depositText, setDepositText] = useState(
+    doc.deposit_type === 'percent' ? formatRateBp(doc.deposit_value).replace('%', '') : doc.deposit_type === 'amount' ? minorToMajorString(doc.deposit_value, doc.currency) : '',
+  );
+  const [errors, setErrors] = useState<{ customer?: string; items?: string; discount?: string; deposit?: string; payLink?: string }>({});
 
   const [patch] = useAction((p: Parameters<typeof updateDraft>[3]) => updateDraft(db, ws.id, doc.id, p));
   const currencies = useMemo(() => currencyOptions(doc.currency), [doc.currency]);
@@ -99,6 +104,23 @@ function DraftEditor({ doc, today }: { doc: DocumentDetail; today: string }) {
     if (v === null || v < 0) return setErrors((e) => ({ ...e, discount: type === 'percent' ? 'Enter 0–100' : 'Enter a valid amount' }));
     return patch({ discount_type: type, discount_value: v });
   };
+
+  const saveDeposit = (type: DiscountType, text: string) => {
+    setErrors((e) => ({ ...e, deposit: undefined }));
+    if (type === 'none' || !text.trim()) return patch({ deposit_type: type, deposit_value: 0 });
+    const v = type === 'percent' ? parseRateInput(text) : parseMoneyInput(text, doc.currency);
+    if (v === null || v < 0) return setErrors((e) => ({ ...e, deposit: type === 'percent' ? 'Enter 0–100' : 'Enter a valid amount' }));
+    if (type === 'amount' && v > totals.total) return setErrors((e) => ({ ...e, deposit: 'The deposit can’t be more than the total' }));
+    return patch({ deposit_type: type, deposit_value: v });
+  };
+  const savePayLink = () => {
+    const v = payLink.trim();
+    if (v === (doc.payment_link ?? '')) return;
+    if (v && !isHttpsUrl(v)) return setErrors((e) => ({ ...e, payLink: 'Enter a full link starting with https://' }));
+    setErrors((e) => ({ ...e, payLink: undefined }));
+    return patch({ payment_link: v });
+  };
+  const deposit = depositAmount(totals.total, doc.deposit_type, doc.deposit_value);
 
   const changeCurrency = async (next: string) => {
     if (next === doc.currency) return;
@@ -205,6 +227,17 @@ function DraftEditor({ doc, today }: { doc: DocumentDetail; today: string }) {
         ) : null}
       </View>
 
+      <View style={{ gap: space.sm }}>
+        <SectionTitle title="Deposit" />
+        <Segmented value={doc.deposit_type} onChange={(t) => { setDepositText(''); saveDeposit(t, ''); }} options={[{ value: 'none', label: 'None' }, { value: 'percent', label: '%' }, { value: 'amount', label: doc.currency }]} />
+        {doc.deposit_type !== 'none' ? (
+          <>
+            <TextField label={doc.deposit_type === 'percent' ? 'Deposit %' : `Deposit · ${doc.currency}`} value={depositText} onChangeText={setDepositText} onBlur={() => saveDeposit(doc.deposit_type, depositText)} keyboardType="decimal-pad" error={errors.deposit} hint={doc.type === 'quote' ? 'Asked for when the customer accepts. Carried to the invoice.' : 'Shown as “Deposit due now” until it’s paid.'} />
+            {deposit > 0 ? <SummaryRow label="Deposit requested" value={formatCode(deposit, doc.currency, ws.locale)} /> : null}
+          </>
+        ) : null}
+      </View>
+
       <DateField label={doc.type === 'invoice' ? 'Due date' : 'Valid until'} optional value={doc.due_date} onChange={(v) => patch({ due_date: v })} timezone={ws.timezone} locale={ws.locale} />
       <DateField label="Issue date" value={doc.issue_date} onChange={(v) => v && patch({ issue_date: v })} timezone={ws.timezone} locale={ws.locale} />
       <SelectField label="Currency" value={doc.currency} options={currencies} onChange={changeCurrency} searchable />
@@ -212,6 +245,7 @@ function DraftEditor({ doc, today }: { doc: DocumentDetail; today: string }) {
       {doc.type === 'invoice' ? (
         <TextField label="Payment instructions" optional value={instructions} onChangeText={setInstructions} onBlur={() => instructions !== (doc.payment_instructions ?? '') && patch({ payment_instructions: instructions })} multiline placeholder="Bank details or how to pay" />
       ) : null}
+      <TextField label="Payment link" optional value={payLink} onChangeText={setPayLink} onBlur={savePayLink} keyboardType="url" autoCapitalize="none" autoCorrect={false} error={errors.payLink} placeholder="https://…" hint={doc.type === 'invoice' ? 'Printed with a QR code so the customer can pay online.' : 'Printed when a deposit is requested.'} />
       <TextField label="Note to customer" optional value={notes} onChangeText={setNotes} onBlur={() => notes !== (doc.notes ?? '') && patch({ notes })} multiline placeholder="Shown on the document" />
       <Button title="Delete draft" variant="link" fullWidth onPress={remove} />
     </Screen>
@@ -294,9 +328,9 @@ function IssuedView({ doc, today }: { doc: DocumentDetail; today: string }) {
 
       {isInvoice ? (
         <HeroCard
-          overline={s.balance <= 0 && doc.status !== 'void' ? 'Paid in full' : 'Balance due'}
-          title={code(Math.max(s.balance, 0))}
-          meta={s.isOverdue ? `Overdue · was due ${formatLocalDate(doc.due_date!, ws.locale, { day: 'numeric', month: 'long', year: 'numeric' })}` : doc.due_date ? `Due ${formatLocalDate(doc.due_date, ws.locale, { day: 'numeric', month: 'long', year: 'numeric' })}` : null}
+          overline={s.depositDue > 0 ? 'Deposit due now' : s.balance <= 0 && doc.status !== 'void' ? 'Paid in full' : 'Balance due'}
+          title={code(s.depositDue > 0 ? s.depositDue : Math.max(s.balance, 0))}
+          meta={s.depositDue > 0 ? `Balance ${code(s.balance)}${doc.due_date ? ` · due ${formatLocalDate(doc.due_date, ws.locale, { day: 'numeric', month: 'long' })}` : ''}` : s.isOverdue ? `Overdue · was due ${formatLocalDate(doc.due_date!, ws.locale, { day: 'numeric', month: 'long', year: 'numeric' })}` : doc.due_date ? `Due ${formatLocalDate(doc.due_date, ws.locale, { day: 'numeric', month: 'long', year: 'numeric' })}` : null}
         />
       ) : (
         <HeroCard
@@ -343,6 +377,13 @@ function IssuedView({ doc, today }: { doc: DocumentDetail; today: string }) {
         </View>
       ) : null}
 
+      {doc.payment_link && live && (isInvoice ? s.isOpen : doc.deposit_minor > 0) ? (
+        <View>
+          <SectionTitle title="Get paid" />
+          <LedgerRow icon="qr-code-outline" title="Payment link & QR" meta={hostOf(doc.payment_link)} onPress={() => router.push({ pathname: '/documents/pay', params: { id: doc.id } })} />
+        </View>
+      ) : null}
+
       {doc.source_quote_id ? <TextLink label={`View linked quote ${doc.source_quote_number ?? ''}`} onPress={() => router.push(`/documents/${doc.source_quote_id}`)} /> : null}
       {!isInvoice && doc.invoice_id ? <TextLink label="View linked invoice" onPress={() => router.push(`/documents/${doc.invoice_id}`)} /> : null}
 
@@ -354,6 +395,7 @@ function IssuedView({ doc, today }: { doc: DocumentDetail; today: string }) {
           {!isInvoice && ['issued', 'sent', 'accepted'].includes(doc.status) && !doc.invoice_id ? <LedgerRow icon="swap-horizontal-outline" title="Create invoice from quote" meta="Copies the lines into a draft invoice, once" onPress={convert} /> : null}
           <LedgerRow icon="mail-outline" title={isInvoice ? (s.isOpen ? 'Draft payment reminder' : 'Draft thank-you') : 'Draft quote email'} onPress={() => router.push({ pathname: '/email', params: { template: isInvoice ? (s.isOpen ? 'invoice_reminder' : 'thank_you') : 'quote_delivery', documentId: doc.id, customerId: doc.customer_id ?? '' } })} />
           <LedgerRow icon="alarm-outline" title="Add follow-up task" onPress={() => router.push({ pathname: '/tasks/edit', params: { documentId: doc.id, customerId: doc.customer_id ?? '' } })} />
+          {isInvoice && live ? <LedgerRow icon="repeat-outline" title="Repeat this invoice" meta="Create a draft weekly, monthly, quarterly or yearly" onPress={() => router.push({ pathname: '/recurring/edit', params: { documentId: doc.id } })} /> : null}
           <LedgerRow icon="copy-outline" title="Duplicate as new draft" onPress={() => duplicate()} />
           {s.paid === 0 ? <LedgerRow icon="remove-circle-outline" title={`Void ${noun.toLowerCase()}`} valueColor="danger" onPress={voidIt} /> : <LedgerRow icon="information-circle-outline" title="Voiding is blocked" meta="Reverse recorded payments first, then void." />}
         </View>
@@ -368,6 +410,10 @@ function IssuedView({ doc, today }: { doc: DocumentDetail; today: string }) {
       <View style={styles.spacer}><Icon name="lock-closed-outline" size={14} color="textMuted" /><Text variant="caption" color="textMuted">Contents locked after issue</Text></View>
     </Screen>
   );
+}
+
+function hostOf(url: string): string {
+  return url.replace(/^https:\/\//i, '').split(/[/?#]/)[0] ?? url;
 }
 
 const styles = StyleSheet.create({

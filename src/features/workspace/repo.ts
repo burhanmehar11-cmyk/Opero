@@ -6,7 +6,7 @@ import { isValidTimeZone, nowIso } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
 import { newId } from '@/lib/ids';
 import { isCurrencyCode } from '@/lib/money';
-import { optionalEmail, optionalText as text, parseInput as parse } from '@/lib/validation';
+import { optionalEmail, optionalHttpsUrl, optionalText as text, parseInput as parse } from '@/lib/validation';
 
 export interface Workspace {
   id: string;
@@ -24,6 +24,8 @@ export interface Workspace {
   payment_terms_days: number;
   quote_validity_days: number;
   payment_instructions: string | null;
+  /** The owner's own payment page (Stripe, PayPal, Wise…). Opero never handles the money. */
+  payment_link: string | null;
   document_footer: string | null;
   logo_uri: string | null;
   is_demo: number;
@@ -59,6 +61,7 @@ export const workspaceInputSchema = z.object({
   payment_terms_days: z.number().int().min(0).max(365).optional(),
   quote_validity_days: z.number().int().min(0).max(365).optional(),
   payment_instructions: text(),
+  payment_link: optionalHttpsUrl,
   document_footer: text(),
   logo_uri: text(),
   is_demo: z.boolean().optional(),
@@ -77,13 +80,13 @@ export async function createWorkspace(db: Db, input: WorkspaceInput): Promise<Wo
   await db.transaction(async (tx) => {
     await tx.run(
       `INSERT INTO workspaces (id, name, business_type, owner_name, currency, locale, timezone, email, phone, address, tax_id,
-        default_tax_rate_bp, payment_terms_days, quote_validity_days, payment_instructions, document_footer, logo_uri, is_demo, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        default_tax_rate_bp, payment_terms_days, quote_validity_days, payment_instructions, payment_link, document_footer, logo_uri, is_demo, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id, v.name, v.business_type ?? null, v.owner_name ?? null, v.currency, v.locale, v.timezone,
         v.email ?? null, v.phone ?? null, v.address ?? null, v.tax_id ?? null,
         v.default_tax_rate_bp ?? 0, v.payment_terms_days ?? 14, v.quote_validity_days ?? 30,
-        v.payment_instructions ?? null, v.document_footer ?? null, v.logo_uri ?? null, v.is_demo ? 1 : 0, now, now,
+        v.payment_instructions ?? null, v.payment_link ?? null, v.document_footer ?? null, v.logo_uri ?? null, v.is_demo ? 1 : 0, now, now,
       ],
     );
     await tx.run(
@@ -98,7 +101,7 @@ export async function createWorkspace(db: Db, input: WorkspaceInput): Promise<Wo
 const UPDATABLE = [
   'name', 'business_type', 'owner_name', 'currency', 'locale', 'timezone', 'email', 'phone', 'address',
   'tax_id', 'default_tax_rate_bp', 'payment_terms_days', 'quote_validity_days', 'payment_instructions',
-  'document_footer', 'logo_uri',
+  'payment_link', 'document_footer', 'logo_uri',
 ] as const;
 
 /**

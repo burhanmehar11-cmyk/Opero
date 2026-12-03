@@ -66,6 +66,16 @@ export function percentOf(amountMinor: number, rateBp: number): number {
 }
 
 /**
+ * Deposit requested on a document: a percentage of the total (half-up) or a fixed amount,
+ * never more than the total.
+ */
+export function depositAmount(totalMinor: number, type: DiscountType, value: number): number {
+  if (type === 'none' || value <= 0 || totalMinor <= 0) return 0;
+  const raw = type === 'percent' ? percentOf(totalMinor, Math.min(value, 10000)) : value;
+  return Math.min(raw, totalMinor);
+}
+
+/**
  * Split `total` across `weights` proportionally so the parts sum exactly to `total`
  * (largest remainder method). Deterministic: ties go to the earliest index.
  */

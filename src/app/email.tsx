@@ -68,6 +68,7 @@ export default function EmailDraft() {
       customerName: customer?.name.replace(/^Sample · /, '') ?? null,
       locale: ws.locale,
       paymentInstructions: doc?.payment_instructions ?? ws.payment_instructions,
+      paymentLink: doc?.payment_link ?? null,
       document: doc && st ? { type: doc.type, number: doc.number, currency: doc.currency, total_minor: doc.total_minor, balance_minor: st.balance, due_date: doc.due_date, isOverdue: st.isOverdue, title: doc.title } : null,
     });
   }, [template, customer, doc, ws, today]);

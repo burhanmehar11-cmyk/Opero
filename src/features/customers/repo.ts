@@ -168,11 +168,14 @@ export async function deleteCustomer(db: Db, workspaceId: string, id: string): P
     const drafts = await tx.all<{ id: string }>("SELECT id FROM documents WHERE customer_id = ? AND status = 'draft'", [id]);
     for (const d of drafts) {
       await tx.run('UPDATE tasks SET document_id = NULL WHERE document_id = ?', [d.id]);
+      await tx.run('UPDATE expenses SET document_id = NULL WHERE document_id = ?', [d.id]);
       await tx.run('DELETE FROM documents WHERE id = ?', [d.id]);
     }
+    // Expenses are financial records: keep them, unlinked from the deleted customer.
+    await tx.run('UPDATE expenses SET customer_id = NULL WHERE customer_id = ?', [id]);
     await tx.run('DELETE FROM customers WHERE id = ? AND workspace_id = ?', [id, workspaceId]);
   });
-  emitChange('customers', 'customer_notes', 'tasks', 'documents', 'activity_events');
+  emitChange('customers', 'customer_notes', 'tasks', 'documents', 'activity_events', 'expenses');
   return { cancelledNotificationIds: ids };
 }
 

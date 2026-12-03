@@ -212,6 +212,60 @@ CREATE INDEX usage_events_period ON usage_events (workspace_id, kind, period_key
 ALTER TABLE activity_events ADD COLUMN amount_minor INTEGER;
 ALTER TABLE activity_events ADD COLUMN currency TEXT;
 `,
+  /* 3 — payment links, deposits, recurring invoices, expenses */ `
+ALTER TABLE workspaces ADD COLUMN payment_link TEXT;
+-- Copied from the workspace when a draft is created (like payment_instructions) and frozen on issue.
+ALTER TABLE documents ADD COLUMN payment_link TEXT;
+ALTER TABLE documents ADD COLUMN deposit_type TEXT NOT NULL DEFAULT 'none' CHECK (deposit_type IN ('none', 'percent', 'amount'));
+ALTER TABLE documents ADD COLUMN deposit_value INTEGER NOT NULL DEFAULT 0 CHECK (deposit_value >= 0);
+-- Cached like totals: recomputed for drafts, frozen on issue.
+ALTER TABLE documents ADD COLUMN deposit_minor INTEGER NOT NULL DEFAULT 0 CHECK (deposit_minor >= 0);
+ALTER TABLE documents ADD COLUMN recurring_id TEXT;
+ALTER TABLE documents ADD COLUMN recurring_run_on TEXT;
+-- Each occurrence of a schedule creates at most one draft.
+CREATE UNIQUE INDEX documents_recurring_run ON documents (recurring_id, recurring_run_on) WHERE recurring_id IS NOT NULL;
+
+CREATE TABLE recurring_invoices (
+  id TEXT PRIMARY KEY NOT NULL,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  -- An issued invoice whose content is copied into each new draft.
+  template_document_id TEXT NOT NULL,
+  frequency TEXT NOT NULL CHECK (frequency IN ('weekly', 'monthly', 'quarterly', 'yearly')),
+  start_on TEXT NOT NULL,
+  end_on TEXT,
+  run_count INTEGER NOT NULL DEFAULT 0 CHECK (run_count >= 0),
+  next_run_on TEXT,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'paused', 'ended')),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (workspace_id, id),
+  FOREIGN KEY (workspace_id, template_document_id) REFERENCES documents (workspace_id, id) ON DELETE CASCADE
+);
+CREATE INDEX recurring_invoices_due ON recurring_invoices (workspace_id, status, next_run_on);
+
+CREATE TABLE expenses (
+  id TEXT PRIMARY KEY NOT NULL,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  spent_on TEXT NOT NULL,
+  amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+  -- Tax included in amount_minor, as printed on the receipt (0 when unknown).
+  tax_minor INTEGER NOT NULL DEFAULT 0 CHECK (tax_minor >= 0 AND tax_minor <= amount_minor),
+  currency TEXT NOT NULL CHECK (length(currency) = 3),
+  category TEXT NOT NULL,
+  vendor TEXT,
+  notes TEXT,
+  customer_id TEXT,
+  document_id TEXT,
+  receipt_uri TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  -- Repositories clear these links before deleting a customer or draft.
+  FOREIGN KEY (workspace_id, customer_id) REFERENCES customers (workspace_id, id),
+  FOREIGN KEY (workspace_id, document_id) REFERENCES documents (workspace_id, id)
+);
+CREATE INDEX expenses_ws_date ON expenses (workspace_id, spent_on);
+CREATE INDEX expenses_customer ON expenses (customer_id);
+`,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

@@ -31,6 +31,8 @@ export interface EmailContext {
     title: string | null;
   } | null;
   paymentInstructions?: string | null;
+  /** The owner's own payment page, when set on the document. */
+  paymentLink?: string | null;
 }
 
 export interface EmailDraft {
@@ -81,8 +83,9 @@ export function buildEmail(template: EmailTemplate, ctx: EmailContext): EmailDra
       } else {
         lines.push('A friendly reminder about the outstanding invoice.');
       }
+      if (ctx.paymentLink) lines.push('', `Pay online: ${ctx.paymentLink}`);
       if (ctx.paymentInstructions) lines.push('', `Payment details:\n${ctx.paymentInstructions}`);
-      else omitted.push('payment details');
+      else if (!ctx.paymentLink) omitted.push('payment details');
       lines.push('', 'If you have already paid, please ignore this message — and thank you.', '', sign);
       return { subject: d?.number ? `Reminder: invoice ${d.number}` : 'Payment reminder', body: lines.join('\n'), omitted };
     }

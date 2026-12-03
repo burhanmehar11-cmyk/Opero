@@ -12,7 +12,9 @@ export type Table =
   | 'payment_records'
   | 'activity_events'
   | 'assistant_requests'
-  | 'app_settings';
+  | 'app_settings'
+  | 'expenses'
+  | 'recurring_invoices';
 
 type Listener = (tables: ReadonlySet<Table>) => void;
 const listeners = new Set<Listener>();
@@ -29,5 +31,5 @@ export function onChange(listener: Listener): () => void {
 
 export const ALL_TABLES: Table[] = [
   'workspaces', 'customers', 'customer_notes', 'tasks', 'documents', 'document_items',
-  'payment_records', 'activity_events', 'assistant_requests', 'app_settings',
+  'payment_records', 'activity_events', 'assistant_requests', 'app_settings', 'expenses', 'recurring_invoices',
 ];

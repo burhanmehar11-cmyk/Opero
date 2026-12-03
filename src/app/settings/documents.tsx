@@ -12,6 +12,7 @@ import { setSetting } from '@/features/settings/repo';
 import { getCounterPrefixes, setCounterPrefix, updateWorkspace } from '@/features/workspace/repo';
 import { useAction } from '@/hooks/use-action';
 import { isAppError } from '@/lib/errors';
+import { isHttpsUrl } from '@/lib/validation';
 import { formatRateBp, parseRateInput } from '@/lib/money';
 import { useDb } from '@/providers/database-provider';
 import { useSettings, useWorkspace } from '@/providers/workspace-provider';
@@ -26,6 +27,7 @@ export default function DocumentSettings() {
   const [validity, setValidity] = useState(String(ws.quote_validity_days));
   const [tax, setTax] = useState(ws.default_tax_rate_bp ? formatRateBp(ws.default_tax_rate_bp).replace('%', '') : '');
   const [instructions, setInstructions] = useState(ws.payment_instructions ?? '');
+  const [payLink, setPayLink] = useState(ws.payment_link ?? '');
   const [footer, setFooter] = useState(ws.document_footer ?? '');
   const [prefixes, setPrefixes] = useState({ quote: 'Q-', invoice: 'INV-' });
   const [next, setNext] = useState({ quote: 1, invoice: 1 });
@@ -46,10 +48,11 @@ export default function DocumentSettings() {
     if (!Number.isInteger(t) || t < 0 || t > 365) e.terms = 'Enter 0–365 days';
     if (!Number.isInteger(v) || v < 0 || v > 365) e.validity = 'Enter 0–365 days';
     if (taxBp === null) e.tax = 'Enter a rate from 0 to 100';
+    if (payLink.trim() && !isHttpsUrl(payLink.trim())) e.payLink = 'Enter a full link starting with https://';
     setErrors(e);
     if (Object.keys(e).length) return;
     try {
-      await updateWorkspace(db, ws.id, { payment_terms_days: t, quote_validity_days: v, default_tax_rate_bp: taxBp ?? 0, payment_instructions: instructions, document_footer: footer });
+      await updateWorkspace(db, ws.id, { payment_terms_days: t, quote_validity_days: v, default_tax_rate_bp: taxBp ?? 0, payment_instructions: instructions, payment_link: payLink, document_footer: footer });
       await setCounterPrefix(db, ws.id, 'quote', prefixes.quote);
       await setCounterPrefix(db, ws.id, 'invoice', prefixes.invoice);
       router.back();
@@ -70,6 +73,7 @@ export default function DocumentSettings() {
       </View>
       <TextField label="Default tax rate %" optional value={tax} onChangeText={setTax} keyboardType="decimal-pad" error={errors.tax} hint="Applied to new line items. Opero never infers tax — check what applies to you." />
       <TextField label="Payment instructions" optional value={instructions} onChangeText={setInstructions} multiline hint="Added to new invoices (e.g. bank details)" />
+      <TextField label="Payment link" optional value={payLink} onChangeText={setPayLink} keyboardType="url" autoCapitalize="none" autoCorrect={false} error={errors.payLink} placeholder="https://buy.stripe.com/…" hint="Your own Stripe, PayPal, Wise or bank payment page. Printed on new invoices with a QR code. Opero never handles the money." />
       <TextField label="Document footer" optional value={footer} onChangeText={setFooter} multiline hint="e.g. registered company details" />
       <SectionTitle title="Numbering" />
       <View style={{ flexDirection: 'row', gap: space.md }}>

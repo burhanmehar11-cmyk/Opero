@@ -8,8 +8,8 @@ import type { Workspace } from '@/features/workspace/repo';
 import { addDaysLocal, isValidLocalDate, nowIso, toLocalDate, type LocalDate } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
 import { newId } from '@/lib/ids';
-import { calculateTotals, formatMoney, isCurrencyCode, type DiscountType } from '@/lib/money';
-import { optionalText, parseInput } from '@/lib/validation';
+import { calculateTotals, depositAmount, formatMoney, isCurrencyCode, type DiscountType } from '@/lib/money';
+import { optionalHttpsUrl, optionalText, parseInput } from '@/lib/validation';
 
 export type DocumentType = 'quote' | 'invoice';
 export type DocumentStatus = 'draft' | 'issued' | 'sent' | 'accepted' | 'declined' | 'void';
@@ -29,6 +29,13 @@ export interface DocumentRow {
   discount_value: number;
   notes: string | null;
   payment_instructions: string | null;
+  payment_link: string | null;
+  /** Deposit requested up front: 'percent' (basis points of the total) or a fixed 'amount'. */
+  deposit_type: DiscountType;
+  deposit_value: number;
+  deposit_minor: number;
+  recurring_id: string | null;
+  recurring_run_on: LocalDate | null;
   business_snapshot: string | null;
   customer_snapshot: string | null;
   subtotal_minor: number;
@@ -119,10 +126,12 @@ export interface DerivedState {
   isOverdue: boolean;
   isExpired: boolean;
   isOpen: boolean; // invoice still awaiting payment
+  /** Part of the requested deposit not yet paid (invoices); 0 when no deposit is due. */
+  depositDue: number;
   displayStatus: DisplayStatus;
 }
 
-export function deriveState(doc: Pick<DocumentRow, 'type' | 'status' | 'total_minor' | 'due_date'> & { paid_minor: number }, today: LocalDate): DerivedState {
+export function deriveState(doc: Pick<DocumentRow, 'type' | 'status' | 'total_minor' | 'due_date'> & { paid_minor: number; deposit_minor?: number }, today: LocalDate): DerivedState {
   const paid = doc.paid_minor;
   const balance = doc.total_minor - paid;
   const live = doc.status === 'issued' || doc.status === 'sent';
@@ -134,10 +143,11 @@ export function deriveState(doc: Pick<DocumentRow, 'type' | 'status' | 'total_mi
     else if (live && balance <= 0) displayStatus = 'paid';
     else if (isOverdue) displayStatus = 'overdue';
     else if (live && paid > 0) displayStatus = 'partially_paid';
-    return { balance, paid, isOverdue, isExpired: false, isOpen, displayStatus };
+    const depositDue = isOpen ? Math.min(Math.max((doc.deposit_minor ?? 0) - paid, 0), balance) : 0;
+    return { balance, paid, isOverdue, isExpired: false, isOpen, depositDue, displayStatus };
   }
   const isExpired = live && !!doc.due_date && doc.due_date < today;
-  return { balance, paid, isOverdue: false, isExpired, isOpen: false, displayStatus: isExpired ? 'expired' : doc.status };
+  return { balance, paid, isOverdue: false, isExpired, isOpen: false, depositDue: 0, displayStatus: isExpired ? 'expired' : doc.status };
 }
 
 export const STATUS_LABEL: Record<DisplayStatus, string> = {
@@ -232,8 +242,8 @@ async function recalc(db: Db, id: string): Promise<void> {
     discountValue: d.discount_value,
   });
   await db.run(
-    'UPDATE documents SET subtotal_minor = ?, discount_minor = ?, tax_minor = ?, total_minor = ?, updated_at = ? WHERE id = ?',
-    [t.subtotal, t.discount, t.tax, t.total, nowIso(), id],
+    'UPDATE documents SET subtotal_minor = ?, discount_minor = ?, tax_minor = ?, total_minor = ?, deposit_minor = ?, updated_at = ? WHERE id = ?',
+    [t.subtotal, t.discount, t.tax, t.total, depositAmount(t.total, d.deposit_type, d.deposit_value), nowIso(), id],
   );
 }
 
@@ -274,9 +284,9 @@ export async function createDraft(db: Db, ws: Workspace, input: CreateDraftInput
       if (!c) throw new AppError('validation', 'Customer not found');
     }
     await tx.run(
-      `INSERT INTO documents (id, workspace_id, type, status, customer_id, currency, title, issue_date, due_date, payment_instructions, created_at, updated_at)
-       VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, ws.id, input.type, input.customerId ?? null, currency, input.title?.trim() || null, issueDate, dueDate, input.type === 'invoice' ? ws.payment_instructions : null, now, now],
+      `INSERT INTO documents (id, workspace_id, type, status, customer_id, currency, title, issue_date, due_date, payment_instructions, payment_link, created_at, updated_at)
+       VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, ws.id, input.type, input.customerId ?? null, currency, input.title?.trim() || null, issueDate, dueDate, input.type === 'invoice' ? ws.payment_instructions : null, ws.payment_link ?? null, now, now],
     );
     let pos = 0;
     for (const it of items) {
@@ -307,6 +317,9 @@ export const draftPatchSchema = z
     discount_value: z.number().int().min(0).optional(),
     notes: optionalText(4000),
     payment_instructions: optionalText(2000),
+    payment_link: optionalHttpsUrl,
+    deposit_type: z.enum(['none', 'percent', 'amount']).optional(),
+    deposit_value: z.number().int().min(0).optional(),
   })
   .strict();
 export type DraftPatch = z.input<typeof draftPatchSchema>;
@@ -321,12 +334,14 @@ export async function updateDraft(db: Db, workspaceId: string, id: string, patch
     }
     const next = { ...d, ...Object.fromEntries(Object.entries(v).filter(([, val]) => val !== undefined)) } as DocumentRow;
     if (next.discount_type === 'percent' && next.discount_value > 10000) throw new AppError('validation', 'Discount cannot exceed 100%');
+    if (next.deposit_type === 'percent' && next.deposit_value > 10000) throw new AppError('validation', 'Deposit cannot exceed 100%');
     if (next.due_date && next.due_date < next.issue_date) throw new AppError('validation', 'Due date cannot be before the issue date');
     await tx.run(
       `UPDATE documents SET customer_id = ?, currency = ?, title = ?, issue_date = ?, due_date = ?, discount_type = ?, discount_value = ?,
-         notes = ?, payment_instructions = ?, updated_at = ? WHERE id = ?`,
+         notes = ?, payment_instructions = ?, payment_link = ?, deposit_type = ?, deposit_value = ?, updated_at = ? WHERE id = ?`,
       [next.customer_id, next.currency, next.title, next.issue_date, next.due_date, next.discount_type,
-        next.discount_type === 'none' ? 0 : next.discount_value, next.notes, next.payment_instructions, nowIso(), id],
+        next.discount_type === 'none' ? 0 : next.discount_value, next.notes, next.payment_instructions, next.payment_link,
+        next.deposit_type, next.deposit_type === 'none' ? 0 : next.deposit_value, nowIso(), id],
     );
     await recalc(tx, id);
   });
@@ -397,9 +412,10 @@ export async function deleteDraft(db: Db, workspaceId: string, id: string): Prom
   await db.transaction(async (tx) => {
     await requireDraft(tx, workspaceId, id);
     await tx.run('UPDATE tasks SET document_id = NULL WHERE document_id = ?', [id]);
+    await tx.run('UPDATE expenses SET document_id = NULL WHERE document_id = ?', [id]);
     await tx.run('DELETE FROM documents WHERE id = ?', [id]);
   });
-  emitChange('documents', 'document_items', 'tasks');
+  emitChange('documents', 'document_items', 'tasks', 'expenses');
 }
 
 // ---------------------------------------------------------------------------
@@ -542,7 +558,7 @@ export async function duplicateDocument(db: Db, ws: Workspace, id: string, opts:
     title: src.title,
     items: src.items.map((i) => ({ description: i.description, quantity_milli: i.quantity_milli, unit_price_minor: i.unit_price_minor, tax_rate_bp: i.tax_rate_bp })),
   }, { today: opts.today });
-  await updateDraft(db, ws.id, newDoc, { discount_type: src.discount_type, discount_value: src.discount_value, notes: src.notes });
+  await updateDraft(db, ws.id, newDoc, { discount_type: src.discount_type, discount_value: src.discount_value, notes: src.notes, deposit_type: src.deposit_type, deposit_value: src.deposit_value });
   return newDoc;
 }
 
@@ -572,8 +588,8 @@ export async function convertQuoteToInvoice(db: Db, ws: Workspace, quoteId: stri
       items: q.items.map((i) => ({ description: i.description, quantity_milli: i.quantity_milli, unit_price_minor: i.unit_price_minor, tax_rate_bp: i.tax_rate_bp })),
     }, { id: invoiceId, today: opts.today });
     await tx.run(
-      'UPDATE documents SET source_quote_id = ?, discount_type = ?, discount_value = ?, notes = ? WHERE id = ?',
-      [quoteId, q.discount_type, q.discount_value, q.notes, invoiceId],
+      'UPDATE documents SET source_quote_id = ?, discount_type = ?, discount_value = ?, notes = ?, deposit_type = ?, deposit_value = ? WHERE id = ?',
+      [quoteId, q.discount_type, q.discount_value, q.notes, q.deposit_type, q.deposit_value, invoiceId],
     );
     await recalc(tx, invoiceId);
     if (q.status !== 'accepted') {

@@ -1,8 +1,9 @@
 import { formatLocalDate } from '@/lib/dates';
-import { calculateTotals, formatMoney, formatQuantity, formatRateBp, lineAmount } from '@/lib/money';
+import { calculateTotals, depositAmount, formatMoney, formatQuantity, formatRateBp, lineAmount } from '@/lib/money';
 
 import type { BusinessSnapshot, CustomerSnapshot, DocumentDetail } from './repo';
 import { deriveState, parseSnapshot, typeLabel } from './repo';
+import { qrSvg } from '@/lib/qr';
 import { brandColors } from '@/theme/palette';
 
 export const escapeHtml = (s: string | null | undefined): string =>
@@ -45,6 +46,9 @@ export function renderDocumentHtml({ doc, business: liveBusiness, customer: live
   const showTax = doc.items.some((i) => i.tax_rate_bp > 0);
   const title = typeLabel(doc.type);
   const watermark = doc.status === 'draft' ? 'DRAFT' : doc.status === 'void' ? 'VOID' : null;
+  const deposit = doc.status === 'draft' ? depositAmount(t.total, doc.deposit_type, doc.deposit_value) : doc.deposit_minor;
+  // Pay-online block: invoices still owing money, or quotes that ask for a deposit.
+  const showPayLink = !!doc.payment_link && doc.status !== 'void' && (doc.type === 'invoice' ? state.balance > 0 || doc.status === 'draft' : deposit > 0);
 
   const rows = doc.items
     .map(
@@ -103,6 +107,10 @@ export function renderDocumentHtml({ doc, business: liveBusiness, customer: live
   .notes { margin-top: 28px; page-break-inside: avoid; break-inside: avoid; }
   .notes p { margin: 0 0 12px; white-space: normal; }
   .footer { margin-top: 32px; padding-top: 10px; border-top: 1px solid #E3DFD5; color: #5A6762; font-size: 8.5pt; text-align: center; }
+  .deposit { color: #164A3D; font-weight: 600; }
+  .pay { display: flex; gap: 16px; align-items: center; margin-top: 24px; padding: 12px 14px; border: 1px solid #E3DFD5; border-radius: 8px; page-break-inside: avoid; break-inside: avoid; }
+  .pay a { color: ${brandColors.spruce}; word-break: break-all; }
+  .pay svg { flex-shrink: 0; }
   .watermark { position: fixed; top: 38%; left: 0; right: 0; text-align: center; font-size: 96pt; font-weight: 800; color: rgba(176, 67, 43, 0.08); transform: rotate(-24deg); z-index: -1; }
 </style></head>
 <body>
@@ -138,7 +146,10 @@ export function renderDocumentHtml({ doc, business: liveBusiness, customer: live
     <div class="grand"><span>Total ${escapeHtml(doc.currency)}</span><span>${escapeHtml(money(t.total))}</span></div>
     ${doc.type === 'invoice' && state.paid > 0 ? `<div><span>Paid</span><span>−${escapeHtml(money(state.paid))}</span></div>
     <div class="due"><span>Balance due</span><span>${escapeHtml(money(state.balance))}</span></div>` : ''}
+    ${deposit > 0 && doc.type === 'quote' ? `<div class="deposit"><span>Deposit to confirm${doc.deposit_type === 'percent' ? ` (${escapeHtml(formatRateBp(doc.deposit_value))})` : ''}</span><span>${escapeHtml(money(deposit))}</span></div>` : ''}
+    ${deposit > 0 && doc.type === 'invoice' && (doc.status === 'draft' || state.depositDue > 0) ? `<div class="due"><span>Deposit due now</span><span>${escapeHtml(money(doc.status === 'draft' ? deposit : state.depositDue))}</span></div>` : ''}
   </div>
+  ${showPayLink ? `<div class="pay">${qrSvg(doc.payment_link!, 96)}<div><div class="label">Pay online</div><div>Scan the code or open <a href="${escapeHtml(doc.payment_link)}">${escapeHtml(doc.payment_link)}</a></div>${doc.number ? `<div class="muted">Please include ${escapeHtml(doc.number)} as the reference.</div>` : ''}</div></div>` : ''}
   ${doc.payment_instructions || doc.notes ? `<div class="notes">
     ${doc.payment_instructions && doc.type === 'invoice' ? `<div class="label">Payment details</div><p>${nl2br(doc.payment_instructions)}</p>` : ''}
     ${doc.notes ? `<div class="label">Notes</div><p>${nl2br(doc.notes)}</p>` : ''}
