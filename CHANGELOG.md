@@ -2,6 +2,17 @@
 
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/); versioning: SemVer.
 
+## [Unreleased] — 2026-12-03
+### Added
+- **Get paid:** a chase list of overdue invoices, deposits due, invoices due soon and quotes waiting for an answer, with a ready-to-edit reminder that opens WhatsApp, SMS or email (Opero never sends anything itself). Today shows the top three.
+- **Payment link + QR:** add your Stripe, PayPal or other https payment link in Settings → Documents; it is printed on quotes and invoices with a QR code and shared from a full-screen “Payment link & QR” page.
+- **Deposits** on quotes and invoices (percentage or fixed amount), carried from quote to invoice and shown as “Deposit due now” until paid.
+- **Recurring invoices:** repeat an issued invoice weekly, monthly, quarterly or yearly; Opero prepares a draft on each date for you to check and issue.
+- **Expenses** with categories, tax, customer link and receipt photo; **Reports** of invoiced, received, expenses and profit per currency, by customer and by category, with CSV export for your accountant.
+- **Opero AI (beta, off by default):** optional Gemini-powered Capture that understands longer, messier instructions and other languages. Every price, name and date is checked against your words before you review it; it falls back to the offline parser when unavailable. Not active until Opero’s AI server is deployed (server/ai).
+### Changed
+- Database migration 3 (payment links, deposits, recurring schedules, expenses). Backups include the new tables.
+
 ## [0.2.1] — 2026-12-02 (unreleased)
 ### Added
 - Automatic releases: pushes to `main` publish an over-the-air update to Android users, or build and submit a new Play release when native code changes (EAS Workflows). Work-branch pushes refresh the Expo Go preview.

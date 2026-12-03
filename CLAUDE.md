@@ -37,6 +37,8 @@ Also run `npx expo export --platform ios --platform android` when touching nativ
 - Phase 0–2 complete; Phase 3 assistant complete for the deterministic parser + native speech (speech untested on device).
 - Premium ledger UI (v0.2) implemented across all screens; payment reversals, usage ledger and idempotent issue/convert/payment in schema v2.
 - Purchases: store adapter reports unavailable (no RevenueCat yet); `ENFORCE_LIMITS=false`.
-- Cloud auth/sync (Supabase), RevenueCat subscriptions and any AI provider are **not implemented** and require founder approval.
+- Phase A money features done (payment link + QR, deposits, Get paid list, recurring drafts, expenses, reports/CSV; migration 3).
+- Opero AI: Gemini behind our Cloud Function in `server/ai` (separate npm package, excluded from app tsconfig/eslint/jest). **Code only, not deployed.** The model returns a plan; `ai-plan.ts` checks it against the user's words. Off by default; hidden unless `EXPO_PUBLIC_AI_ENDPOINT` + `EXPO_PUBLIC_FIREBASE_API_KEY` are set. Deploying, billing and production variables need founder approval (server/ai/README.md).
+- Cloud sync and RevenueCat subscriptions are **not implemented** and require founder approval.
 - Releases: push to `main` → EAS Workflows (`.eas/workflows/`) publishes an Android OTA update, or builds + submits to Play when the fingerprint changes. Expo Go previews: `APP_VARIANT=expo-go eas update --branch preview --environment preview`. Don't edit `runtimeVersion` in app.json — it lives in `app.config.ts`.
 - See `docs/PROGRESS.md` for the F01–F15 matrix and known gaps.

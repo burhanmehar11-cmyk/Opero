@@ -1,6 +1,6 @@
 # Progress & requirements traceability
 
-_Last updated: 2 Dec 2026 — v0.2.0, premium ledger UI (premium build guide)._
+_Last updated: 3 Dec 2026 — Phase A money features + Opero AI (code, not deployed)._
 
 ## Checkpoint
 - **Phase:** 0–3 complete for the local workflow; 4A (commercial) blocked on store/RevenueCat approval; 4B partially done; 5 not started.
@@ -29,6 +29,29 @@ Package `app.operopro`; upload keystore generated and held by EAS. Not yet insta
 - Runtime policy switched to fingerprint for builds (`app.config.ts`); `APP_VARIANT=expo-go eas update --branch preview` published group `e240228f-2374-4675-a981-5c37b20468f4` on runtime `exposdk:58.0.0` (Expo Go path confirmed).
 - Not yet run end to end: needs the GitHub repo linked in the Expo project and a Play service-account key in EAS. Builds 954708d3 / 543cf21c (runtime `exposdk:58.0.0`) won't receive production OTA updates; the first `main` run builds versionCode 3.
 
+## Phase A — get paid (3 Dec 2026)
+| Feature | Implementation | Evidence |
+|---|---|---|
+| Payment link + QR | `lib/qr.ts`, `components/qr-code.tsx`, `app/documents/pay.tsx`, `pdf-html.ts` | `documents/deposits.test.ts`: https-only, copied at creation and frozen, QR in PDF only while money is owed |
+| Deposits | `lib/money.ts#depositAmount`, documents repo | Quote → invoice carries the deposit; partial payments reduce “deposit due” |
+| Get paid list + reminders | `features/chase`, `app/chase.tsx`, `app/remind.tsx` | `chase/repo.test.ts`: ordering, reminded-recently, message from records only, WhatsApp only with international numbers |
+| Recurring invoices | `features/recurring`, `app/recurring/*` | `recurring/repo.test.ts`: month-end dates, catch-up, idempotent runs, end date, pause/resume, void stops |
+| Expenses + reports + CSV | `features/expenses`, `features/reports`, `app/expenses/*`, `app/reports.tsx` | `reports/reports.test.ts`: per-currency summary, reversals, formula-safe CSV |
+Device checks pending: QR scanning from a printed PDF, WhatsApp/SMS hand-off, receipt picker, CSV share sheet.
+
+## Opero AI (3 Dec 2026) — code ready, **not deployed**
+- Server: `server/ai` (Cloud Functions 2nd gen, Gemini via `@google/genai`, Firebase anonymous auth, Firestore quotas, kill switch). `npm run typecheck` clean. Never run against Gemini.
+- App: `features/assistant/ai-plan.ts` (plan → checked proposal), `gemini-provider.ts`, Settings → Capture & voice → Opero AI (off by default, consent dialog, hidden without config).
+- Evidence: `assistant/ai-plan.test.ts` (13 tests: hallucinated price/currency/quantity/name/phone/date dropped, 5-action cap, auth refresh, quota and offline fallback).
+- Founder steps: server/ai/README.md (project, billing + budget alert, key in Secret Manager, deploy, two EAS variables, Data safety + privacy policy before production).
+
+## Commands run (3 Dec 2026)
+| Command | Result |
+|---|---|
+| `npm run check` | lint + typecheck clean; 20 suites, **203 tests passed** |
+| `npx expo export --platform ios --platform android` | both Hermes bundles built |
+| `cd server/ai && npx tsc --noEmit` | clean |
+
 ## F01–F15
 ✅ implemented & tested · 🟡 implemented, device check pending · ⛔ blocked · ⏸ deferred
 
@@ -36,7 +59,7 @@ Package `app.operopro`; upload keystore generated and held by EAS. Not yet insta
 |---|---|---|---|---|
 | F01 Onboarding | ✅ | `app/onboarding/*` | Setup saves a draft and resumes; creating twice reuses the workspace | Airplane-mode device run |
 | F02 Today | ✅ | `app/(tabs)/index.tsx` | Screen test: USD 1,050.00 computed, next follow-up hero; repo tests: currencies never summed | — |
-| F03 Capture | 🟡 | `app/capture.tsx`, `screens/capture/action-card.tsx`, `features/assistant/*` | Demo test (known/unknown customer, retry writes once, two Sarahs ask which); screen test: typed → review (3 actions) → create; cancel writes nothing | Real-device speech |
+| F03 Capture | 🟡 | `app/capture.tsx`, `screens/capture/action-card.tsx`, `features/assistant/*` | Demo test (known/unknown customer, retry writes once, two Sarahs ask which); screen test: typed → review (3 actions) → create; cancel writes nothing; Opero AI plan checks (`ai-plan.test.ts`) | Real-device speech; Opero AI against a deployed server |
 | F04 Customers | ✅ | `app/(tabs)/customers.tsx`, `app/customers/*` | Archive/delete-guard tests; snapshot test keeps original name on issued docs; customer page test | — |
 | F05 Tasks | 🟡 | `app/tasks/*`, `features/notifications` | Snooze/complete/notification-id tests; DST date tests | Notification tap + delivery on device |
 | F06 Quotes | ✅ | `app/documents/[id].tsx` | Issue once (same number on repeat), convert once (repeat reopens), accept/decline/void tests | — |

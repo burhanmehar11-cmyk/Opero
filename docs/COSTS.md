@@ -11,7 +11,8 @@
 | Domain + simple site | Support & privacy URLs (store requirement) | ~$10–20/year + free static hosting | Needed before submission |
 | Supabase | Optional auth/sync/backup | Free tier, then paid per project | Not used; needs approval |
 | RevenueCat | Subscriptions | Free up to a revenue threshold, then % of revenue | Not used; needs approval |
-| AI provider | Optional smarter parsing | Per-token; free tiers often restrict commercial use/data | Not used; needs approval + consent UX |
+| Gemini API (Opero AI) | Optional AI capture | Per token on a **billed** Cloud project (free tier may train on prompts — not used). Beta defaults cap spend at ≈ USD 0.75/day (200 requests/day global, 50/user/month) | Code ready in `server/ai`, **not deployed**; founder creates project + budget alert |
+| Cloud Functions + Firestore + Firebase Auth (anonymous) | AI endpoint, usage counters | Within free quotas at beta volume; Blaze plan required for Functions | Not deployed |
 | Apple/Google commission | Subscription revenue | 15–30% | Applies once Pro is sold |
 | OS speech recognition | Voice capture | No fee to us; OS may rate-limit | In use (dev build) |
 

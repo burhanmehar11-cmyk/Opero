@@ -37,13 +37,13 @@ It keeps the existing rules: AI only **proposes**, you approve every write, noth
 | Receipt scan | Photo → expense with amount, date and category | Vision model (cloud), or Gemini Nano on supported Android phones |
 | Translate | Send a quote in the client's language | Model |
 
-**Architecture.** The app never holds an API key. It calls a small Opero server function that holds the key, checks the user's monthly AI allowance and forwards the request. The model returns a proposal in our existing Zod schema, the app validates it, and you review it as today. Without a connection, or with AI turned off, the offline parser still works.
+**Architecture (built, not deployed — `server/ai`).** The app never holds an API key. It signs in anonymously with Firebase Auth and calls one Cloud Function (`assist`) that verifies the token, counts the request against a monthly and a global daily cap, and calls Gemini with the key from Secret Manager. Gemini returns a **plan** with facts copied from the user's words; the app (`ai-plan.ts`) checks every price, quantity, currency, name, email, phone and date against the original text, drops anything not found, and builds the same allowlisted proposal you review today. The server never sees the customer list. Without a connection, over quota, or with AI turned off, the offline parser still works.
 
 **Provider: Gemini Flash (recommended), with the adapter kept provider-neutral so ChatGPT can be swapped in.**
 - It handles images and audio as well as text, and is cheap: about $0.75 per 1M input tokens and $3.75 per 1M output tokens for the current Flash model. Third-party sources give this price until 31 Dec 2026, rising to $1.50 / $7.50 afterwards. OpenAI's mini models cost about the same ($0.25–0.75 in, $2–4.50 out). Sources: [CloudZero](https://www.cloudzero.com/blog/gemini-pricing/), [DEV](https://dev.to/nilesharma0108/gemini-api-pricing-in-2026-gemini-4-carbon-doubles-dec-1-plus-flash-free-tier-and-batch-rates-50ni), [BenchLM](https://benchlm.ai/openai/api-pricing), [ModelPricing](https://modelpricing.ai/models/openai/gpt-5-mini).
 - **Rough cost per user:** one capture is about 2k tokens in and 600 out, roughly USD 0.004 (USD 0.008 after the January price rise). A heavy user making 300 AI actions a month costs about USD 1.20–2.40, which leaves a healthy margin on a USD 9.99–14.99 Pro plan.
 - **Privacy:** on Gemini's **free tier, Google may use prompts to improve its products and humans may review them**. Customer data must not go through the free tier. A Cloud project with billing turned on gets paid-tier terms: prompts aren't used for training and are logged only for abuse detection ([Gemini API terms](https://ai.google.dev/gemini-api/terms)).
-- **Alternative:** Firebase AI Logic calls Gemini without a server of our own, protected by App Check ([docs](https://firebase.google.com/docs/ai-logic/app-check)). That trades the server for a Firebase native dependency and gives less control over quotas. Because we need accounts for Pro and sync anyway, a Supabase function is simpler.
+- **Alternative:** Firebase AI Logic calls Gemini without a server of our own, protected by App Check ([docs](https://firebase.google.com/docs/ai-logic/app-check)). That trades the server for a Firebase native dependency and gives less control over quotas. Founder chose Google Cloud (3 Dec 2026), so we use our own Cloud Function on the same Firebase project: full control over quotas and prompts, no native dependency until App Check is added.
 
 ## Features that earn money (non-AI)
 | Feature | Why |
@@ -67,6 +67,6 @@ It keeps the existing rules: AI only **proposes**, you approve every write, noth
 | Backup sync across devices | — | ✅ |
 
 ## Plan
-- **Phase A — now, no cloud or cost:** payment links + QR, deposits, recurring invoices, services catalog, expenses and profit, chase list, reports/CSV. Keeps the release automation shipping to testers.
-- **Phase B — needs approval:** Supabase project (accounts, AI proxy function, quota table) + Gemini API key on a **billed** Google Cloud project with a budget alert; Ask Opero capture/ask/briefing/proposal; receipt scan; Data safety form and privacy policy updated; AI off by default until the user opts in.
+- **Phase A — done (3 Dec 2026), no cloud or cost:** payment links + QR, deposits, recurring invoices, expenses and profit, chase list, reports/CSV. Services catalog still to do.
+- **Phase B — code for AI capture done; deploy needs approval:** Firebase/Google Cloud project (anonymous auth, `assist` function, Firestore counters) + Gemini API key on a **billed** project with a budget alert (server/ai/README.md); Ask Opero capture/ask/briefing/proposal; receipt scan; Data safety form and privacy policy updated; AI off by default until the user opts in.
 - **Phase C:** Pro subscriptions (Paddle/RevenueCat), client portal, sync.
