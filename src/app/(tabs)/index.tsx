@@ -10,6 +10,7 @@ import { TaskRow } from '@/components/task-row';
 import { Text } from '@/components/text';
 import { listActivity } from '@/features/activity/repo';
 import { eraseAllData } from '@/features/backup/backup';
+import { listChase } from '@/features/chase/repo';
 import { listDocuments, receivablesByCurrency } from '@/features/documents/repo';
 import { cancelAllReminders } from '@/features/notifications/reminders';
 import { listTasks } from '@/features/tasks/repo';
@@ -38,11 +39,12 @@ export default function Today() {
         const p = parseLocalDate(d);
         return zonedInstant(ws.timezone, p.year, p.month, p.day).toISOString();
       };
-      const [open, receivables, drafts, activity] = await Promise.all([
+      const [open, receivables, drafts, activity, chase] = await Promise.all([
         listTasks(db, ws.id, 'open', { now }),
         receivablesByCurrency(db, ws.id, today),
         listDocuments(db, ws.id, { filter: 'draft', today, limit: 3 }),
         listActivity(db, ws.id, { limit: 6 }),
+        listChase(db, ws.id, today),
       ]);
       const weekEnd = at(addDaysLocal(today, 8));
       const dated = open.filter((t) => t.due_at);
@@ -50,7 +52,8 @@ export default function Today() {
       const rest = open.filter((t) => t.id !== next?.id);
       const overdue = rest.filter((t) => t.due_at && t.due_at < now);
       const upcoming = rest.filter((t) => t.due_at && t.due_at >= now && t.due_at < weekEnd).slice(0, 5);
-      return { next, overdue, upcoming, receivables, drafts, activity, openCount: open.length };
+      const toChase = chase.filter((c) => !c.remindedRecently);
+      return { next, overdue, upcoming, receivables, drafts, activity, openCount: open.length, toChase };
     },
     ['tasks', 'documents', 'payment_records', 'activity_events', 'customers'],
     [db, ws.id, ws.timezone, today],
@@ -108,6 +111,24 @@ export default function Today() {
             <Button title="Create a quote" style={{ flex: 1 }} onPress={() => createDoc('quote')} />
             <Button title="Add a customer" variant="secondary" style={{ flex: 1 }} onPress={() => router.push('/customers/edit')} />
           </View>
+        </View>
+      ) : null}
+
+      {d?.toChase.length ? (
+        <View>
+          <SectionTitle title="Get paid" action="See all" onAction={() => router.push('/chase')} />
+          {d.toChase.slice(0, 3).map((c) => (
+            <LedgerRow
+              key={c.doc.id}
+              icon={c.doc.type === 'quote' ? 'document-text-outline' : 'cash-outline'}
+              title={`Remind ${c.customer.name?.replace(/^Sample · /, '') ?? 'customer'}`}
+              meta={`${c.doc.type === 'quote' ? 'Quote' : 'Invoice'} ${c.doc.number ?? ''} · ${c.reason === 'overdue' ? `${c.days} ${c.days === 1 ? 'day' : 'days'} overdue` : c.reason === 'deposit_due' ? 'deposit unpaid' : c.reason === 'quote_waiting' ? 'no answer yet' : 'due soon'}`}
+              value={formatAmount(c.amount, c.doc.currency, ws.locale)}
+              valueMeta={c.doc.currency}
+              valueColor={c.reason === 'overdue' ? 'danger' : 'text'}
+              onPress={() => router.push({ pathname: '/remind', params: { documentId: c.doc.id } })}
+            />
+          ))}
         </View>
       ) : null}
 

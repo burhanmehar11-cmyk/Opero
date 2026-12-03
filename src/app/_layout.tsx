@@ -134,6 +134,8 @@ function AppStack({ ready }: { ready: boolean }) {
         <Stack.Screen name="documents/payment" options={{ presentation: 'modal', headerShown: false }} />
         <Stack.Screen name="documents/pay" options={{ headerBackTitle: 'Back' }} />
         <Stack.Screen name="email" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="chase" options={{ headerBackTitle: 'Back' }} />
+        <Stack.Screen name="remind" options={{ presentation: 'modal' }} />
         <Stack.Screen name="search" options={{ headerBackTitle: 'Back' }} />
         <Stack.Screen name="history" options={{ headerBackTitle: 'Back' }} />
         {SETTINGS_ROUTES.map((name) => (

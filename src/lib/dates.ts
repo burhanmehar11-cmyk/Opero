@@ -89,6 +89,13 @@ export function addMonthsLocal(d: LocalDate, months: number): LocalDate {
   return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(Math.min(day, last)).padStart(2, '0')}`;
 }
 
+/** Whole days from a to b (b − a); negative when b is earlier. */
+export function daysBetweenLocal(a: LocalDate, b: LocalDate): number {
+  const pa = parseLocalDate(a);
+  const pb = parseLocalDate(b);
+  return Math.round((Date.UTC(pb.year, pb.month - 1, pb.day) - Date.UTC(pa.year, pa.month - 1, pa.day)) / 86_400_000);
+}
+
 export function compareLocalDates(a: LocalDate, b: LocalDate): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }

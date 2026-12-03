@@ -45,6 +45,7 @@ export default function More() {
 
       <View>
         <SectionTitle title="Work" />
+        <LedgerRow icon="cash-outline" title="Get paid" meta="Overdue invoices, deposits and quotes to chase" onPress={() => router.push('/chase')} />
         <LedgerRow icon="checkbox-outline" title="Tasks & follow-ups" onPress={() => router.push('/tasks')} />
         <LedgerRow icon="search-outline" title="Search records" onPress={() => router.push('/search')} />
         <LedgerRow icon="time-outline" title="Capture history" onPress={() => router.push('/history')} />
