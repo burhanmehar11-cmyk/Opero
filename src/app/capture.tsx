@@ -11,6 +11,7 @@ import { Segmented } from '@/components/segmented';
 import { Banner } from '@/components/states';
 import { Text } from '@/components/text';
 import { confirmProposal, recordCancelled, undoCapture, type ConfirmResult } from '@/features/assistant/confirm';
+import { AI_TIMEOUT_MS, GEMINI_PROVIDER_ID, geminiProvider, isAiConfigured } from '@/features/assistant/gemini-provider';
 import { parseWithProviders } from '@/features/assistant/provider';
 import { chooseCandidate, resolveProposal, type Candidate } from '@/features/assistant/resolve';
 import { isWriteAction, type Proposal, type ProposedAction } from '@/features/assistant/schema';
@@ -48,6 +49,8 @@ export default function Capture() {
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [candidates, setCandidates] = useState<Record<string, Candidate[]>>({});
   const [fallback, setFallback] = useState<string | null>(null);
+  const [usedAi, setUsedAi] = useState(false);
+  const aiReady = useMemo(() => isAiConfigured(), []);
   const [result, setResult] = useState<ConfirmResult | null>(null);
   const [reminderNote, setReminderNote] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<number, string>>({});
@@ -104,10 +107,12 @@ export default function Capture() {
     session.current?.stop();
     const input = text.trim();
     if (!input) return;
-    const parsed = await parseWithProviders(input, { currency: ws.currency, timezone: ws.timezone });
+    const ai = settings.aiEnabled ? geminiProvider() : null;
+    const parsed = await parseWithProviders(input, { currency: ws.currency, timezone: ws.timezone, locale: ws.locale }, ai, AI_TIMEOUT_MS);
     const resolved = await resolveProposal(db, ws.id, parsed.proposal);
     idempotencyKey.current = newId();
     setFallback(parsed.fallbackReason);
+    setUsedAi(parsed.providerId === GEMINI_PROVIDER_ID);
     setProposal(resolved.proposal);
     setCandidates(resolved.candidates);
     setFieldErrors({});
@@ -259,7 +264,7 @@ export default function Capture() {
                     <LedgerRow key={e} title={e} divider={i < MORE_EXAMPLES.length - 1} onPress={() => setText(e)} />
                   ))}
                 </View>
-                <InfoNote icon="shield-checkmark-outline">Capture runs on this device with no AI service. Nothing is saved until you review and confirm.</InfoNote>
+                <InfoNote icon="shield-checkmark-outline">{settings.aiEnabled && aiReady ? 'Opero AI is on: your words are sent to Opero’s server to be understood. Nothing is saved until you review and confirm.' : 'Capture runs on this device with no AI service. Nothing is saved until you review and confirm.'}</InfoNote>
               </>
             ) : (
               <View style={{ gap: space.xl }}>
@@ -309,6 +314,7 @@ export default function Capture() {
               subtitle={customerNames.length === 1 ? `For ${customerNames[0]}` : null}
             />
             {fallback ? <Banner tone="info" icon="cloud-offline-outline" title="Offline parser used" message={fallback} /> : null}
+            {usedAi ? <InfoNote icon="sparkles-outline">Understood by Opero AI. Prices, names and dates were checked against what you said — review every detail before confirming.</InfoNote> : null}
             {proposal.clarification_question && (unresolved || !actions.length) ? (
               <Banner tone="warning" icon="help-circle-outline" title="One thing to check" message={proposal.clarification_question} />
             ) : null}

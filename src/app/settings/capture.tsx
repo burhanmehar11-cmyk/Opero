@@ -5,6 +5,7 @@ import { InfoNote, LedgerRow, PageHeader, SectionTitle } from '@/components/ledg
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { clearAssistantHistory } from '@/features/assistant/confirm';
+import { geminiProvider, isAiConfigured } from '@/features/assistant/gemini-provider';
 import { setSetting } from '@/features/settings/repo';
 import { speechAvailability } from '@/features/voice/speech';
 import { useAction } from '@/hooks/use-action';
@@ -20,13 +21,44 @@ export default function CaptureSettings() {
   const settings = useSettings();
   const { colors } = useTheme();
   const voice = speechAvailability();
+  const aiReady = isAiConfigured();
+  const aiOn = settings.aiEnabled && aiReady;
+  const [toggleAi] = useAction(async (on: boolean) => {
+    if (on) {
+      const ok = await confirm({
+        title: 'Turn on Opero AI?',
+        message: 'What you type or say in Capture is sent to Opero’s server and processed by Google Gemini to understand it. Your customer list, documents and money records stay on this phone. Opero checks prices, names and dates against your words, and you still review everything before it’s saved.',
+        confirmLabel: 'Turn on',
+      });
+      if (ok) await setSetting(db, 'aiEnabled', true);
+    } else {
+      await setSetting(db, 'aiEnabled', false);
+      await geminiProvider()?.signOut().catch(() => {});
+    }
+  });
   const [clear] = useAction(async () => {
     if (await confirm({ title: 'Clear capture history?', message: 'Removes your past instructions. The records they created are kept.', confirmLabel: 'Clear', destructive: true })) await clearAssistantHistory(db, ws.id);
   });
   return (
     <Screen>
       <PageHeader title="Capture & voice" />
-      <InfoNote icon="shield-checkmark-outline">Capture understands your words with Opero’s built-in parser on this device. No AI service is used and nothing is sent anywhere. You always review before anything is saved.</InfoNote>
+      <InfoNote icon="shield-checkmark-outline">
+        {aiOn
+          ? 'Capture sends your words to Opero AI to understand them. If it’s unavailable, the built-in parser on this device takes over. You always review before anything is saved.'
+          : 'Capture understands your words with Opero’s built-in parser on this device. No AI service is used and nothing is sent anywhere. You always review before anything is saved.'}
+      </InfoNote>
+      <SectionTitle title="Opero AI (beta)" />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 48 }}>
+        <View style={{ flex: 1 }}>
+          <Text variant="bodyStrong">Understand with AI</Text>
+          <Text variant="callout" color="textMuted">
+            {aiReady
+              ? 'Handles longer, messier instructions and other languages. Uses Google Gemini through Opero’s server. Limited free requests each month during the beta.'
+              : 'Not available in this version of the app yet.'}
+          </Text>
+        </View>
+        <Switch value={aiOn} disabled={!aiReady} onValueChange={toggleAi} trackColor={{ true: colors.primary, false: colors.borderStrong }} accessibilityLabel="Use Opero AI" />
+      </View>
       <SectionTitle title="Voice" />
       <Text variant="body" color="textMuted">
         {voice.available

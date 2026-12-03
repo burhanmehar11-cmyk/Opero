@@ -5,9 +5,9 @@ import { validateProposal, type Proposal } from './schema';
 
 /**
  * Provider adapter. The on-device rules parser is always available and is the default.
- * An optional server-side AI provider can be plugged in later (Supabase Edge Function with
- * server-held credentials, quotas and a kill switch). It is NOT configured in this build,
- * and nothing in the app pretends otherwise.
+ * Opero AI (gemini-provider.ts → our Cloud Function in server/ai, which holds the Gemini
+ * key, quotas and a kill switch) is used only when this build is configured for it AND
+ * the user turned it on in Settings. Any failure falls back to the offline parser.
  */
 export interface AssistantProvider {
   id: string;
@@ -61,7 +61,7 @@ export async function parseWithProviders(text: string, ctx: ParseContext, prefer
       if (v.ok) return { proposal: v.proposal, providerId: preferred.id, fallbackReason: null };
       return { proposal: parseInstruction(text, ctx), providerId: rulesProvider.id, fallbackReason: 'The AI response was invalid, so the offline parser was used.' };
     } catch (e) {
-      const reason = e instanceof AppError && e.code === 'provider_unavailable' ? e.message : 'The AI assistant is unavailable.';
+      const reason = e instanceof AppError && ['provider_unavailable', 'quota', 'offline'].includes(e.code) ? e.message : 'The AI assistant is unavailable.';
       return { proposal: parseInstruction(text, ctx), providerId: rulesProvider.id, fallbackReason: `${reason} Used the offline parser instead.` };
     }
   }

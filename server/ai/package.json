@@ -1,0 +1,24 @@
+{
+  "name": "opero-ai",
+  "private": true,
+  "description": "Opero AI endpoint (Cloud Functions for Firebase, 2nd gen). Turns a typed or spoken instruction into a structured plan that the app validates and shows for approval.",
+  "main": "lib/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "typecheck": "tsc -p . --noEmit",
+    "deploy": "firebase deploy --only functions:assist"
+  },
+  "dependencies": {
+    "@google/genai": "^3.7.0",
+    "firebase-admin": "^14.5.1",
+    "firebase-functions": "^7.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^6.0.3"
+  }
+}

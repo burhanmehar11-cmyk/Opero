@@ -15,6 +15,8 @@ export interface ParseContext {
   currency: string;
   timezone: string;
   now?: Date;
+  /** Sent to Opero AI as a language hint; the offline parser ignores it. */
+  locale?: string;
 }
 
 const unresolved = (name: string): CustomerRef => ({ kind: 'unresolved', name: tidyName(name), candidates: [] });

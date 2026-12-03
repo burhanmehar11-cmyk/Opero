@@ -27,6 +27,8 @@ export interface AppSettings {
   /** Saved while setup is in progress so an interrupted setup resumes, never duplicates. */
   onboardingDraft: OnboardingDraft | null;
   storeAssistantHistory: boolean;
+  /** Opero AI (Gemini via Opero's server). Off until the user turns it on. */
+  aiEnabled: boolean;
   haptics: boolean;
   /** Paper size for PDFs. */
   paper: 'A4' | 'Letter';
@@ -42,6 +44,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   onboardingCompleted: false,
   onboardingDraft: null,
   storeAssistantHistory: true,
+  aiEnabled: false,
   haptics: true,
   lastExport: null,
   paper: 'A4',

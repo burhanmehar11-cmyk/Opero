@@ -1,0 +1,14 @@
+{
+  "functions": [
+    {
+      "source": ".",
+      "codebase": "opero-ai",
+      "runtime": "nodejs22",
+      "predeploy": ["npm run build"],
+      "ignore": ["node_modules", ".git", "*.local", "src"]
+    }
+  ],
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}
