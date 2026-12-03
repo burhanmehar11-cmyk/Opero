@@ -3,6 +3,9 @@ import { parseMoneyInput } from '@/lib/money';
 /** Currencies written with "$" that a workspace may mean. */
 const DOLLAR_CURRENCIES = new Set(['USD', 'CAD', 'AUD', 'NZD', 'SGD', 'HKD', 'MXN']);
 
+/** Currencies spoken of as "rupees". */
+const RUPEE_CURRENCIES = new Set(['PKR', 'INR', 'LKR', 'NPR', 'MUR', 'SCR']);
+
 const SYMBOLS: Record<string, string> = { '£': 'GBP', '€': 'EUR', '¥': 'JPY', '₹': 'INR', '₦': 'NGN', 'R$': 'BRL' };
 const WORDS: Record<string, string> = {
   pound: 'GBP', pounds: 'GBP', quid: 'GBP', euro: 'EUR', euros: 'EUR', yen: 'JPY', rupees: 'INR', rupee: 'INR',
@@ -67,6 +70,9 @@ export function findAmounts(text: string, workspaceCurrency: string): AmountMatc
     if (word.startsWith('dollar') || word === 'bucks') {
       currency = DOLLAR_CURRENCIES.has(workspaceCurrency) ? workspaceCurrency : 'USD';
       if (workspaceCurrency !== currency || currency !== 'USD') assumption = `"dollars" read as ${currency}`;
+    } else if (word.startsWith('rupee')) {
+      currency = RUPEE_CURRENCIES.has(workspaceCurrency) ? workspaceCurrency : 'INR';
+      if (currency !== workspaceCurrency) assumption = `"rupees" read as ${currency}`;
     } else currency = WORDS[word] ?? word.toUpperCase();
     const minor = toMinor(m[1]!, m[2], currency);
     if (minor !== null) push({ minor, currency, assumption, start: m.index, end: m.index + m[0].length });

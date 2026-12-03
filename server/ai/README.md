@@ -24,8 +24,8 @@ so it shares that project's environment variables. Dev domain: `opero-ai`.
 | Name | Visibility | Value |
 |---|---|---|
 | `GEMINI_API_KEY` | **Secret** | the Gemini key (paste it here, nowhere else) |
-| `GEMINI_MODEL` | Plain text | `gemini-3.8-flash` (newest stable Flash the key could see on 3 Dec 2026) |
-| `GEMINI_FALLBACK_MODELS` | Plain text | comma-separated, tried when the main model is overloaded, e.g. `gemini-3.7-flash` |
+| `GEMINI_MODEL` | Plain text | `gemini-3.5-flash-lite` (works on the free tier; `gemini-3.8-flash` returned 429/503 there) |
+| `GEMINI_FALLBACK_MODELS` | Plain text | comma-separated, tried when the main model is overloaded: `gemini-3.1-flash-lite,gemini-flash-lite-latest` |
 | `GEMINI_THINKING_LEVEL` | Plain text | optional; default `low` |
 | `AI_ENABLED` | Plain text | `false` switches AI off (redeploy after changing) |
 
@@ -44,11 +44,10 @@ environment) turns on the Opero AI switch. Set it only once the endpoint answers
 There are no per-user accounts, so there's no per-user monthly limit yet; the Google quota is
 the real limit. Add accounts (or App Check-style attestation) before a public launch.
 
-**Use a billed key.** On 3 Dec 2026 the founder's key answered `429 RESOURCE_EXHAUSTED … check
-your plan and billing details` and `503 high demand` on every Flash model, which is what Gemini's
-free tier does. **Data terms:** use a key from a Google Cloud project **with billing turned on**. On Gemini's
-free tier Google may use prompts to improve its products and humans may review them, which
-isn't acceptable for customer details.
+**Free tier (founder decision, D-035).** Flash-Lite answers in about 1–7 s on the free tier; the newest Flash model
+returned `429 RESOURCE_EXHAUSTED` / `503 high demand`. On the free tier Google may use prompts to
+improve its products and humans may review them — disclosed to users before they turn AI on.
+Turning on billing later switches to paid-tier terms (no training) with no code change.
 
 ## Deploy
 ```bash

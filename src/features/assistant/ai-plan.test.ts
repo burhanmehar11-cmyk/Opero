@@ -148,3 +148,15 @@ describe('Opero AI provider', () => {
     expect(out.fallbackReason).toContain('offline parser');
   });
 });
+
+describe('rupees', () => {
+  it('reads "rupees" as the workspace rupee currency', () => {
+    const pk = { ...ctx, currency: 'PKR' };
+    const p = planToProposal(
+      plan({ documents: [{ type: 'invoice', customer_name: 'Ahmed', currency: 'rupees', title: null, items: [{ description: 'Video editing', quantity: '3', unit_price: '4000' }] }] }),
+      'invoice ahmed for 3 hours of video editing at 4000 rupees an hour',
+      pk,
+    );
+    expect(p.actions[0]).toMatchObject({ currency: 'PKR', items: [{ quantity_milli: 3000, unit_price_minor: 400_000 }] });
+  });
+});

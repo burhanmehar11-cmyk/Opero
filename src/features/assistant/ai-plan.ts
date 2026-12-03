@@ -35,7 +35,8 @@ export const planSchema = z.object({
       z.object({
         type: z.enum(['quote', 'invoice']),
         customer_name: name.nullable(),
-        currency: z.string().max(3).nullable(),
+        // Anything but a 3-letter code ("rupees", "Pakistani Rupee") becomes null; the app reads the currency from the text.
+        currency: z.string().max(200).nullable().transform((v) => (v && /^[A-Za-z]{3}$/.test(v.trim()) ? v.trim().toUpperCase() : null)),
         title: shortText.nullable(),
         items: z.array(z.object({ description: z.string().trim().min(1).max(500), quantity: z.string().max(20), unit_price: z.string().max(30).nullable() })).min(1).max(20),
       }),

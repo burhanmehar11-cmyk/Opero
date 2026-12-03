@@ -113,8 +113,10 @@ export async function POST(request: Request): Promise<Response> {
   }
   const plan = planSchema.safeParse(raw);
   if (!plan.success) {
-    console.error('assist: plan rejected', { issue: plan.error.issues[0]?.path.join('.') });
-    return fail('upstream', 'The AI response did not match the expected format.');
+    const issue = plan.error.issues[0];
+    const where = `${issue?.path.join('.') ?? '?'}: ${issue?.code ?? ''}`;
+    console.error('assist: plan rejected', { where });
+    return Response.json({ error: { code: 'upstream', message: 'The AI response did not match the expected format.', where } }, { status: 502, headers: { 'Cache-Control': 'no-store' } });
   }
 
   console.log('assist ok', { ms: Date.now() - started, inTokens: data?.usageMetadata?.promptTokenCount, outTokens: data?.usageMetadata?.candidatesTokenCount });

@@ -27,7 +27,7 @@ export default function CaptureSettings() {
     if (on) {
       const ok = await confirm({
         title: 'Turn on Opero AI?',
-        message: 'What you type or say in Capture is sent to Opero’s server and processed by Google Gemini to understand it. Your customer list, documents and money records stay on this phone. Opero checks prices, names and dates against your words, and you still review everything before it’s saved.',
+        message: 'What you type or say in Capture is sent to Opero’s server and to Google Gemini to understand it. Opero uses Gemini’s free service, so Google may use this text to improve its products and people at Google may review it. Don’t include passwords, card numbers or anything private. Your customer list, documents and money records stay on this phone, and you still review everything before it’s saved.',
         confirmLabel: 'Turn on',
       });
       if (ok) await setSetting(db, 'aiEnabled', true);
@@ -52,7 +52,7 @@ export default function CaptureSettings() {
           <Text variant="bodyStrong">Understand with AI</Text>
           <Text variant="callout" color="textMuted">
             {aiReady
-              ? 'Handles longer, messier instructions and other languages. Uses Google Gemini through Opero’s server. Limited free requests each month during the beta.'
+              ? 'Handles longer, messier instructions and other languages. Uses Google Gemini’s free service through Opero’s server; Google may use what you type to improve its products. May be busy at times — Capture then works offline.'
               : 'Not available in this version of the app yet.'}
           </Text>
         </View>
