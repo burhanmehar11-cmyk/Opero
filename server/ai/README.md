@@ -56,7 +56,7 @@ cd server/ai
 npm ci
 npx expo export -p web
 eas deploy --environment preview --alias beta   # updates https://opero-ai--beta.expo.app
-eas deploy --environment production --prod      # https://opero-ai.expo.app (needs founder OK)
+eas deploy --environment production --prod      # https://opero-ai.expo.app (founder approved 3 Dec 2026)
 ```
 If the alias still serves the old version, run `eas deploy:alias --alias beta --id <deployment id>`.
 
