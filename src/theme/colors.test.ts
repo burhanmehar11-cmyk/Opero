@@ -12,6 +12,8 @@ const pairs: [keyof ColorRoles, keyof ColorRoles, number][] = [
   ['textSubtle', 'surface', AA_TEXT],
   ['textSubtle', 'background', AA_TEXT],
   ['onPrimary', 'primary', AA_TEXT],
+  ['onPrimary', 'primaryHighlight', AA_TEXT],
+  ['onAccent', 'accentHighlight', AA_TEXT],
   ['onPrimarySoft', 'primarySoft', AA_TEXT],
   ['primary', 'surface', AA_LARGE],
   ['primary', 'background', AA_TEXT],

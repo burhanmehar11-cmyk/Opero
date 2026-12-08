@@ -2,10 +2,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="Opero app icon">
   <title>Opero app icon</title>
   <defs><radialGradient id="g" cx="30%" cy="22%" r="85%">
-      <stop offset="0" stop-color="#1D5C4C"/>
-      <stop offset="1" stop-color="#133F34"/>
+      <stop offset="0" stop-color="#1F4BD6"/>
+      <stop offset="1" stop-color="#0F2A86"/>
     </radialGradient></defs><rect width="1024" height="1024" fill="url(#g)"/><g transform="translate(124.541 124.541) scale(7.749)">
-    <path d="M 79.776 46.344 A 30 30 0 1 1 53.656 20.224" fill="none" stroke="#F7F5F0" stroke-width="14" stroke-linecap="round"/>
-    <circle cx="71.213" cy="28.787" r="7.5" fill="#F0A23B"/>
+    <path d="M 79.776 46.344 A 30 30 0 1 1 53.656 20.224" fill="none" stroke="#F5F7FB" stroke-width="14" stroke-linecap="round"/>
+    <circle cx="71.213" cy="28.787" r="7.5" fill="#FF7A1A"/>
   </g>
 </svg>

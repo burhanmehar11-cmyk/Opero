@@ -13,11 +13,11 @@ Rendered side by side at app-icon size, at an actual 24 px and in monochrome: `a
 | C · Folded document | Page with folded corner and a check | Readable but generic | Works | High (many file, task and invoice apps) | Rejected |
 
 ## Assets
-All generated from code: `npm run brand` (`scripts/brand/build-brand.mjs`). Edit geometry or `assets/brand/palette.json`, then regenerate.
+All generated from code: `npm run brand` (`scripts/brand/build-brand.mjs`). Edit geometry or `assets/brand/palette.json`, then regenerate — this also refreshes the website's logo, icon and social image in `site/assets/img/`.
 
 | File | Use |
 |---|---|
-| `assets/brand/svg/opero-symbol.svg` | Primary symbol (spruce ring, signal dot) |
+| `assets/brand/svg/opero-symbol.svg` | Primary symbol (cobalt ring, signal dot) |
 | `opero-symbol-on-dark.svg` | Paper ring for dark backgrounds |
 | `opero-symbol-mono-dark.svg` / `-mono-light.svg` | Single-color (fax, emboss, watermark) |
 | `opero-wordmark.svg` / `-light.svg` | Wordmark only (Fraunces SemiBold outlines) |
@@ -31,35 +31,44 @@ All generated from code: `npm run brand` (`scripts/brand/build-brand.mjs`). Edit
 
 **Usage rules:** clear space around the lockup = the symbol's dot diameter × 2. Minimum symbol size 16 px (digital). Do not recolor the dot except in mono versions; do not rotate, outline, add effects or place on busy photography. The wordmark is always lowercase.
 
-## Color
-### App palette — "working ledger" (premium build guide §3)
-Warm paper, deep ink, one petrol-green action colour, rules instead of shadows. Source: `src/theme/colors.ts`.
+## Color — "Opero Blue" (v0.3, D-042, 8 Dec 2026)
+Clean white cards on a cool paper canvas, deep navy ink, **one cobalt action colour**, and an **orange signal** used sparingly (the logo dot, Pro highlights). Replaces the v0.2 green "working ledger" palette. Source: `src/theme/colors.ts`; brand marks: `assets/brand/palette.json`.
 
 | Role | Light | Dark |
 |---|---|---|
-| Canvas / surface | `#F6F5EF` / `#FFFFFF` | `#101B19` / `#182823` |
-| Text / secondary | `#142922` / `#52645B` | `#F0F5EF` / `#B4C5BA` |
-| Action / on-action | `#0D6150` / `#FFFFFF` | `#9EDFC4` / `#10271D` (contrast reverses) |
-| Selected surface / divider | `#E1F1E8` / `#CFD8D0` | `#203B31` / `#3B5146` |
-| Essential stroke (inputs) | `#7D8C84` (≥3:1) | `#6C8478` (≥3:1) |
-| Hero card | `#173D33` | `#1D3A31` |
-| Warning / destructive | `#815110` / `#9E3438` | `#F5CC86` / `#FFB4AE` |
+| Canvas / card surface | `#F5F7FB` / `#FFFFFF` | `#080D1A` / `#10182B` |
+| Text / secondary | `#0B1630` / `#55627A` | `#EEF2FB` / `#A8B3C9` |
+| Action / on-action | `#1F4BD6` (gradient top `#2F5BE6`) / `#FFFFFF` | `#8EAEFF` / `#0A1A47` |
+| Selected surface / divider | `#E8EEFF` / `#E2E7F0` | `#16285A` / `#243049` |
+| Essential stroke (inputs) | `#8490A5` (≥3:1) | `#66748F` (≥3:1) |
+| Hero card (gradient) | `#0B1A3F` → `#1E3F9E` | `#10204A` → `#1A3580` |
+| Signal (Pro, highlights) | `#FF7A1A` on-signal `#1A0E00` | `#FF8A33` |
+| Success / warning / danger / info | `#0E7A4B` / `#8A5200` / `#C02639` / `#1D5FA8` | `#7FD9AE` / `#F5C67A` / `#FF9EA8` / `#9CC3F5` |
 
-Status always pairs text with an icon (never colour alone). PDFs stay white in dark mode.
+Status always pairs text with an icon (never colour alone). PDFs stay white in dark mode; the document title prints in cobalt.
 
 ### Brand marks
 | Token | Hex | Role |
 |---|---|---|
-| Spruce | `#1D5C4C` | Primary brand / light-mode primary |
-| Spruce Deep | `#133F34` | App icon, deep surfaces |
-| Spruce Ink | `#0E2A23` | Gradients, marketing |
-| Mint | `#6FC2A4` | Dark-mode primary, accents on spruce |
-| Signal | `#F0A23B` | The dot; sparing accent, never for body text on light |
-| Ink | `#14201C` | Text (light mode) |
-| Paper | `#F7F5F0` | Background (light mode) |
-| Night | `#0C1311` | Background (dark mode) |
+| Cobalt | `#1F4BD6` | Primary brand, light-mode action |
+| Cobalt Deep | `#0F2A86` | App icon background, adaptive icon |
+| Navy | `#0B1A3F` | Hero cards, marketing gradients |
+| Sky | `#8EAEFF` | Dark-mode action, accents on navy |
+| Signal | `#FF7A1A` | The dot; Pro badges; never body text on white |
+| Ink | `#0B1630` | Text (light mode) |
+| Paper | `#F5F7FB` | Canvas (light mode), ring on the icon |
+| Night | `#080D1A` | Canvas (dark mode) |
 
-Semantic UI roles (success, warning, danger, info and their soft fills) live in `src/theme/colors.ts`. **Every text/background pairing is unit-tested for WCAG AA** (`src/theme/colors.test.ts`): 4.5:1 for text, 3:1 for large/graphic elements.
+Semantic roles live in `src/theme/colors.ts`. **Every text/background pairing is unit-tested for WCAG AA** (`src/theme/colors.test.ts`): 4.5:1 for text, 3:1 for large/graphic elements. Third-party app logos on the Send screen use their owners' colours (`src/theme/brands.ts`) and appear only to identify where a document goes.
+
+### Buttons
+- **Primary**: cobalt, top-lit gradient (`primaryHighlight` → `primary`), 14 pt radius, 56 pt tall at `lg`, soft cobalt lift. One per screen, for the next consequential action.
+- **Accent**: orange gradient, only for Pro moments.
+- **Secondary**: white card with hairline border and faint lift. **Link**: cobalt text under the primary button.
+- Press: 0.97 scale spring; disabled 50% opacity. Haptic selection on primary/accent.
+
+### Lists and grouping
+Related rows sit on **white rounded cards** (`ListGroup`, 16 pt radius, hairline border, faint lift) with a small caps title above — e.g. More: *Get paid · Money & insights · Work · Your business · App · Plan & data · Support*. Inside a card, rows keep the ledger pattern: tinted icon tile, title, one line of meta, right-aligned figure.
 
 ## Typography
 - **Instrument Sans** (SIL OFL 1.1) — all UI, with tabular numerals for money.
@@ -68,7 +77,7 @@ Semantic UI roles (success, warning, danger, info and their soft fills) live in 
 Scale: 34/40 screen heading · 26/32 financial total · 20/26 section · 17/24 body & fields · 15/20 metadata · 13/18 labels · 12 caps overline. Native text scaling is respected with per-role caps; labels stay visible above fields.
 
 ## Layout & components
-4-unit grid, 20-unit page gutters, 12-unit control radii, 16-unit card/sheet radii, 48 pt minimum touch targets. Money lists are full-width rules with a date and a right-aligned figure (`src/components/ledger.tsx`), not stacks of shadowed cards. The strongest filled button is reserved for the next consequential action; secondary actions are text links beneath it. Components: `src/components/` — PageHeader, SectionTitle, LedgerRow, SummaryRow, HeroCard, InfoNote, Avatar, RadioOption, TextLink, HeaderAction (`ledger.tsx`); Button (primary, secondary, link, danger, accent, inverse), TextField, SelectField/OptionSheet, DateField/DateTimeField, Segmented/FilterChips, StatusPill (text + icon), Banner, EmptyState, TabBar, Logo/Wordmark; Capture's ActionCard (`src/screens/capture/action-card.tsx`).
+4-unit grid, 20-unit page gutters, 12-unit control radii, 16-unit card/sheet radii, 48 pt minimum touch targets. Money lists use rows with a date and a right-aligned figure (`src/components/ledger.tsx`); related rows are grouped on white `ListGroup` cards. The strongest filled button is reserved for the next consequential action; secondary actions are text links beneath it. Components: `src/components/` — PageHeader, SectionTitle, LedgerRow, SummaryRow, HeroCard, InfoNote, Avatar, RadioOption, TextLink, HeaderAction (`ledger.tsx`); Button (primary, secondary, link, danger, accent, inverse), TextField, SelectField/OptionSheet, DateField/DateTimeField, Segmented/FilterChips, StatusPill (text + icon), Banner, EmptyState, TabBar, Logo/Wordmark; Capture's ActionCard (`src/screens/capture/action-card.tsx`).
 
 ## Iconography
 Ionicons outline set (MIT), 20–23 pt, filled variant only for the active tab. No robot heads, sparkles or stock "AI" glyphs.

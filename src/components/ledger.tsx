@@ -1,12 +1,13 @@
 /**
- * Ledger primitives (premium build guide §3): full-width rules, dates and right-aligned
- * amounts instead of stacks of shadowed cards.
+ * Ledger primitives: rows with dates and right-aligned amounts, grouped on clean white cards
+ * (ListGroup, D-042) so related things sit together and scan easily.
  */
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { ColorRoles } from '@/theme/colors';
+import { brandColors } from '@/theme/palette';
 import { useTheme } from '@/theme/theme-provider';
 import { radius, space, touchTarget } from '@/theme/tokens';
 
@@ -139,7 +140,7 @@ export function HeroCard({ overline, title, meta, onPress, accessibilityLabel, c
   );
 }
 
-/** Calm mint note for reassurance ("Your work is saved on this device…"). */
+/** Calm tinted note for reassurance ("Your work is saved on this device…"). */
 export function InfoNote({ children, icon }: { children: ReactNode; icon?: IconName }) {
   const { colors } = useTheme();
   return (
@@ -200,7 +201,23 @@ export function HeaderAction({ label, onPress }: { label: string; onPress: () =>
   );
 }
 
+/**
+ * A titled white card holding related rows (D-042). Pass divider={false} to the last row.
+ */
+export function ListGroup({ title, footer, children, style }: { title?: string; footer?: string; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const { colors, dark } = useTheme();
+  return (
+    <View style={[{ gap: space.sm }, style]}>
+      {title ? <Text variant="overline" color="textMuted" accessibilityRole="header" style={{ paddingHorizontal: space.xs }}>{title}</Text> : null}
+      <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.border }, !dark && styles.groupLift]}>{children}</View>
+      {footer ? <Text variant="caption" color="textMuted" style={{ paddingHorizontal: space.xs }}>{footer}</Text> : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  group: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.lg },
+  groupLift: { shadowColor: brandColors.ink, shadowOpacity: 0.04, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-end', gap: space.md },
   sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: touchTarget + 12, paddingVertical: space.md },

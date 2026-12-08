@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#F7F5F0",
+    "backgroundColor": "#F5F7FB",
     "ios": {
       "bundleIdentifier": "app.operopro",
       "supportsTablet": false,
@@ -22,7 +22,7 @@
     "android": {
       "package": "app.operopro",
       "adaptiveIcon": {
-        "backgroundColor": "#133F34",
+        "backgroundColor": "#0F2A86",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -51,17 +51,17 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 120,
           "resizeMode": "contain",
-          "backgroundColor": "#F7F5F0",
+          "backgroundColor": "#F5F7FB",
           "dark": {
             "image": "./assets/images/splash-icon-dark.png",
-            "backgroundColor": "#0C1311"
+            "backgroundColor": "#080D1A"
           }
         }
       ],
       [
         "expo-notifications",
         {
-          "color": "#0D6150",
+          "color": "#1F4BD6",
           "icon": "./assets/images/notification-icon.png"
         }
       ],

@@ -2,7 +2,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="Opero adaptive icon foreground">
   <title>Opero adaptive icon foreground</title>
   <g transform="translate(193.73 193.73) scale(6.365)">
-    <path d="M 79.776 46.344 A 30 30 0 1 1 53.656 20.224" fill="none" stroke="#F7F5F0" stroke-width="14" stroke-linecap="round"/>
-    <circle cx="71.213" cy="28.787" r="7.5" fill="#F0A23B"/>
+    <path d="M 79.776 46.344 A 30 30 0 1 1 53.656 20.224" fill="none" stroke="#F5F7FB" stroke-width="14" stroke-linecap="round"/>
+    <circle cx="71.213" cy="28.787" r="7.5" fill="#FF7A1A"/>
   </g>
 </svg>

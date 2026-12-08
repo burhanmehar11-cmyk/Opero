@@ -1,8 +1,9 @@
 import { brandColors as b } from './palette';
 
 /**
- * Semantic color roles — the "working ledger" palette (premium build guide §3): warm paper,
- * deep ink, one petrol-green action color. Components use roles, never raw hex values.
+ * Semantic color roles — "Opero Blue" (v0.3, D-042): clean white surfaces on a cool paper
+ * canvas, deep navy ink, one cobalt action colour and an orange signal reserved for Pro and
+ * highlights. Components use roles, never raw hex values.
  * Every text/background pairing is contrast-tested (colors.test.ts).
  */
 export interface ColorRoles {
@@ -18,6 +19,8 @@ export interface ColorRoles {
   textMuted: string;
   textSubtle: string;
   primary: string;
+  /** Top stop of the primary button's gradient (same text contrast as primary). */
+  primaryHighlight: string;
   onPrimary: string;
   /** Selected rows, info notes, pills. */
   primarySoft: string;
@@ -30,6 +33,7 @@ export interface ColorRoles {
   /** Second stop of the hero card's diagonal gradient (same text contrast as hero). */
   heroGlow: string;
   accent: string;
+  accentHighlight: string;
   onAccent: string;
   success: string;
   successSoft: string;
@@ -44,67 +48,71 @@ export interface ColorRoles {
 }
 
 export const lightColors: ColorRoles = {
-  background: '#F6F5EF',
+  background: '#F5F7FB',
   surface: '#FFFFFF',
   surfaceRaised: '#FFFFFF',
-  surfaceSunken: '#ECEBE3',
-  border: '#CFD8D0',
-  borderStrong: '#7D8C84',
-  text: '#142922',
-  textMuted: '#52645B',
-  textSubtle: '#52645B',
-  primary: '#0D6150',
+  surfaceSunken: '#EDF1F7',
+  border: '#E2E7F0',
+  borderStrong: '#8490A5',
+  text: '#0B1630',
+  textMuted: '#55627A',
+  textSubtle: '#55627A',
+  primary: b.cobalt,
+  primaryHighlight: '#2F5BE6',
   onPrimary: '#FFFFFF',
-  primarySoft: '#E1F1E8',
-  onPrimarySoft: '#0D4A3D',
-  hero: '#173D33',
+  primarySoft: '#E8EEFF',
+  onPrimarySoft: '#173BA8',
+  hero: b.navy,
   onHero: '#FFFFFF',
-  onHeroMuted: '#C5DDD2',
-  heroBorder: '#173D33',
-  heroGlow: '#1F5A49',
+  onHeroMuted: '#C3CFF0',
+  heroBorder: b.navy,
+  heroGlow: '#1E3F9E',
   accent: b.signal,
-  onAccent: b.ink,
-  success: '#1E6B4F',
-  successSoft: '#E1F1E8',
-  warning: '#815110',
-  warningSoft: '#F8EDD8',
-  danger: '#9E3438',
-  dangerSoft: '#F8E5E3',
-  info: '#2F5B86',
-  infoSoft: '#E5EDF6',
-  overlay: 'rgba(16, 27, 25, 0.45)',
-  focus: '#0D6150',
+  accentHighlight: '#FF9447',
+  onAccent: '#1A0E00',
+  success: '#0E7A4B',
+  successSoft: '#E4F6EC',
+  warning: '#8A5200',
+  warningSoft: '#FFF1DB',
+  danger: '#C02639',
+  dangerSoft: '#FDECEE',
+  info: '#1D5FA8',
+  infoSoft: '#E7F0FB',
+  overlay: 'rgba(11, 22, 48, 0.45)',
+  focus: b.cobalt,
 };
 
 export const darkColors: ColorRoles = {
-  background: '#101B19',
-  surface: '#182823',
-  surfaceRaised: '#1E302A',
-  surfaceSunken: '#0B1412',
-  border: '#3B5146',
-  borderStrong: '#6C8478',
-  text: '#F0F5EF',
-  textMuted: '#B4C5BA',
-  textSubtle: '#B4C5BA',
-  primary: '#9EDFC4',
-  onPrimary: '#10271D',
-  primarySoft: '#203B31',
-  onPrimarySoft: '#CBEBDD',
-  hero: '#1D3A31',
-  onHero: '#F0F5EF',
-  onHeroMuted: '#B4C5BA',
-  heroBorder: '#3B5146',
-  heroGlow: '#285446',
-  accent: b.signal,
-  onAccent: b.night,
-  success: '#9EDFC4',
-  successSoft: '#203B31',
-  warning: '#F5CC86',
-  warningSoft: '#3A2E17',
-  danger: '#FFB4AE',
-  dangerSoft: '#3E2120',
-  info: '#A9C8EC',
-  infoSoft: '#1B2B3C',
+  background: '#080D1A',
+  surface: '#10182B',
+  surfaceRaised: '#152038',
+  surfaceSunken: '#060A14',
+  border: '#243049',
+  borderStrong: '#66748F',
+  text: '#EEF2FB',
+  textMuted: '#A8B3C9',
+  textSubtle: '#A8B3C9',
+  primary: b.sky,
+  primaryHighlight: '#A6C0FF',
+  onPrimary: '#0A1A47',
+  primarySoft: '#16285A',
+  onPrimarySoft: '#D2DEFF',
+  hero: '#10204A',
+  onHero: '#EEF2FB',
+  onHeroMuted: '#B6C3E6',
+  heroBorder: '#243049',
+  heroGlow: '#1A3580',
+  accent: '#FF8A33',
+  accentHighlight: '#FFA25C',
+  onAccent: '#1A0E00',
+  success: '#7FD9AE',
+  successSoft: '#0F2E22',
+  warning: '#F5C67A',
+  warningSoft: '#33260F',
+  danger: '#FF9EA8',
+  dangerSoft: '#3A1820',
+  info: '#9CC3F5',
+  infoSoft: '#14243D',
   overlay: 'rgba(0, 0, 0, 0.6)',
-  focus: '#9EDFC4',
+  focus: b.sky,
 };

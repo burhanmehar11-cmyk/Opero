@@ -1,11 +1,11 @@
 {
-  "$comment": "Canonical Opero brand colors. Consumed by src/theme and scripts/brand/build-brand.mjs. Change here, then run `npm run brand`.",
-  "spruce": "#1D5C4C",
-  "spruceDeep": "#133F34",
-  "spruceInk": "#0E2A23",
-  "mint": "#6FC2A4",
-  "signal": "#F0A23B",
-  "ink": "#14201C",
-  "paper": "#F7F5F0",
-  "night": "#0C1311"
+  "$comment": "Canonical Opero brand colors (v0.3 'Opero Blue', 8 Dec 2026). Consumed by src/theme and scripts/brand/build-brand.mjs. Change here, then run `npm run brand`.",
+  "cobalt": "#1F4BD6",
+  "cobaltDeep": "#0F2A86",
+  "navy": "#0B1A3F",
+  "sky": "#8EAEFF",
+  "signal": "#FF7A1A",
+  "ink": "#0B1630",
+  "paper": "#F5F7FB",
+  "night": "#080D1A"
 }

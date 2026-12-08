@@ -12,7 +12,7 @@
  * The wordmark is set in Fraunces SemiBold (SIL Open Font License 1.1) and converted to
  * outlines, so the SVGs render identically without the font installed.
  */
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import opentype from 'opentype.js';
@@ -150,12 +150,12 @@ function lockupSvg({ ring, dot, text, bg }) {
 }
 
 /** Full-bleed square icon. No rounded corners: the OS applies its own mask. */
-function appIconSvg(size = 1024, { bg = palette.spruceDeep, ring = palette.paper, dot = palette.signal, symbolRatio = 0.56 } = {}) {
+function appIconSvg(size = 1024, { bg = palette.cobaltDeep, ring = palette.paper, dot = palette.signal, symbolRatio = 0.56 } = {}) {
   const symPx = size * symbolRatio;
   const s = symPx / SYMBOL_SIZE;
   const off = (size - symPx) / 2;
   const glow = `<defs><radialGradient id="g" cx="30%" cy="22%" r="85%">
-      <stop offset="0" stop-color="${palette.spruce}"/>
+      <stop offset="0" stop-color="${palette.cobalt}"/>
       <stop offset="1" stop-color="${bg}"/>
     </radialGradient></defs>`;
   return svg(
@@ -208,11 +208,11 @@ function featureGraphicSvg() {
   return svg(
     W,
     H,
-    `<defs><radialGradient id="g" cx="25%" cy="10%" r="95%"><stop offset="0" stop-color="${palette.spruce}"/><stop offset="1" stop-color="${palette.spruceInk}"/></radialGradient></defs>
+    `<defs><radialGradient id="g" cx="25%" cy="10%" r="95%"><stop offset="0" stop-color="${palette.cobalt}"/><stop offset="1" stop-color="${palette.navy}"/></radialGradient></defs>
     <rect width="${W}" height="${H}" fill="url(#g)"/>
     ${symbolParts({ ring: palette.paper, dot: palette.signal, x: gx - SYMBOL_MIN * s, y: symY - SYMBOL_MIN * s, scale: s })}
     <path d="${word}" fill="${palette.paper}"/>
-    <path d="${tag}" fill="${palette.mint}"/>`,
+    <path d="${tag}" fill="${palette.sky}"/>`,
     'Opero — Your business, handled.',
   );
 }
@@ -221,21 +221,21 @@ function featureGraphicSvg() {
 // Write SVG masters
 // ---------------------------------------------------------------------------
 const files = {
-  'assets/brand/svg/opero-symbol.svg': symbolSvg(palette.spruce, palette.signal),
+  'assets/brand/svg/opero-symbol.svg': symbolSvg(palette.cobalt, palette.signal),
   'assets/brand/svg/opero-symbol-on-dark.svg': symbolSvg(palette.paper, palette.signal),
   'assets/brand/svg/opero-symbol-mono-dark.svg': symbolSvg(palette.ink, palette.ink),
   'assets/brand/svg/opero-symbol-mono-light.svg': symbolSvg(palette.paper, palette.paper),
   'assets/brand/svg/opero-wordmark.svg': wordmarkSvg(palette.ink),
   'assets/brand/svg/opero-wordmark-light.svg': wordmarkSvg(palette.paper),
-  'assets/brand/svg/opero-lockup.svg': lockupSvg({ ring: palette.spruce, dot: palette.signal, text: palette.ink }),
+  'assets/brand/svg/opero-lockup.svg': lockupSvg({ ring: palette.cobalt, dot: palette.signal, text: palette.ink }),
   'assets/brand/svg/opero-lockup-on-dark.svg': lockupSvg({ ring: palette.paper, dot: palette.signal, text: palette.paper, bg: palette.night }),
   'assets/brand/svg/opero-lockup-mono-dark.svg': lockupSvg({ ring: palette.ink, dot: palette.ink, text: palette.ink }),
   'assets/brand/svg/opero-lockup-mono-light.svg': lockupSvg({ ring: palette.paper, dot: palette.paper, text: palette.paper }),
   'assets/brand/svg/app-icon-master.svg': appIconSvg(1024),
   'assets/brand/svg/android-adaptive-foreground.svg': adaptiveForegroundSvg(1024),
   'assets/brand/svg/android-adaptive-monochrome.svg': adaptiveForegroundSvg(1024, '#FFFFFF', '#FFFFFF'),
-  'assets/brand/svg/android-adaptive-background.svg': svg(1024, 1024, `<rect width="1024" height="1024" fill="${palette.spruceDeep}"/>`, 'Opero adaptive icon background'),
-  'assets/brand/svg/splash-icon.svg': symbolSvg(palette.spruce, palette.signal, 1024),
+  'assets/brand/svg/android-adaptive-background.svg': svg(1024, 1024, `<rect width="1024" height="1024" fill="${palette.cobaltDeep}"/>`, 'Opero adaptive icon background'),
+  'assets/brand/svg/splash-icon.svg': symbolSvg(palette.cobalt, palette.signal, 1024),
   'assets/brand/svg/splash-icon-dark.svg': symbolSvg(palette.paper, palette.signal, 1024),
   'assets/brand/svg/play-feature-graphic.svg': featureGraphicSvg(),
 };
@@ -253,18 +253,18 @@ const png = async (svgPath, pngPath, size, opts = {}) => {
 
 await Promise.all([
   // app.json references
-  png('assets/brand/svg/app-icon-master.svg', 'assets/images/icon.png', 1024, { flatten: palette.spruceDeep }),
+  png('assets/brand/svg/app-icon-master.svg', 'assets/images/icon.png', 1024, { flatten: palette.cobaltDeep }),
   png('assets/brand/svg/android-adaptive-foreground.svg', 'assets/images/android-icon-foreground.png', 1024),
   png('assets/brand/svg/android-adaptive-background.svg', 'assets/images/android-icon-background.png', 1024),
   png('assets/brand/svg/android-adaptive-monochrome.svg', 'assets/images/android-icon-monochrome.png', 1024),
   png('assets/brand/svg/splash-icon.svg', 'assets/images/splash-icon.png', 1024),
   png('assets/brand/svg/splash-icon-dark.svg', 'assets/images/splash-icon-dark.png', 1024),
-  png('assets/brand/svg/app-icon-master.svg', 'assets/images/favicon.png', 48, { flatten: palette.spruceDeep }),
+  png('assets/brand/svg/app-icon-master.svg', 'assets/images/favicon.png', 48, { flatten: palette.cobaltDeep }),
   // Android status-bar notification icon: white silhouette on transparent.
   png('assets/brand/svg/opero-symbol-mono-light.svg', 'assets/images/notification-icon.png', 96),
   // store + previews
-  png('assets/brand/svg/app-icon-master.svg', 'assets/brand/png/app-store-icon-1024.png', 1024, { flatten: palette.spruceDeep }),
-  png('assets/brand/svg/app-icon-master.svg', 'assets/brand/png/play-store-icon-512.png', 512, { flatten: palette.spruceDeep }),
+  png('assets/brand/svg/app-icon-master.svg', 'assets/brand/png/app-store-icon-1024.png', 1024, { flatten: palette.cobaltDeep }),
+  png('assets/brand/svg/app-icon-master.svg', 'assets/brand/png/play-store-icon-512.png', 512, { flatten: palette.cobaltDeep }),
   png('assets/brand/svg/play-feature-graphic.svg', 'assets/brand/png/play-feature-graphic-1024x500.png', { w: 1024, h: 500 }),
   png('assets/brand/svg/opero-lockup.svg', 'assets/brand/png/opero-lockup.png', { w: 1200, h: 400 }),
   png('assets/brand/svg/opero-lockup-on-dark.svg', 'assets/brand/png/opero-lockup-on-dark.png', { w: 1200, h: 400 }),
@@ -273,7 +273,13 @@ await Promise.all([
 
 // Small-size legibility check renders (16/29/40 px) for review.
 for (const s of [16, 29, 40]) {
-  await png('assets/brand/svg/app-icon-master.svg', `assets/brand/png/icon-check-${s}.png`, s, { flatten: palette.spruceDeep });
+  await png('assets/brand/svg/app-icon-master.svg', `assets/brand/png/icon-check-${s}.png`, s, { flatten: palette.cobaltDeep });
 }
+
+// The website (scripts/site) serves copies of the logo files and icons.
+for (const f of ['opero-lockup.svg', 'opero-lockup-on-dark.svg', 'opero-symbol.svg']) copyFileSync(out(`assets/brand/svg/${f}`), out(`site/assets/img/${f}`));
+copyFileSync(out('assets/brand/png/play-store-icon-512.png'), out('site/assets/img/app-icon.png'));
+copyFileSync(out('assets/images/favicon.png'), out('site/assets/img/favicon.png'));
+copyFileSync(out('assets/brand/png/play-feature-graphic-1024x500.png'), out('site/assets/img/og.png'));
 
 console.log(`Brand assets written (${Object.keys(files).length} SVGs).`);

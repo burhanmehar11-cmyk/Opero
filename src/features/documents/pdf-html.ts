@@ -84,7 +84,7 @@ export function renderDocumentHtml({ doc, business: liveBusiness, customer: live
   .brand { font-size: 16pt; font-weight: 700; }
   .logo { max-height: 56px; max-width: 180px; margin-bottom: 8px; }
   .doc-title { text-align: right; }
-  .doc-title h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; font-size: 24pt; margin: 0; color: ${brandColors.spruce}; letter-spacing: -0.3px; }
+  .doc-title h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; font-size: 24pt; margin: 0; color: ${brandColors.cobalt}; letter-spacing: -0.3px; }
   .meta { margin-top: 6px; color: #5A6762; }
   .meta b { color: #14201C; font-weight: 600; }
   .parties { display: flex; gap: 32px; margin-bottom: 24px; }
@@ -109,7 +109,7 @@ export function renderDocumentHtml({ doc, business: liveBusiness, customer: live
   .footer { margin-top: 32px; padding-top: 10px; border-top: 1px solid #E3DFD5; color: #5A6762; font-size: 8.5pt; text-align: center; }
   .deposit { color: #164A3D; font-weight: 600; }
   .pay { display: flex; gap: 16px; align-items: center; margin-top: 24px; padding: 12px 14px; border: 1px solid #E3DFD5; border-radius: 8px; page-break-inside: avoid; break-inside: avoid; }
-  .pay a { color: ${brandColors.spruce}; word-break: break-all; }
+  .pay a { color: ${brandColors.cobalt}; word-break: break-all; }
   .pay svg { flex-shrink: 0; }
   .watermark { position: fixed; top: 38%; left: 0; right: 0; text-align: center; font-size: 96pt; font-weight: 800; color: rgba(176, 67, 43, 0.08); transform: rotate(-24deg); z-index: -1; }
 </style></head>
