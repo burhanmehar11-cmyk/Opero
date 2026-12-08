@@ -141,10 +141,14 @@ ${checkout ? `<script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
   ${PADDLE.token.startsWith('test_') ? "Paddle.Environment.set('sandbox');" : ''}
   window.__operoCheckout = function (period) {
     if (!window.Paddle) { alert('Checkout couldn’t load. Turn off content blockers for operopro.app, reload the page and try again.'); return; }
-    Paddle.Checkout.open({
+    var opts = {
       items: [{ priceId: period === 'annual' ? ${JSON.stringify(PADDLE.annual)} : ${JSON.stringify(PADDLE.monthly)}, quantity: 1 }],
       settings: { displayMode: 'overlay', theme: document.documentElement.getAttribute('data-resolved') === 'dark' ? 'dark' : 'light', allowLogout: true },
-    });
+    };
+    // Optional ?discount=CODE pre-fills a Paddle discount code (e.g. a 100% test code).
+    var dc = /[?&]discount=([A-Za-z0-9_-]{1,64})(?:&|$)/.exec(location.search);
+    if (dc) opts.discountCode = dc[1];
+    Paddle.Checkout.open(opts);
   };
 </script>` : ''}
 <script>

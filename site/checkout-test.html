@@ -130,10 +130,14 @@
   
   window.__operoCheckout = function (period) {
     if (!window.Paddle) { alert('Checkout couldn’t load. Turn off content blockers for operopro.app, reload the page and try again.'); return; }
-    Paddle.Checkout.open({
+    var opts = {
       items: [{ priceId: period === 'annual' ? "pri_01m9ams0p9mhb68fy6m77brm1j" : "pri_01m9amqwf729eb9x557kwps1w5", quantity: 1 }],
       settings: { displayMode: 'overlay', theme: document.documentElement.getAttribute('data-resolved') === 'dark' ? 'dark' : 'light', allowLogout: true },
-    });
+    };
+    // Optional ?discount=CODE pre-fills a Paddle discount code (e.g. a 100% test code).
+    var dc = /[?&]discount=([A-Za-z0-9_-]{1,64})(?:&|$)/.exec(location.search);
+    if (dc) opts.discountCode = dc[1];
+    Paddle.Checkout.open(opts);
   };
 </script>
 <script>
