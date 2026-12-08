@@ -11,6 +11,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { appLogo, appLogoPair } from './app-logos.mjs';
 import { toolLinks, toolPages, toolsScript } from './tools-pages.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -382,10 +383,10 @@ const home = `
         <span class="num">07</span><h3>Send it on WhatsApp, email or Telegram.</h3>
         <p>Tap Send on a quote or invoice and pick the app. Opero attaches the PDF and writes the message — amount, due date and payment link — and opens your client's chat. You press send in your own app; Opero never sends anything by itself.</p>
         <div class="demo"><div class="send-list">
-          <div class="send-app"><i aria-hidden="true" style="--brand:#25D366">W</i><div><b>WhatsApp</b><span>PDF + message · to +44 7700 900123</span></div></div>
-          <div class="send-app"><i aria-hidden="true" style="--brand:#EA4335">@</i><div><b>Email</b><span>PDF attached · Gmail, Outlook…</span></div></div>
-          <div class="send-app"><i aria-hidden="true" style="--brand:#26A5E4">T</i><div><b>Telegram</b><span>PDF + message</span></div></div>
-          <div class="send-more">Also WhatsApp Business, text message, Slack and more</div>
+          <div class="send-app">${appLogo('whatsapp', 38)}<div><b>WhatsApp</b><span>PDF + message · to +44 7700 900123</span></div></div>
+          <div class="send-app">${appLogoPair('gmail', 'outlook', 38)}<div><b>Email</b><span>PDF attached · Gmail, Outlook…</span></div></div>
+          <div class="send-app">${appLogo('telegram', 38)}<div><b>Telegram</b><span>PDF + message</span></div></div>
+          <div class="send-more">${appLogo('whatsappBusiness', 22)}${appLogo('sms', 22)}${appLogo('slack', 22)}<span>Also WhatsApp Business, text message, Slack and more</span></div>
         </div></div>
       </article>
       <article class="feature reveal">
@@ -464,12 +465,12 @@ const home = `
         <p class="p-sub">Quote Q-0021 · Omar Haddad</p>
         <p class="p-label">Send with</p>
         <div class="p-card p-apps">
-          <div class="p-app"><i aria-hidden="true" style="--brand:#25D366">W</i><div><b>WhatsApp</b><span>PDF + message · to +1 415 555 0142</span></div><span class="p-chev" aria-hidden="true">›</span></div>
-          <div class="p-app"><i aria-hidden="true" style="--brand:#128C7E">B</i><div><b>WhatsApp Business</b><span>PDF + message</span></div><span class="p-chev" aria-hidden="true">›</span></div>
-          <div class="p-app"><i aria-hidden="true" style="--brand:#EA4335">@</i><div><b>Email</b><span>PDF attached · Gmail, Outlook…</span></div><span class="p-chev" aria-hidden="true">›</span></div>
-          <div class="p-app"><i aria-hidden="true" style="--brand:#26A5E4">T</i><div><b>Telegram</b><span>PDF + message</span></div><span class="p-chev" aria-hidden="true">›</span></div>
-          <div class="p-app"><i aria-hidden="true" style="--brand:#0B7A45">✉</i><div><b>Text message</b><span>Message with link</span></div><span class="p-chev" aria-hidden="true">›</span></div>
-          <div class="p-app"><i aria-hidden="true" style="--brand:#4A154B">+</i><div><b>Slack &amp; more apps</b><span>Share menu</span></div><span class="p-chev" aria-hidden="true">›</span></div>
+          <div class="p-app">${appLogo('whatsapp', 28)}<div><b>WhatsApp</b><span>PDF + message · to +1 415 555 0142</span></div><span class="p-chev" aria-hidden="true">›</span></div>
+          <div class="p-app">${appLogo('whatsappBusiness', 28)}<div><b>WhatsApp Business</b><span>PDF + message</span></div><span class="p-chev" aria-hidden="true">›</span></div>
+          <div class="p-app">${appLogoPair('gmail', 'outlook', 28)}<div><b>Email</b><span>PDF attached · Gmail, Outlook…</span></div><span class="p-chev" aria-hidden="true">›</span></div>
+          <div class="p-app">${appLogo('telegram', 28)}<div><b>Telegram</b><span>PDF + message</span></div><span class="p-chev" aria-hidden="true">›</span></div>
+          <div class="p-app">${appLogo('sms', 28)}<div><b>Text message</b><span>Message with link</span></div><span class="p-chev" aria-hidden="true">›</span></div>
+          <div class="p-app">${appLogo('slack', 28)}<div><b>Slack &amp; more apps</b><span>Share menu</span></div><span class="p-chev" aria-hidden="true">›</span></div>
         </div>
         <p class="p-label">Message</p>
         <div class="p-card p-msg">Hi Omar, here's quote Q-0021 for Kitchen fit: USD 2,050.00, valid until 7 Jan 2027. The PDF is attached. Just reply to go ahead…</div>

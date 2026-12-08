@@ -89,3 +89,9 @@ Short: 160–200 ms; one fade on the welcome screen; the recording waveform foll
 Plain, warm, brief. Say what happened and what's next. Never overpromise ("may be delayed by your device settings"), never blame the user, never claim legal/tax compliance.
 - ✅ "Handled. Saved 3 records." · "No time given — set for 9:00."
 - ❌ "AI magic complete!" · "Your invoice was sent!" (Opero never sends).
+
+## Other apps' logos (Send)
+The Send screen and the website show the logos of the apps a document is handed to — WhatsApp, WhatsApp Business, Gmail, Outlook, Telegram, Messages (SMS) and Slack — on tiles styled like each app's own icon: coloured tiles with a white mark for WhatsApp/Outlook/Messages, white tiles with the coloured mark for Gmail, Telegram and Slack. They only identify where the PDF goes, always next to the app's name, never as Opero's branding, and Opero isn't affiliated with these apps.
+- App: `src/components/brand-logo.tsx` (colours in `src/theme/brands.ts`).
+- Website: `scripts/site/app-logos.mjs` — the same glyphs, extracted from the app's icon fonts into `app-logos.json`.
+- Sources and licences: Font Awesome Free brand icons (CC BY 4.0, https://fontawesome.com/license/free) for WhatsApp, Telegram and Slack; Material Design Icons (Apache 2.0) for Gmail, Outlook and the message bubble.

@@ -10,6 +10,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 ### Changed (build v7)
 - **New look — “Opero Blue”:** a bright white-and-blue design with navy summary cards and an orange accent for Pro, new gradient buttons, a new blue app icon and splash, and a reorganised More tab grouped into Get paid, Money & insights, Work, Your business, App, Plan & data and Support. The website matches.
 - Negative percentages now keep their minus sign (e.g. “−0.5%”).
+- Send screen logos now look like the real apps: Gmail with Outlook for email, the Telegram and Slack marks on white, and a green Messages icon for text messages.
 
 ### Added (build v6)
 - **Send invoice / Send quote:** one button on an issued document opens a menu with each app's logo — WhatsApp, WhatsApp Business, Email (Gmail, Outlook…), Telegram, Text message and Slack & more apps. WhatsApp, Telegram and email get the PDF attached plus a ready message with the amount, due date and payment link (WhatsApp opens the customer's chat when their number has a country code). You press Send in your own app; back in Opero, “Did you send it?” marks it as sent. Opero never sends anything itself.
