@@ -339,3 +339,50 @@ section.tool { padding: 8px 0 88px; }
   .result-peek span { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #C9D6FF; }
   .result-peek strong { font-size: 22px; font-variant-numeric: tabular-nums; }
 }
+
+/* Send list (home feature 07) and profit colour ------------------------------------- */
+:root { --success: #0B7A45; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --success: #5FD69A; } }
+:root[data-theme="dark"] { --success: #5FD69A; }
+.send-list { display: flex; flex-direction: column; gap: 8px; }
+.send-app { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--rule); }
+.send-app i { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--brand); color: #FFFFFF; font-style: normal; font-weight: 700; font-size: 15px; }
+.send-app b { display: block; font-size: 15px; }
+.send-app span { display: block; font-size: 13px; color: var(--muted); }
+.send-more { padding: 4px 2px 0; font-size: 13px; color: var(--muted); }
+
+/* App tour (home) ------------------------------------------------------------------- */
+section.tour { padding-bottom: 72px; }
+.tour .section-head { margin-bottom: 32px; }
+.tour-rail { display: grid; grid-auto-flow: column; grid-auto-columns: 252px; gap: 22px; justify-content: start; overflow-x: auto; scroll-snap-type: x mandatory; padding: 14px max(20px, calc((100vw - 1348px) / 2)) 28px; scrollbar-width: thin; scrollbar-color: var(--stroke) transparent; }
+.tour-rail:focus-visible { outline: 3px solid var(--action); outline-offset: -3px; }
+.tour-item { margin: 0; scroll-snap-align: center; display: flex; flex-direction: column; gap: 16px; }
+.phone.mini { width: 252px; border-radius: 42px; padding: 10px; box-shadow: var(--shadow); }
+.phone.mini .screen { height: 600px; min-height: 0; border-radius: 33px; padding: 16px 14px 20px; }
+.phone.mini h4 { font-size: 23px; margin-bottom: 6px; }
+.tour-item figcaption { font-size: 15px; color: var(--muted); padding: 0 6px; }
+.tour-item figcaption b { display: block; color: var(--text); font-size: 17px; margin-bottom: 2px; }
+.p-sub { margin: 0 4px 6px; font-size: 12px; color: var(--phone-muted); }
+.p-hero-meta { color: #C3CFF0; font-size: 12px; }
+.p-apps { padding: 6px 10px; }
+.p-app { display: flex; align-items: center; gap: 10px; padding: 7px 0; }
+.p-app + .p-app { border-top: 1px solid var(--phone-rule); }
+.p-app i { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--brand); color: #FFFFFF; font-style: normal; font-weight: 700; font-size: 12px; }
+.p-app b { display: block; font-size: 12.5px; }
+.p-app span { display: block; font-size: 11px; color: var(--phone-muted); }
+.p-msg { font-size: 12px; line-height: 1.45; }
+.p-good { color: var(--success); }
+.p-note { margin: 6px 4px 0; font-size: 11px; color: var(--phone-muted); }
+.p-seg { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--phone-rule); margin-bottom: 10px; }
+.p-seg span { flex: 1; text-align: center; padding: 6px 0; border-radius: 9px; font-size: 11px; font-weight: 600; color: var(--phone-muted); }
+.p-seg span.on { background: var(--phone-card); color: var(--phone-text); box-shadow: 0 1px 3px rgba(11, 22, 48, .12); }
+.p-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.p-fields div { background: var(--phone-card); border: 1px solid var(--phone-rule); border-radius: 12px; padding: 7px 10px; }
+.p-fields small { display: block; font-size: 10px; color: var(--phone-muted); }
+.p-fields b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.tour-item { position: relative; }
+.tour-step { position: absolute; z-index: 2; top: -6px; left: -6px; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 99px; background: var(--signal); color: var(--on-signal); font-weight: 700; font-size: 15px; box-shadow: 0 6px 16px rgba(255, 122, 26, .35); }
+.p-send { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 16px; }
+.p-link { margin: 10px 0 0; text-align: center; font-size: 12px; font-weight: 600; color: var(--accent); }
+.p-chev { margin-left: auto; color: var(--phone-muted); font-size: 18px; line-height: 1; }
+.p-sub .p-pill { vertical-align: 1px; }
