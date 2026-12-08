@@ -21,12 +21,49 @@ const SITE = {
   supportEmail: 'support@operopro.app',
   // Legal operator name shown in Terms/Privacy. Set to the registered business or sole trader name.
   operator: process.env.OPERO_LEGAL_NAME || 'Opero',
-  updated: '2 December 2026',
-  monthly: 'US$14.99',
-  annual: 'US$119.99',
+  updated: '8 December 2026',
+  // Keep in sync with src/features/billing/plans.ts (docs/DECISIONS.md D-036).
+  monthly: 'US$9.99',
+  annual: 'US$79.99',
+  annualPerMonth: 'US$6.67',
+  free: { customers: 10, documents: 10, ai: 20 },
+  proAi: 300,
 };
 
-const page = ({ file, title, description, body, current }) => `<!doctype html>
+/**
+ * Paddle web checkout. Off unless every value is supplied at build time — the Pro button
+ * then opens Paddle's hosted overlay. Only turn this on once a web purchase unlocks Pro in the
+ * app (docs/BILLING.md); until then the page says purchases are not open yet.
+ *   OPERO_PADDLE_CLIENT_TOKEN  public client-side token (live_… or test_…), safe to publish
+ *   OPERO_PADDLE_PRICE_MONTHLY / OPERO_PADDLE_PRICE_ANNUAL  price ids (pri_…)
+ */
+const PADDLE = {
+  token: process.env.OPERO_PADDLE_CLIENT_TOKEN || '',
+  monthly: process.env.OPERO_PADDLE_PRICE_MONTHLY || '',
+  annual: process.env.OPERO_PADDLE_PRICE_ANNUAL || '',
+};
+const checkoutOn = Boolean(PADDLE.token && PADDLE.monthly && PADDLE.annual);
+if (PADDLE.token && !/^(live|test)_[A-Za-z0-9]+$/.test(PADDLE.token)) throw new Error('OPERO_PADDLE_CLIENT_TOKEN must be a Paddle client-side token (live_… or test_…).');
+
+const icon = {
+  sun: '<svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  moon: '<svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+  mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg>',
+};
+
+/** Illustrative QR-style pattern for mockups (not a scannable code). */
+function qrSvg() {
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const n = 21;
+  const cells = [];
+  const inFinder = (x, y) => [[0, 0], [14, 0], [0, 14]].some(([fx, fy]) => x >= fx && x < fx + 7 && y >= fy && y < fy + 7);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!inFinder(x, y) && rnd() > 0.52) cells.push(`<rect x="${x}" y="${y}" width="1" height="1"/>`);
+  const f = (x, y) => `<rect x="${x}" y="${y}" width="7" height="7"/><rect x="${x + 1}" y="${y + 1}" width="5" height="5" fill="#fff"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3"/>`;
+  return `<svg class="qr" viewBox="0 0 21 21" shape-rendering="crispEdges" fill="#0E2A23" aria-hidden="true">${cells.join('')}${f(0, 0)}${f(14, 0)}${f(0, 14)}</svg>`;
+}
+
+const page = ({ file, title, description, body, current, checkout = false }) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -38,9 +75,23 @@ const page = ({ file, title, description, body, current }) => `<!doctype html>
 <meta property="og:description" content="${description}">
 <meta property="og:image" content="https://${SITE.domain}/assets/img/og.png">
 <meta property="og:type" content="website">
-<meta name="theme-color" content="#F6F5EF">
+<meta name="theme-color" content="#F7F5F0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A1110" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/assets/img/favicon.png">
 <link rel="apple-touch-icon" href="/assets/img/app-icon.png">
+<script>
+(function () {
+  var d = document.documentElement, t = null;
+  try { t = localStorage.getItem('opero-theme'); } catch (e) {}
+  if (t === 'light' || t === 'dark') d.setAttribute('data-theme', t);
+  d.classList.add('js');
+  var m = window.matchMedia('(prefers-color-scheme: dark)');
+  function resolve() { d.setAttribute('data-resolved', d.getAttribute('data-theme') || (m.matches ? 'dark' : 'light')); }
+  resolve();
+  if (m.addEventListener) m.addEventListener('change', resolve);
+  window.__operoResolveTheme = resolve;
+})();
+</script>
 <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
@@ -48,106 +99,330 @@ const page = ({ file, title, description, body, current }) => `<!doctype html>
 <header class="site"><div class="wrap">
   <a class="brand" href="/" aria-label="Opero home"><img src="/assets/img/opero-symbol.svg" alt=""><span class="wordmark">opero</span></a>
   <nav class="top" aria-label="Main">
-    ${[['/', 'Product', 'index.html'], ['/pricing.html', 'Pricing', 'pricing.html'], ['/support.html', 'Support', 'support.html']]
-      .map(([href, label, f]) => `<a href="${href}"${current === f ? ' aria-current="page"' : ''}>${label}</a>`)
+    ${[['/#features', 'Features', ''], ['/#how', 'How it works', ''], ['/#privacy', 'Privacy', ''], ['/pricing.html', 'Pricing', 'pricing.html'], ['/#faq', 'FAQ', ''], ['/support.html', 'Support', 'support.html']]
+      .map(([href, label, f]) => `<a href="${href}"${f && current === f ? ' aria-current="page"' : ''}>${label}</a>`)
       .join('')}
   </nav>
+  <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch between light and dark theme">${icon.sun}${icon.moon}</button>
+  <a class="button primary sm" href="/pricing.html">Get Opero</a>
 </div></header>
 <main id="main">
 ${body}
 </main>
 <footer class="site"><div class="wrap">
-  <div><span class="wordmark" style="font-size:22px">opero</span><p class="small">${SITE.tagline}<br>© 2026 ${SITE.name}. All rights reserved.</p></div>
+  <div><span class="wordmark">opero</span><p class="small">${SITE.tagline}<br>© 2026 ${SITE.name}. All rights reserved.</p></div>
   <nav aria-label="Legal and support">
-    <a href="/pricing.html">Pricing</a><a href="/terms.html">Terms of Service</a><a href="/privacy.html">Privacy Policy</a><a href="/refunds.html">Refund Policy</a><a href="/support.html">Contact &amp; Support</a>
+    <a href="/pricing.html">Pricing</a><a href="/support.html">Contact &amp; Support</a><a href="/privacy.html">Privacy Policy</a><a href="/terms.html">Terms of Service</a><a href="/refunds.html">Refund Policy</a>
   </nav>
+  <div>
+    <p class="small" id="theme-label" style="margin:0 0 8px">Theme</p>
+    <div class="theme-switch" role="group" aria-labelledby="theme-label">
+      <button type="button" data-theme-set="system">System</button><button type="button" data-theme-set="light">Light</button><button type="button" data-theme-set="dark">Dark</button>
+    </div>
+  </div>
 </div></footer>
+${checkout ? `<script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
+<script>
+  Paddle.Initialize({ token: ${JSON.stringify(PADDLE.token)} });
+  ${PADDLE.token.startsWith('test_') ? "Paddle.Environment.set('sandbox');" : ''}
+  window.__operoCheckout = function (period) {
+    Paddle.Checkout.open({ items: [{ priceId: period === 'annual' ? ${JSON.stringify(PADDLE.annual)} : ${JSON.stringify(PADDLE.monthly)}, quantity: 1 }] });
+  };
+</script>` : ''}
+<script>
+(function () {
+  var d = document.documentElement;
+  function stored() { try { return localStorage.getItem('opero-theme') || 'system'; } catch (e) { return 'system'; } }
+  function apply(choice) {
+    try { choice === 'system' ? localStorage.removeItem('opero-theme') : localStorage.setItem('opero-theme', choice); } catch (e) {}
+    choice === 'system' ? d.removeAttribute('data-theme') : d.setAttribute('data-theme', choice);
+    window.__operoResolveTheme();
+    document.querySelectorAll('[data-theme-set]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-theme-set') === choice)); });
+  }
+  document.querySelectorAll('[data-theme-set]').forEach(function (b) { b.addEventListener('click', function () { apply(b.getAttribute('data-theme-set')); }); });
+  document.querySelectorAll('[data-theme-toggle]').forEach(function (b) { b.addEventListener('click', function () { apply(d.getAttribute('data-resolved') === 'dark' ? 'light' : 'dark'); }); });
+  apply(stored());
+
+  document.querySelectorAll('.plans').forEach(function (plans) {
+    var group = plans.parentNode.querySelector('.billing-toggle');
+    if (!group) return;
+    group.querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        plans.setAttribute('data-billing', b.getAttribute('data-billing'));
+        group.querySelectorAll('button').forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+      });
+    });
+  });
+  document.querySelectorAll('[data-checkout]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var plans = b.closest('.plans');
+      if (window.__operoCheckout) window.__operoCheckout(plans ? plans.getAttribute('data-billing') : 'annual');
+    });
+  });
+
+  var els = document.querySelectorAll('.reveal');
+  if (!('IntersectionObserver' in window)) { els.forEach(function (e) { e.classList.add('in'); }); return; }
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+  }, { rootMargin: '0px 0px -8% 0px' });
+  els.forEach(function (e) { io.observe(e); });
+})();
+</script>
 </body>
 </html>
 `;
 
 // ---------------------------------------------------------------------------
-const home = `
-<div class="wrap hero">
+const plansBlock = `
+<div class="billing-toggle" role="group" aria-label="Billing period">
+  <button type="button" data-billing="annual" aria-pressed="true">Yearly <span class="save">· save 33%</span></button>
+  <button type="button" data-billing="monthly" aria-pressed="false">Monthly</button>
+</div>
+<div class="plans" data-billing="annual">
+  <div class="plan">
+    <h3>Free</h3>
+    <div class="price">$0</div>
+    <p class="muted" style="margin:0">For getting started and lighter months.</p>
+    <ul>
+      <li>Voice and typed capture, offline</li>
+      <li>${SITE.free.customers} active customers</li>
+      <li>${SITE.free.documents} issued quotes or invoices a month · unlimited drafts</li>
+      <li>Tasks, reminders and follow-ups</li>
+      <li>Your logo on branded PDFs</li>
+      <li>Opero AI: ${SITE.free.ai} captures a month to try it</li>
+      <li>Full backup and export, always</li>
+    </ul>
+    <a class="button ghost" href="/#get">Start free</a>
+  </div>
+  <div class="plan pro">
+    <h3>Opero Pro <span class="badge">Best value</span></h3>
+    <div data-period="annual"><div class="price">${SITE.annual.replace('US', '')}<small> / year</small></div><p class="muted" style="margin:0">That's ${SITE.annualPerMonth.replace('US', '')} a month, billed yearly.</p></div>
+    <div data-period="monthly"><div class="price">${SITE.monthly.replace('US', '')}<small> / month</small></div><p class="muted" style="margin:0">Billed monthly. Cancel anytime.</p></div>
+    <ul>
+      <li>Everything in Free</li>
+      <li>Unlimited customers and issued documents</li>
+      <li>Payment links and QR codes on invoices</li>
+      <li>Deposits and recurring invoice drafts</li>
+      <li>Chase list: who owes you, and a ready reminder</li>
+      <li>Expenses, profit by customer and CSV reports</li>
+      <li>Opero AI: ${SITE.proAi} captures a month</li>
+    </ul>
+    ${checkoutOn
+      ? '<button class="button primary" type="button" data-checkout>Upgrade to Pro</button>'
+      : '<a class="button primary" href="/#get">Try every Pro feature free in the beta</a>'}
+    <p class="fine">${checkoutOn
+      ? 'Renews automatically until cancelled. Cancel anytime and keep Pro until the end of the period you paid for. Prices in US dollars; tax may apply at checkout.'
+      : 'Purchases aren’t open yet. While Opero is in beta, every feature is free and no payment details are asked for. When paid plans start, these prices apply in US dollars (tax may apply) and you choose whether to upgrade.'}</p>
+  </div>
+</div>
+<div class="table-scroll">
+<table class="compare">
+  <thead><tr><th scope="col">Compare plans</th><th scope="col">Free</th><th scope="col">Pro</th></tr></thead>
+  <tbody>
+    <tr><td>Capture by voice or text, works offline</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+    <tr><td>Active customers</td><td>${SITE.free.customers}</td><td class="yes">Unlimited</td></tr>
+    <tr><td>Issued quotes and invoices</td><td>${SITE.free.documents} a month</td><td class="yes">Unlimited</td></tr>
+    <tr><td>Drafts, tasks, reminders and notes</td><td>Unlimited</td><td class="yes">Unlimited</td></tr>
+    <tr><td>Branded PDFs with your logo</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+    <tr><td>Payment link and QR on invoices</td><td>—</td><td class="yes">✓</td></tr>
+    <tr><td>Deposits and recurring drafts</td><td>—</td><td class="yes">✓</td></tr>
+    <tr><td>Expenses, profit and CSV reports</td><td>—</td><td class="yes">✓</td></tr>
+    <tr><td>Opero AI captures (optional)</td><td>${SITE.free.ai} a month</td><td class="yes">${SITE.proAi} a month</td></tr>
+    <tr><td>Backup and export</td><td class="yes">Always</td><td class="yes">Always</td></tr>
+  </tbody>
+</table>
+</div>`;
+
+const faqItems = [
+  ['Does Opero send invoices or messages for me?', 'No. Opero prepares the PDF, the payment link and an editable email or message draft; you send them from your own apps. Nothing goes to a client without you.'],
+  ['Do I need the internet or an account?', 'No account is needed and every core workflow works offline: capture, customers, quotes, invoices, payments and reminders. Your records live on your phone.'],
+  ['What is Opero AI?', 'An optional helper for longer or messier instructions. It is off by default. When you turn it on, only the text of your capture is sent to understand it; Opero then checks the result against your own words, so it can’t invent a price, email or date. You review everything before it is saved.'],
+  ['Can I add my logo and payment details?', 'Yes. Add your logo, address, tax ID, payment instructions and a payment link (Stripe, PayPal, Wise or your bank’s page) in Business settings. They appear on every PDF, with a QR code for the link.'],
+  ['Which currencies and countries work?', 'Any ISO currency, including zero- and three-decimal ones, with dates in your business time zone. Amounts in different currencies are never added together. Opero does not give tax or legal advice.'],
+  ['How much does it cost?', `Opero is free while it is in beta. After that, the Free plan stays free and Pro costs ${SITE.monthly} a month or ${SITE.annual} a year. Your records and exports are never locked, on any plan.`],
+  ['When can I download it?', 'Opero is in testing on Android now and coming to Google Play and the App Store. Email us to join the Android beta.'],
+];
+
+const faqBlock = (heading = 'Questions people ask first.') => `
+<div class="faq">
   <div>
-    <p class="overline">For freelancers and solo service businesses</p>
-    <h1 class="statement">Finish the quote and remember the follow-up before your next call.</h1>
-    <p class="lead">Say or type what you agreed with a client. Opero prepares the quote, the invoice and the reminder — you check them, then confirm. Nothing is saved or sent without you.</p>
-    <div class="actions">
-      <a class="button primary" href="/pricing.html">See pricing</a>
-      <span class="badge">iPhone &amp; Android · coming soon</span>
+    <p class="eyebrow">FAQ</p>
+    <h2 class="display" style="font-size:clamp(32px,4vw,48px)">${heading}</h2>
+    <p class="muted" style="margin-top:18px">Something else? <a href="mailto:${SITE.supportEmail}">Ask us</a>.</p>
+  </div>
+  <div>
+    ${faqItems.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('\n    ')}
+  </div>
+</div>`;
+
+const betaMail = `mailto:${SITE.supportEmail}?subject=${encodeURIComponent('Join the Opero Android beta')}&body=${encodeURIComponent('Hi, I’d like to try Opero. The Google account I use on my Android phone is: ')}`;
+
+const home = `
+<section class="hero" style="padding-top:72px">
+  <div class="wrap">
+    <div>
+      <p class="eyebrow">Voice-first business assistant for freelancers</p>
+      <h1>Say what you agreed. <span class="serif">Get paid.</span></h1>
+      <p class="lead">Tell Opero about the job in one sentence. It drafts the quote or invoice with your logo and payment link, adds the client, and reminds you to follow up. You check it, tap confirm, and share.</p>
+      <div class="actions">
+        <a class="button primary" href="${betaMail}">Join the Android beta</a>
+        <a class="textlink" href="/pricing.html">See what's free →</a>
+      </div>
+      <ul class="checks">
+        <li>No account needed</li><li>Works offline</li><li>You approve every action</li>
+      </ul>
+    </div>
+    <div class="stage" aria-label="Illustration: a spoken sentence becomes a quote and a follow-up in the Opero app">
+      <div class="float a"><span class="p-pill">Paid</span><b style="margin-top:6px">INV-0042 · $1,250.00</b><span class="small">Recorded today</span></div>
+      <div class="float c">${icon.mic}</div>
+      <div class="phone">
+        <div class="island"></div>
+        <div class="screen">
+          <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+          <h4>Capture</h4>
+          <div class="p-card"><div class="p-quote">“Quote Sarah Malik $750 for a logo refresh and remind me Friday at 10 to follow up.”</div></div>
+          <p class="p-label">Opero will</p>
+          <div class="p-card">
+            <div class="p-row"><div><b>Quote for Sarah Malik</b><span>Logo refresh</span></div><span class="p-num">$750.00</span></div>
+            <div class="p-row"><div><b>Follow up on the quote</b><span>Fri 11 Dec · 10:00</span></div><span class="p-pill">Task</span></div>
+            <div class="p-row"><div><b>Payment link</b><span>QR code on the PDF</span></div><span class="p-pill">Ready</span></div>
+          </div>
+          <div class="p-btn">Confirm 3 actions</div>
+          <p class="p-label">Get paid</p>
+          <div class="p-hero"><small>Outstanding</small><div class="big">$3,480.00</div><span style="color:#C5DDD2;font-size:12px">2 overdue · chase list ready</span></div>
+        </div>
+      </div>
+      <div class="float b"><b>Reminder</b><span class="small">Follow up with Sarah · Fri 10:00</span></div>
     </div>
   </div>
-  <div aria-label="Example: a capture turned into a quote and a follow-up">
-    <div class="herocard"><p class="overline">Next follow-up</p><div class="big">Follow up on quote for Sarah Malik</div><div class="muted">Fri, 4 Dec · 10:00 AM</div></div>
-    <div class="ledger">
-      <p class="overline">Your words</p>
-      <p class="quote">“Quote Sarah Malik USD 750 for brand identity design and remind me Friday at 10 AM to follow up.”</p>
-      <div class="row"><div><strong>Quote draft</strong><span class="muted">Brand identity design</span></div><span class="figure">USD 750.00</span></div>
-      <div class="row"><div><strong>Follow-up task</strong><span class="muted">Fri, 4 Dec 2026 · 10:00 AM</span></div><span class="figure">Reminder</span></div>
-    </div>
-    <p class="small">Illustrative example.</p>
+</section>
+
+<div class="wrap">
+  <div class="stats reveal">
+    <div><strong>1 sentence</strong><span>to draft a quote, a client and a follow-up</span></div>
+    <div><strong>0 accounts</strong><span>needed to start — records stay on your phone</span></div>
+    <div><strong>100% offline</strong><span>capture, documents, payments and reminders</span></div>
+    <div><strong>Any currency</strong><span>exact to the cent, never mixed up</span></div>
   </div>
 </div>
 
-<section class="band"><div class="wrap">
-  <p class="overline">How it works</p>
-  <h2>Capture. Review. Done.</h2>
-  <div class="grid3" style="margin-top:24px">
-    <div class="feature"><span class="icon" aria-hidden="true">1</span><h3>Capture in seconds</h3><p>Type or speak a sentence after a client call. Opero proposes the customer, quote or invoice, task and reminder it heard.</p></div>
-    <div class="feature"><span class="icon" aria-hidden="true">2</span><h3>Review every action</h3><p>Each proposal has its own Edit. Dates show in your time zone; amounts show their currency. Cancel creates nothing.</p></div>
-    <div class="feature"><span class="icon" aria-hidden="true">3</span><h3>Follow through</h3><p>Issue a numbered PDF, share it yourself, record payments as they arrive and get reminded at the right moment.</p></div>
+<section id="features">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div><p class="eyebrow">Why Opero</p><h2 class="display">Less admin. More paid invoices.</h2></div>
+      <p>The paperwork after a client call takes longer than the call. Opero turns it into one confirm tap, and keeps track of who still owes you.</p>
+    </div>
+    <div class="features">
+      <article class="feature reveal">
+        <span class="num">01</span><h3>Speak it once. Opero drafts the rest.</h3>
+        <p>Type or say what you agreed. Opero proposes the customer, quote or invoice, task and reminder it heard — and shows what's missing instead of guessing.</p>
+        <div class="demo"><div class="p-card"><div class="p-row"><div><b>Invoice Ali Traders</b><span>2 × site visit · PKR 15,000 each</span></div><span class="p-num">PKR 30,000</span></div><div class="p-row"><div><b>Email</b><span>Not given — add it if you like</span></div><span class="p-pill warn">Missing</span></div></div></div>
+      </article>
+      <article class="feature reveal">
+        <span class="num">02</span><h3>Payment links and QR on every invoice.</h3>
+        <p>Paste your Stripe, PayPal, Wise or bank payment page once. Every invoice PDF carries the link and a QR code, so clients can pay in seconds.</p>
+        <div class="demo"><div class="p-card"><div class="p-row">${qrSvg()}<div style="flex:1"><b>Scan to pay INV-0042</b><span>pay.example.com/your-business</span><div style="margin-top:6px"><span class="p-pill">Deposit due $375.00</span></div></div></div></div></div>
+      </article>
+      <article class="feature reveal">
+        <span class="num">03</span><h3>A chase list that keeps cash moving.</h3>
+        <p>See who owes you, sorted by how late they are. One tap opens a polite reminder in your own email or WhatsApp — you choose when to send it.</p>
+        <div class="demo"><div class="p-card"><div class="p-row"><div><b>Northwind Studio</b><span>INV-0038 · 12 days overdue</span></div><span class="p-num">$1,800.00</span></div><div class="p-row"><div><b>Sarah Malik</b><span>Deposit · due tomorrow</span></div><span class="p-num">$375.00</span></div></div></div>
+      </article>
+      <article class="feature reveal">
+        <span class="num">04</span><h3>Your brand on every document.</h3>
+        <p>Add your logo, business details, tax ID, payment terms and footer. Quotes and invoices are numbered in order, totals are exact, and issued documents are locked.</p>
+        <div class="demo"><div class="p-card"><div class="p-row"><div style="display:flex;gap:12px;align-items:center"><span class="logo-swatch">M</span><div><b>Malik Design Co.</b><span>Quote Q-0017 · valid 30 days</span></div></div><span class="p-num">$750.00</span></div></div></div>
+      </article>
+      <article class="feature reveal">
+        <span class="num">05</span><h3>Deposits and recurring work, handled.</h3>
+        <p>Ask for 50% upfront, then invoice the balance. Set retainers to draft themselves each month, ready for you to check and issue.</p>
+        <div class="demo"><div class="chips"><span class="chip">50% deposit</span><span class="chip">Balance on delivery</span><span class="chip">Monthly retainer · 1st</span><span class="chip">Net 14</span></div></div>
+      </article>
+      <article class="feature reveal">
+        <span class="num">06</span><h3>Know what you actually earned.</h3>
+        <p>Log expenses against a job or client, see profit by customer, and export income, outstanding and tax collected as CSV for your accountant.</p>
+        <div class="demo"><div class="p-card"><div class="p-row"><div><b>December</b><span>Paid in</span></div><span class="p-num">$6,240.00</span></div><div class="p-row"><div><b>Expenses</b><span>Software, travel</span></div><span class="p-num">−$410.00</span></div><div class="p-row"><div><b>Profit</b><span>Export CSV</span></div><span class="p-num">$5,830.00</span></div></div></div>
+      </article>
+    </div>
+    <p class="small" style="margin-top:16px">Screens and figures are illustrative.</p>
   </div>
-</div></section>
+</section>
 
-<section class="band"><div class="wrap grid2">
-  <div><h2>Money you can trust</h2><p class="muted">Quotes and invoices with exact totals, discounts and tax, calculated to the cent. Issued documents are locked and numbered in order. Balances update the moment you record a payment — and different currencies are never added together.</p></div>
-  <div><h2>Yours, on your device</h2><p class="muted">No account needed. Opero works offline and keeps your records on your phone. Export a full backup whenever you like. Opero never sends emails, collects payments or contacts your clients for you.</p></div>
-</div></section>
+<section class="band" id="how">
+  <div class="wrap">
+    <div class="section-head reveal"><div><p class="eyebrow">How it works</p><h2 class="display">Done in three steps.</h2></div><p>No setup wizard to finish first. Add your business details when you're ready.</p></div>
+    <div class="steps">
+      <div class="step reveal"><h3>Capture</h3><p>After a call, tap the mic or type one sentence: who, what, how much, and when to follow up.</p></div>
+      <div class="step reveal"><h3>Review</h3><p>Opero lists each action with its own Edit. Amounts show their currency, dates show your time zone. Cancel creates nothing.</p></div>
+      <div class="step reveal"><h3>Get paid</h3><p>Issue a numbered PDF with your logo and payment QR, share it, record payments as they land, and get reminded at the right time.</p></div>
+    </div>
+  </div>
+</section>
 
-<section class="band"><div class="wrap">
-  <h2>Questions</h2>
-  <details><summary>Does Opero send invoices or emails for me?</summary><p>No. Opero prepares the PDF and an editable email draft; you send them from your own apps. You decide what is sent and when.</p></details>
-  <details><summary>Does it need the internet or an AI subscription?</summary><p>No. Capture runs on your device with Opero's built-in parser, and every core workflow works offline.</p></details>
-  <details><summary>Which currencies and countries are supported?</summary><p>Any ISO currency, including zero- and three-decimal currencies, with dates in your business time zone. Opero does not provide tax or legal advice.</p></details>
-  <details><summary>When can I download it?</summary><p>Opero is in beta and coming soon to the App Store and Google Play.</p></details>
-</div></section>
+<section id="privacy">
+  <div class="wrap">
+    <div class="section-head reveal"><div><p class="eyebrow">Private by design</p><h2 class="display">Your records stay on your phone.</h2></div><p>Opero is local-first. There is no Opero account and no server holding your customer list.</p></div>
+    <div class="split">
+      <div class="panel reveal">
+        <h3>What stays on your device</h3>
+        <ul>
+          <li>Customers, quotes, invoices, payments and expenses</li>
+          <li>Tasks, reminders and notes</li>
+          <li>Your logo and business details</li>
+          <li>Backups — exported only when you choose</li>
+        </ul>
+      </div>
+      <div class="panel dark reveal">
+        <h3>What leaves it — only if you choose</h3>
+        <ul>
+          <li>PDFs and messages you share from your own apps</li>
+          <li>Opero AI (off by default): only the text of a capture, to understand it — never your customer list or documents</li>
+          <li>Speech-to-text runs on your phone where supported</li>
+          <li>No ads, no trackers, no selling data</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="pricing">
+  <div class="wrap">
+    <div class="section-head reveal"><div><p class="eyebrow">Pricing</p><h2 class="display">Start free. Upgrade when it pays for itself.</h2></div><p>Free covers a few jobs a month. Pro is for when Opero is how you run the business.</p></div>
+    <div class="reveal">${plansBlock}</div>
+  </div>
+</section>
+
+<section id="faq"><div class="wrap reveal">${faqBlock()}</div></section>
+
+<section class="band cta" id="get">
+  <div class="wrap reveal">
+    <h2>Your business, <span class="serif">handled.</span></h2>
+    <p class="lead" style="margin:0 auto 28px;max-width:34em">Opero is in testing on Android. Send us the Google account you use on your phone and we'll add you to the beta.</p>
+    <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:16px;align-items:center">
+      <a class="button primary" href="${betaMail}">Join the Android beta</a>
+      <span class="availability"><i></i> iPhone coming later</span>
+    </div>
+  </div>
+</section>
 `;
 
 const pricing = `
-<div class="wrap doc" style="max-width:1040px">
-  <p class="overline">Pricing</p>
-  <h1>Simple plans</h1>
-  <p class="lead">Start free. Upgrade when you issue more than a handful of documents a month. Your records and exports are never locked, on any plan.</p>
-  <div class="plans">
-    <div class="plan">
-      <h2>Free</h2>
-      <div class="price">US$0</div>
-      <ul>
-        <li>Up to 10 active customers</li>
-        <li>5 newly issued quotes or invoices per month</li>
-        <li>Unlimited drafts, tasks, reminders and notes</li>
-        <li>Voice and typed capture, PDF sharing, payments tracking</li>
-        <li>Full backup and export</li>
-      </ul>
-    </div>
-    <div class="plan pro">
-      <h2>Opero Pro</h2>
-      <div class="price">${SITE.monthly} <span>/ month</span></div>
-      <div class="muted">or <strong>${SITE.annual} / year</strong> (save about 33%)</div>
-      <ul>
-        <li>Unlimited active customers</li>
-        <li>Unlimited issued quotes and invoices</li>
-        <li>Everything in Free</li>
-      </ul>
-      <p class="small">Subscriptions renew automatically until cancelled. Cancel anytime; you keep Pro until the end of the period you paid for. Prices in US dollars; local taxes may apply at checkout.</p>
-    </div>
+<section class="hero simple" style="padding:64px 0 40px">
+  <div class="wrap">
+    <p class="eyebrow">Pricing</p>
+    <h1 style="font-size:clamp(44px,6vw,76px)">Simple plans. <span class="serif">No surprises.</span></h1>
+    <p class="lead">Start free. Upgrade when you need more customers, more documents or the tools that get you paid faster. Your records and exports are never locked, on any plan.</p>
   </div>
-  <p class="note" style="margin-top:28px">Opero is in beta. During the beta, all features are available without a subscription.</p>
-  <h2>Who processes payments</h2>
-  <p>Web purchases of Opero Pro are processed by our online reseller <strong>Paddle.com</strong>, who is the Merchant of Record for those orders and handles billing, tax and refunds. Purchases made inside the App Store or Google Play are processed by Apple or Google under their terms.</p>
-  <p class="small">See our <a href="/terms.html">Terms of Service</a> and <a href="/refunds.html">Refund Policy</a>.</p>
-</div>
+</section>
+<section style="padding-top:24px" id="plans">
+  <div class="wrap">
+    ${plansBlock}
+    <div class="note" style="margin-top:32px">Opero is in beta: every feature is free while we test, and nothing is charged. We'll tell you in the app before paid plans start.</div>
+    <h2 style="margin:48px 0 10px;font-size:26px">Who processes payments</h2>
+    <p class="muted" style="max-width:70ch">Web purchases of Opero Pro will be processed by our online reseller <strong>Paddle.com</strong>, the Merchant of Record for those orders, which handles billing, tax and refunds. Purchases inside the App Store or Google Play are processed by Apple or Google under their terms. See our <a href="/terms.html">Terms of Service</a> and <a href="/refunds.html">Refund Policy</a>.</p>
+  </div>
+</section>
+<section class="band"><div class="wrap">${faqBlock('Pricing questions.')}</div></section>
 `;
 
 const terms = `
@@ -183,9 +458,12 @@ const privacy = `
   <p class="overline">Legal</p>
   <h1>Privacy Policy</h1>
   <p class="muted">Last updated ${SITE.updated}</p>
-  <p class="note">Short version: your business records stay on your device. We don't run servers that receive them, and we don't use analytics, advertising trackers or cookies on this website.</p>
+  <p class="note">Short version: your business records stay on your device. If you turn on the optional Opero AI feature, the text of your Capture instructions is sent to our server to be understood; nothing else is. We don't use analytics, advertising trackers or cookies.</p>
   <h2>What the app stores</h2>
   <p>Your business profile, customers, notes, tasks, quotes, invoices, payments and settings are stored in the app's database on your device. We cannot access them.</p>
+  <h2>Opero AI (optional, off by default)</h2>
+  <p>If you turn on Opero AI in Settings → Capture &amp; voice, the text of each Capture instruction (what you type, or the text your phone transcribed) and your app language are sent over HTTPS to Opero's server (hosted by Expo's EAS Hosting). The server passes the text to Google's Gemini API to work out what you asked for and returns the result to your device. Your customer list, documents and payment records are not sent. We do not store the text or write it to logs. To limit abuse, the server keeps your IP address in memory for up to one minute; it is not stored.</p>
+  <p>We use Google's Gemini API on its free (unpaid) service. Under Google's terms for that service, Google may use the text to provide, improve and develop its products and services, and human reviewers may read it. Do not include passwords, payment card numbers or other sensitive information in Capture while Opero AI is on. You can turn Opero AI off at any time; Capture then works fully on your device.</p>
   <h2>Voice</h2>
   <p>If you choose to record, your device's speech recognition converts speech to text — on the device where supported, otherwise by Apple or Google under their privacy terms. Opero does not store recordings. You can turn off keeping capture text in the app.</p>
   <h2>Notifications, photos and files</h2>
@@ -197,7 +475,7 @@ const privacy = `
   <h2>Retention and deletion</h2>
   <p>Data stays on your device until you delete it in the app (Data &amp; backup → Delete all data) or uninstall Opero. For purchase records held by Paddle, contact us or Paddle.</p>
   <h2>This website</h2>
-  <p>This site has no analytics, no cookies and no third-party scripts. Our host may keep standard server logs (such as IP address) for security.</p>
+  <p>This site has no analytics and no cookies. Your theme choice (light or dark) is kept in your browser's local storage and never sent to us.${checkoutOn ? ' The pricing and home pages load Paddle.js from Paddle so you can check out; Paddle handles that data under its privacy policy.' : ' It loads no third-party scripts.'} Our host may keep standard server logs (such as IP address) for security.</p>
   <h2>Changes and contact</h2>
   <p>If we add optional cloud features or analytics, we will update this policy and ask for consent where required. Contact: <a href="mailto:${SITE.supportEmail}">${SITE.supportEmail}</a>. Operator: ${SITE.operator}.</p>
 </div>
@@ -239,8 +517,8 @@ const support = `
 const notFound = `<div class="wrap doc"><h1>Page not found</h1><p><a href="/">Back to Opero</a></p></div>`;
 
 const pages = [
-  { file: 'index.html', title: 'Opero — Quotes, invoices and follow-ups for freelancers', description: 'Say or type what you agreed with a client. Opero prepares the quote and the reminder; you review and confirm. Works offline, no account needed.', body: home },
-  { file: 'pricing.html', title: 'Pricing — Opero', description: `Free plan, or Opero Pro for ${SITE.monthly}/month or ${SITE.annual}/year.`, body: pricing },
+  { file: 'index.html', title: 'Opero — Voice-first quotes, invoices and payment links for freelancers', description: 'Say what you agreed with a client. Opero drafts the quote or invoice with your logo and payment link, adds the client and reminds you to follow up. Works offline, no account needed.', body: home, checkout: checkoutOn },
+  { file: 'pricing.html', title: 'Pricing — Opero', description: `Free plan, or Opero Pro for ${SITE.monthly}/month or ${SITE.annual}/year. Free during the beta.`, body: pricing, checkout: checkoutOn },
   { file: 'terms.html', title: 'Terms of Service — Opero', description: 'Terms of Service for the Opero app and website.', body: terms },
   { file: 'privacy.html', title: 'Privacy Policy — Opero', description: 'How Opero handles information.', body: privacy },
   { file: 'refunds.html', title: 'Refund Policy — Opero', description: 'Refunds for Opero Pro subscriptions.', body: refunds },
