@@ -81,14 +81,17 @@ export default function Plans() {
         settings.plan === 'pro' ? null : <InfoNote icon="sparkles-outline">Opero is in beta: every Pro feature is unlocked for you now, free. Purchases aren’t open yet — we’ll tell you in the app before paid plans start, and you choose whether to upgrade.</InfoNote>
       )}
 
-      <LedgerRow
-        icon="key-outline"
-        tone="warning"
-        title={settings.webLicense ? 'Your Opero Pro code' : 'Have an Opero Pro code?'}
-        meta={settings.webLicense ? (settings.plan === 'pro' ? 'Pro is on for this phone' : 'Pro is off — check the code') : 'Enter it to unlock Pro on this phone'}
-        onPress={() => router.push('/redeem')}
-        divider={false}
-      />
+      {/* Web sales are off (D-038): only people who already redeemed a code see it. */}
+      {settings.webLicense ? (
+        <LedgerRow
+          icon="key-outline"
+          tone="warning"
+          title="Your Opero Pro code"
+          meta={settings.plan === 'pro' ? 'Pro is on for this phone' : 'Pro is off — check the code'}
+          onPress={() => router.push('/redeem')}
+          divider={false}
+        />
+      ) : null}
 
       <View>
         <SectionTitle title="Compare plans" />

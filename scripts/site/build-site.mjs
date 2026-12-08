@@ -37,7 +37,7 @@ const SITE = {
  *   OPERO_PADDLE_PUBLIC_CHECKOUT=true|false  overrides publicCheckout
  * Public pages get the Upgrade button only with publicCheckout=true — turn that on once a
  * purchase is tested end to end (buy → code on thanks.html → app unlocks Pro). The unlisted
- * checkout-test.html always has checkout when the values exist.
+ * checkout-test.html is only built while publicCheckout is on. Web sales are off (D-038).
  */
 const paddleFile = JSON.parse(readFileSync(join(root, 'scripts', 'site', 'paddle.json'), 'utf8'));
 const PADDLE = {
@@ -231,10 +231,10 @@ const plansBlockFor = (withCheckout) => `
     </ul>
     ${withCheckout
       ? '<button class="button primary" type="button" data-checkout>Upgrade to Pro</button>'
-      : '<a class="button primary" href="/#get">Try every Pro feature free in the beta</a>'}
+      : '<a class="button primary" href="/#get">Get the Android app</a>'}
     <p class="fine">${withCheckout
       ? 'Renews automatically until cancelled. Cancel anytime and keep Pro until the end of the period you paid for. Prices in US dollars; tax may apply at checkout.'
-      : 'Purchases aren’t open yet. While Opero is in beta, every feature is free and no payment details are asked for. When paid plans start, these prices apply in US dollars (tax may apply) and you choose whether to upgrade.'}</p>
+      : 'Opero Pro is bought inside the Android app with Google Play, which shows the price in your currency. Manage or cancel it any time in your Google Play subscriptions. While Opero is in beta, every feature is free.'}</p>
   </div>
 </div>
 <div class="table-scroll">
@@ -596,7 +596,8 @@ const pages = [
   { file: 'support.html', title: 'Contact & Support — Opero', description: 'Get help with Opero.', body: support },
   { file: '404.html', title: 'Not found — Opero', description: 'Page not found.', body: notFound },
   { file: 'thanks.html', title: 'Thank you — Opero Pro', description: 'Your Opero Pro code and how to unlock Pro in the app.', body: thanks, noindex: true },
-  ...(paddleConfigured ? [{ file: 'checkout-test.html', title: 'Checkout test — Opero', description: 'Internal checkout test.', body: checkoutTest, checkout: true, noindex: true }] : []),
+  // The unlisted test page only exists while web sales are on (D-038: Google Play only for now).
+  ...(checkoutOn ? [{ file: 'checkout-test.html', title: 'Checkout test — Opero', description: 'Internal checkout test.', body: checkoutTest, checkout: true, noindex: true }] : []),
 ];
 for (const p of pages) out(p.file, page({ ...p, current: p.file }));
 console.log(`Built ${pages.length} pages into site/`);

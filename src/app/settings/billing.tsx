@@ -74,7 +74,7 @@ export default function Billing() {
             <LedgerRow icon="open-outline" title="Manage subscription" meta={`Opens ${STORE_NAME} subscriptions`} onPress={openManageSubscriptions} />
           </>
         ) : null}
-        <LedgerRow icon="key-outline" tone="warning" title={settings.webLicense ? 'Your Opero Pro code' : 'Have an Opero Pro code?'} meta={settings.webLicense ? 'Status, re-check or remove' : 'Unlock Pro on this phone'} onPress={() => router.push('/redeem')} />
+        {settings.webLicense ? <LedgerRow icon="key-outline" tone="warning" title="Your Opero Pro code" meta="Status, re-check or remove" onPress={() => router.push('/redeem')} /> : null}
         <LedgerRow icon="pricetags-outline" tone="info" title="Compare plans" meta="What Free and Pro include" onPress={() => router.push('/plans')} />
         <LedgerRow icon="cloud-download-outline" title="Back up business data" meta="Customers, documents and payments" onPress={() => router.push('/settings/data')} divider={false} />
       </View>

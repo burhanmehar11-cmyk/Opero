@@ -3,6 +3,8 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/); versioning: SemVer.
 
 ## [Unreleased] — 2026-12-08
+### Changed
+- **Opero Pro is sold through Google Play only for now.** The website no longer offers web checkout and points to the Android app; the app hides “Have an Opero Pro code?” (people who already redeemed a code still see it).
 ### Added
 - **Subscribe in the app with Google Play** (Android build v4+): Upgrade to Pro shows Google Play's real local price for monthly or yearly, opens Google Play's payment sheet, and turns Pro on when the payment completes. Restore purchases and Manage subscription work from Plans and Billing; the app re-reads your Play subscription every time it opens. Shows “Plans unavailable” until the Opero Pro subscription is live in Play Console.
 - **Opero Pro with Paddle:** checkout on operopro.app (kept off publicly until tested), a thanks page that shows your Opero Pro code, and More → Plans → “Have an Opero Pro code?” to unlock Pro on your phone. Opero's server checks the code with Paddle (read-only) and the app re-checks daily; Pro stays on offline until the paid period ends.
