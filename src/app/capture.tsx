@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { InfoNote, LedgerRow, PageHeader } from '@/components/ledger';
+import { Pulse } from '@/components/motion';
 import { Segmented } from '@/components/segmented';
 import { Banner } from '@/components/states';
 import { Text } from '@/components/text';
@@ -273,7 +274,7 @@ export default function Capture() {
                 ) : (
                   <>
                     <View style={styles.recordHead} accessible accessibilityLabel={listening ? `Recording, ${elapsed} seconds` : 'Not recording'} accessibilityLiveRegion="polite">
-                      <Text variant="overline" color={listening ? 'danger' : 'textMuted'}>{listening ? '● Recording' : 'Ready'}</Text>
+                      <Pulse active={listening}><Text variant="overline" color={listening ? 'danger' : 'textMuted'}>{listening ? '● Recording' : 'Ready'}</Text></Pulse>
                       <Text style={[styles.timer, { color: colors.text }]} maxFontSizeMultiplier={1.3}>{mm}</Text>
                     </View>
                     <Waveform levels={levels} active={listening && !reduceMotion} />

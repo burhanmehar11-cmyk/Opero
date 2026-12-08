@@ -9,7 +9,7 @@ export type PlanPeriod = 'monthly' | 'annual';
 
 export interface StoreOffer {
   period: PlanPeriod;
-  /** Localized price string from the store, e.g. "$14.99". */
+  /** Localized price string from the store, e.g. "$9.99". */
   price: string;
   /** "month" / "year". */
   unit: string;

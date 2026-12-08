@@ -61,8 +61,8 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
         onPress={() => router.push('/capture')}
         style={styles.tab}
       >
-        <View style={[styles.mic, { backgroundColor: colors.primarySoft }]}>
-          <Icon name="mic-outline" size={22} color="onPrimarySoft" />
+        <View style={[styles.mic, { backgroundColor: colors.primary }]}>
+          <Icon name="mic" size={22} color="onPrimary" />
         </View>
         <Text variant="caption" color="textMuted" maxFontSizeMultiplier={1.25}>Capture</Text>
       </Pressable>
@@ -75,5 +75,5 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space.sm },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 52 },
   active: { fontWeight: '600' },
-  mic: { width: 40, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  mic: { width: 52, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 });

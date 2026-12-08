@@ -19,7 +19,7 @@ Research used web search on 1 Dec 2026. Results came largely from third-party li
 | Tasks & reminders | Payment reminders | Scheduling/jobs | Email follow-ups | Action items | Tasks + local reminders tied to customers/docs |
 | Offline / local-first | Unknown | Cloud | Cloud | Cloud | **Yes — no account needed** |
 | Autonomy | Some auto-reminders | Automations | Drafts replies | Auto CRM updates | **Never sends or writes without confirmation** |
-| Price signal | Freemium apps | $$–$$$$ | Varies | Enterprise | Free + Pro hypothesis $14.99/mo |
+| Price signal | Freemium apps | $$–$$$$ | Varies | Enterprise | Free + Pro $9.99/mo or $79.99/yr (D-036) |
 
 Sources: [VoiceInvoicer (App Store)](https://apps.apple.com/app/id6759246463), [VoiceInvoice (G2)](https://www.g2.com/products/voiceinvoice/reviews), [Invoicely AI](https://apps.apple.com/app/id6767138733), [Closure Billing](https://apps.apple.com/app/id6758692643), [Jobber (TechRadar)](https://www.techradar.com/pro/software-services/jobber-crm-review), [Jobber (Software Advice)](https://www.softwareadvice.com/field-service-management/jobber-profile/), [Cora (Capterra)](https://www.capterra.com.au/software/1113945/Cora), [Bliro (Microsoft Marketplace)](https://marketplace.microsoft.com/en-us/product/bliro.bliro).
 
@@ -54,7 +54,7 @@ Deferred (need approval or later phases): optional cloud auth & sync (Supabase),
 | Plan | Price | Limits |
 |---|---|---|
 | Free | $0 | 10 active customers, 5 issued documents/month, unlimited drafts/tasks/notes, export always |
-| Pro | $14.99/mo or $119.99/yr | Unlimited customers & documents, more templates, optional AI quota |
+| Pro | $9.99/mo or $79.99/yr (D-036, 8 Dec 2026) | Unlimited customers & documents, payment links, deposits, recurring, reports, AI 300 captures/month |
 | Business | $29.99/mo (deferred) | Only once team/integration value exists |
 
 Limits are configurable in `src/features/billing/plans.ts` and **not enforced** until purchases are live (`ENFORCE_LIMITS = false`). Existing records and export are never locked.

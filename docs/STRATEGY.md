@@ -58,13 +58,13 @@ It keeps the existing rules: AI only **proposes**, you approve every write, noth
 | Later: **client portal** (accept and sign a quote, pay an invoice), automatic email reminders | Needs cloud and a product decision on sending |
 
 ## Plans (hypothesis)
-| | Free | Pro (USD 9.99–14.99/mo) |
+| | Free | Pro (USD 9.99/mo or 79.99/yr — D-036) |
 |---|---|---|
 | Offline capture, customers, tasks | ✅ | ✅ |
-| Issued documents | 5/month | Unlimited |
+| Issued documents | 10/month | Unlimited |
 | Payment links, deposits, recurring, reports | — | ✅ |
 | Ask Opero AI | 20 actions/month to try it | 300 actions/month |
-| Backup sync across devices | — | ✅ |
+| Backup sync across devices (not built yet; not on the pricing page) | — | ✅ |
 
 ## Plan
 - **Phase A — done (3 Dec 2026), no cloud or cost:** payment links + QR, deposits, recurring invoices, expenses and profit, chase list, reports/CSV. Services catalog still to do.

@@ -23,17 +23,32 @@ export const PLANS = {
     id: 'free',
     name: 'Free',
     price: null,
-    limits: { activeCustomers: 10, issuedDocumentsPerMonth: 5 } as PlanLimits,
-    features: ['Unlimited drafts, tasks and notes', '10 active customers', '5 issued quotes or invoices a month', 'Offline capture and PDF export', 'Backup & export, always'],
+    limits: { activeCustomers: 10, issuedDocumentsPerMonth: 10 } as PlanLimits,
+    features: ['Voice and typed capture, offline', '10 active customers', '10 issued quotes or invoices a month', 'Unlimited drafts, tasks and notes', 'Your logo on branded PDFs', 'Backup & export, always'],
   },
   pro: {
     id: 'pro',
     name: 'Pro',
-    price: { monthly: '$14.99', annual: '$119.99' },
+    // Planned list prices (D-036). Store/Paddle prices replace these at purchase time.
+    price: { monthly: '$9.99', annual: '$79.99', annualPerMonth: '$6.67' },
     limits: { activeCustomers: null, issuedDocumentsPerMonth: null } as PlanLimits,
-    features: ['Unlimited customers', 'Unlimited issued documents', 'Additional document templates', 'Optional AI assistance quota (when available)', 'Priority support'],
+    features: ['Unlimited customers and issued documents', 'Payment links and QR codes on invoices', 'Deposits and recurring invoice drafts', 'Chase list with ready reminders', 'Expenses, profit by customer and CSV reports', 'Opero AI: 300 captures a month'],
   },
 } as const;
+
+/** Side-by-side comparison shown on the Plans screen and operopro.app/pricing. */
+export const PLAN_COMPARISON: { label: string; free: string | boolean; pro: string | boolean }[] = [
+  { label: 'Capture by voice or text, offline', free: true, pro: true },
+  { label: 'Active customers', free: '10', pro: 'Unlimited' },
+  { label: 'Issued quotes and invoices', free: '10 a month', pro: 'Unlimited' },
+  { label: 'Drafts, tasks, reminders, notes', free: 'Unlimited', pro: 'Unlimited' },
+  { label: 'Branded PDFs with your logo', free: true, pro: true },
+  { label: 'Payment link and QR on invoices', free: false, pro: true },
+  { label: 'Deposits and recurring drafts', free: false, pro: true },
+  { label: 'Expenses, profit and CSV reports', free: false, pro: true },
+  { label: 'Opero AI captures (optional)', free: '20 a month', pro: '300 a month' },
+  { label: 'Backup and export', free: 'Always', pro: 'Always' },
+];
 
 export type PlanId = keyof typeof PLANS;
 

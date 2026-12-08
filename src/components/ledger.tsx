@@ -2,6 +2,7 @@
  * Ledger primitives (premium build guide §3): full-width rules, dates and right-aligned
  * amounts instead of stacks of shadowed cards.
  */
+import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -11,6 +12,28 @@ import { radius, space, touchTarget } from '@/theme/tokens';
 
 import { Icon, type IconName } from './icon';
 import { Text } from './text';
+
+/** Tinted icon tile colors. Each pairing is contrast-tested in colors.test.ts. */
+export type Tone = 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'neutral';
+const TONES: Record<Tone, [keyof ColorRoles, keyof ColorRoles]> = {
+  primary: ['primarySoft', 'onPrimarySoft'],
+  success: ['successSoft', 'success'],
+  warning: ['warningSoft', 'warning'],
+  danger: ['dangerSoft', 'danger'],
+  info: ['infoSoft', 'info'],
+  neutral: ['surfaceSunken', 'textMuted'],
+};
+
+/** Rounded, tinted square holding an icon — gives lists and settings a quick visual index. */
+export function IconTile({ name, tone = 'primary', size = 34 }: { name: IconName; tone?: Tone; size?: number }) {
+  const { colors } = useTheme();
+  const [bg, fg] = TONES[tone];
+  return (
+    <View style={{ width: size, height: size, borderRadius: size * 0.3, backgroundColor: colors[bg], alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={name} size={Math.round(size * 0.53)} color={fg} />
+    </View>
+  );
+}
 
 /** Overline · 34pt title · optional subtitle. The screen's one heading. */
 export function PageHeader({ overline, title, subtitle, right }: { overline?: string | null; title: string; subtitle?: string | null; right?: ReactNode }) {
@@ -40,14 +63,14 @@ export function SectionTitle({ title, action, onAction, actionLabel }: { title: 
 }
 
 /** A dated record: title, meta line, right-aligned figure, full-width rule beneath. */
-export function LedgerRow({ title, meta, value, valueMeta, valueColor, onPress, chevron, icon, divider = true, accessibilityLabel }: {
+export function LedgerRow({ title, meta, value, valueMeta, valueColor, onPress, chevron, icon, tone = 'primary', divider = true, accessibilityLabel }: {
   title: string; meta?: string | null; value?: string | null; valueMeta?: string | null; valueColor?: keyof ColorRoles; onPress?: () => void;
-  chevron?: boolean; icon?: IconName; divider?: boolean; accessibilityLabel?: string;
+  chevron?: boolean; icon?: IconName; tone?: Tone; divider?: boolean; accessibilityLabel?: string;
 }) {
   const { colors } = useTheme();
   const body = (
     <View style={[styles.row, divider && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }]}>
-      {icon ? <Icon name={icon} size={18} color="textMuted" /> : null}
+      {icon ? <IconTile name={icon} tone={tone} /> : null}
       <View style={{ flex: 1, gap: 2 }}>
         <Text variant="bodyStrong" numberOfLines={2}>{title}</Text>
         {meta ? <Text variant="callout" color="textMuted" numberOfLines={2}>{meta}</Text> : null}
@@ -98,12 +121,15 @@ export function HeroCard({ overline, title, meta, onPress, accessibilityLabel, c
 }) {
   const { colors } = useTheme();
   const content = (
-    <View style={[styles.hero, { backgroundColor: colors.hero, borderColor: colors.heroBorder }, style]}>
+    <LinearGradient colors={[colors.hero, colors.heroGlow]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { borderColor: colors.heroBorder }, style]}>
+      {/* Soft brand rings — decoration only. */}
+      <View pointerEvents="none" style={[styles.ring, { borderColor: colors.onHero }]} />
+      <View pointerEvents="none" style={[styles.ring, styles.ringSmall, { borderColor: colors.onHero }]} />
       <Text variant="overline" color="onHeroMuted">{overline}</Text>
       <Text variant="title" color="onHero" tabular>{title}</Text>
       {meta ? <Text variant="callout" color="onHeroMuted">{meta}</Text> : null}
       {children}
-    </View>
+    </LinearGradient>
   );
   if (!onPress) return <View accessible accessibilityLabel={accessibilityLabel ?? `${overline}: ${title}. ${meta ?? ''}`}>{content}</View>;
   return (
@@ -179,7 +205,9 @@ const styles = StyleSheet.create({
   sectionTitle: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: touchTarget + 12, paddingVertical: space.md },
   summary: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 32 },
-  hero: { borderRadius: radius.lg, padding: space.xl, gap: space.xs, borderWidth: 1 },
+  hero: { borderRadius: radius.xl, padding: space.xl, gap: space.xs, borderWidth: 1, overflow: 'hidden' },
+  ring: { position: 'absolute', width: 180, height: 180, borderRadius: 90, borderWidth: 26, opacity: 0.06, right: -60, top: -70 },
+  ringSmall: { width: 90, height: 90, borderRadius: 45, borderWidth: 14, right: 40, top: 70, opacity: 0.05 },
   note: { flexDirection: 'row', gap: space.sm, padding: space.lg, borderRadius: radius.md, alignItems: 'flex-start' },
   radio: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56, paddingHorizontal: space.lg, borderRadius: radius.md },
   radioDot: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },

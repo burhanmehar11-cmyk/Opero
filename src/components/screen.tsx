@@ -3,6 +3,8 @@ import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/theme/theme-provider';
+
+import { FadeIn } from './motion';
 import { gutter, space } from '@/theme/tokens';
 
 interface ScreenProps {
@@ -29,6 +31,7 @@ export function Screen({ children, scroll = true, topInset, bottomInset = true, 
   ];
   return (
     <KeyboardAvoidingView style={[styles.flex, { backgroundColor: colors.background }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}>
+      <FadeIn style={styles.flex} distance={8}>
       {scroll ? (
         <ScrollView
           style={styles.flex}
@@ -43,6 +46,7 @@ export function Screen({ children, scroll = true, topInset, bottomInset = true, 
       ) : (
         <View style={[styles.flex, padding]}>{children}</View>
       )}
+      </FadeIn>
       {footer && (
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.md), backgroundColor: colors.background }]}>
           {footer}

@@ -4,7 +4,8 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Icon, type IconName } from '@/components/icon';
-import { HeaderAction, HeroCard, LedgerRow, SectionTitle } from '@/components/ledger';
+import { HeaderAction, HeroCard, IconTile, LedgerRow, SectionTitle, type Tone } from '@/components/ledger';
+import { FadeIn } from '@/components/motion';
 import { Screen } from '@/components/screen';
 import { Banner } from '@/components/states';
 import { TaskRow } from '@/components/task-row';
@@ -15,6 +16,7 @@ import { listChase } from '@/features/chase/repo';
 import { runDueRecurring } from '@/features/recurring/repo';
 import { listDocuments, receivablesByCurrency } from '@/features/documents/repo';
 import { cancelAllReminders } from '@/features/notifications/reminders';
+import { setSetting } from '@/features/settings/repo';
 import { listTasks } from '@/features/tasks/repo';
 import { useAction } from '@/hooks/use-action';
 import { useCreateDocument } from '@/hooks/use-create-document';
@@ -83,6 +85,7 @@ export default function Today() {
     <Screen topInset onRefresh={q.refresh}>
       <View style={styles.topRow}>
         <Text variant="callout" color="textMuted" numberOfLines={1} style={{ flex: 1 }}>{ws.name}</Text>
+        <ThemeToggle />
         <HeaderAction label="Search" onPress={() => router.push('/search')} />
       </View>
       <View style={{ gap: 2, marginTop: -space.sm }}>
@@ -93,21 +96,23 @@ export default function Today() {
       {ws.is_demo ? <Banner tone="warning" icon="flask-outline" title="Sample data" message="Records marked “Sample” are examples." action="Start fresh" onAction={startFresh} /> : null}
 
       {d?.next ? (
+        <FadeIn delay={80}>
         <HeroCard
           overline={nextOverdue ? 'Overdue follow-up' : 'Next follow-up'}
           title={d.next.title}
           meta={[nextWhen, d.next.customer_name?.replace(/^Sample · /, '')].filter(Boolean).join(' · ') || 'No due date'}
           onPress={() => router.push(`/tasks/${d.next!.id}`)}
         />
+        </FadeIn>
       ) : null}
 
       <QuickCreate
         items={[
-          { icon: 'document-text-outline', label: 'Quote', onPress: () => createDoc('quote') },
-          { icon: 'receipt-outline', label: 'Invoice', onPress: () => createDoc('invoice') },
-          { icon: 'wallet-outline', label: 'Expense', onPress: () => router.push('/expenses/edit') },
-          { icon: 'checkbox-outline', label: 'Task', onPress: () => router.push('/tasks/edit') },
-          { icon: 'person-add-outline', label: 'Customer', onPress: () => router.push('/customers/edit') },
+          { icon: 'document-text-outline', label: 'Quote', tone: 'info', onPress: () => createDoc('quote') },
+          { icon: 'receipt-outline', label: 'Invoice', tone: 'primary', onPress: () => createDoc('invoice') },
+          { icon: 'wallet-outline', label: 'Expense', tone: 'warning', onPress: () => router.push('/expenses/edit') },
+          { icon: 'checkbox-outline', label: 'Task', tone: 'success', onPress: () => router.push('/tasks/edit') },
+          { icon: 'person-add-outline', label: 'Customer', tone: 'neutral', onPress: () => router.push('/customers/edit') },
         ]}
       />
 
@@ -129,6 +134,7 @@ export default function Today() {
             <LedgerRow
               key={c.doc.id}
               icon={c.doc.type === 'quote' ? 'document-text-outline' : 'cash-outline'}
+              tone={c.reason === 'overdue' ? 'danger' : c.doc.type === 'quote' ? 'info' : 'warning'}
               title={`Remind ${c.customer.name?.replace(/^Sample · /, '') ?? 'customer'}`}
               meta={`${c.doc.type === 'quote' ? 'Quote' : 'Invoice'} ${c.doc.number ?? ''} · ${c.reason === 'overdue' ? `${c.days} ${c.days === 1 ? 'day' : 'days'} overdue` : c.reason === 'deposit_due' ? 'deposit unpaid' : c.reason === 'quote_waiting' ? 'no answer yet' : 'due soon'}`}
               value={formatAmount(c.amount, c.doc.currency, ws.locale)}
@@ -209,7 +215,25 @@ function relativeDay(iso: string, tz: string, locale: string) {
   return formatRelativeInstant(iso, tz, locale).split(',')[0] ?? '';
 }
 
-function QuickCreate({ items }: { items: { icon: IconName; label: string; onPress: () => void }[] }) {
+/** One-tap light/dark switch. "Match system" stays available in More → Appearance. */
+function ThemeToggle() {
+  const db = useDb();
+  const { dark } = useTheme();
+  const next = dark ? 'light' : 'dark';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Switch to ${next} theme`}
+      onPress={() => setSetting(db, 'theme', next)}
+      hitSlop={8}
+      style={({ pressed }) => [styles.themeBtn, pressed && { opacity: 0.6 }]}
+    >
+      <Icon name={dark ? 'sunny-outline' : 'moon-outline'} size={20} color="text" />
+    </Pressable>
+  );
+}
+
+function QuickCreate({ items }: { items: { icon: IconName; label: string; tone: Tone; onPress: () => void }[] }) {
   const { colors } = useTheme();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }} accessibilityLabel="Create manually">
@@ -221,7 +245,7 @@ function QuickCreate({ items }: { items: { icon: IconName; label: string; onPres
           onPress={i.onPress}
           style={({ pressed }) => [styles.chip, { borderColor: colors.borderStrong, backgroundColor: colors.surface }, pressed && { opacity: 0.7 }]}
         >
-          <Icon name={i.icon} size={18} color="primary" />
+          <IconTile name={i.icon} tone={i.tone} size={30} />
           <Text variant="subheading">{i.label}</Text>
         </Pressable>
       ))}
@@ -231,5 +255,6 @@ function QuickCreate({ items }: { items: { icon: IconName; label: string; onPres
 
 const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, minHeight: 44, borderRadius: radius.pill, borderWidth: 1 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: space.xs + 2, paddingRight: space.lg, minHeight: 44, borderRadius: radius.pill, borderWidth: 1 },
+  themeBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

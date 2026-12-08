@@ -23,7 +23,7 @@ The app already has the seams for this: `src/features/billing/store.ts` (adapter
 
 ## What the founder needs to do (I can't create accounts or accept terms)
 - [ ] Paddle account; business verification; request approval for **hosted checkout for mobile apps**.
-- [ ] Create Product “Opero Pro” with prices: USD 14.99/month and USD 119.99/year (hypotheses) in Paddle **sandbox** first.
+- [ ] Create Product “Opero Pro” with prices: USD 9.99/month and USD 79.99/year (D-036) in Paddle **sandbox** first.
 - [ ] Approve a domain or redirect URL (`opero://billing/return`) in Paddle.
 - [ ] Decide on RevenueCat (recommended) vs. own backend; create the RevenueCat project and connect Paddle.
 - [ ] For non-US: App Store Connect subscription group + products; Google Play subscriptions with base plans; sandbox testers.

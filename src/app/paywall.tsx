@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
-import { InfoNote, PageHeader, RadioOption } from '@/components/ledger';
+import { InfoNote, PageHeader, RadioOption, TextLink } from '@/components/ledger';
 import { Screen } from '@/components/screen';
 import { Banner } from '@/components/states';
 import { Text } from '@/components/text';
@@ -89,9 +89,9 @@ export default function Paywall() {
           )
         ) : null}
         <View style={{ gap: space.xs }}>
-          <Benefit text="Unlimited issued quotes and invoices" />
-          <Benefit text="Unlimited active customers" />
+          {PLANS.pro.features.map((f) => <Benefit key={f} text={f} />)}
           <Text variant="caption" color="textMuted">Free keeps unlimited drafts, tasks, notes, search, payments and export.</Text>
+          <TextLink label="Compare Free and Pro" onPress={() => router.push('/plans')} />
         </View>
         <View style={{ gap: space.sm }} accessibilityRole="radiogroup">
           <RadioOption label="Monthly" detail={offers?.status === 'available' ? `${offers.offers.find((o) => o.period === 'monthly')?.price ?? ''} / month` : undefined} selected={period === 'monthly'} onPress={() => setPeriod('monthly')} />

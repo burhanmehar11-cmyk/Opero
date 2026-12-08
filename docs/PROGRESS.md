@@ -45,6 +45,13 @@ Device checks pending: QR scanning from a printed PDF, WhatsApp/SMS hand-off, re
 - Evidence: `assistant/ai-plan.test.ts` (13 tests: hallucinated price/currency/quantity/name/phone/date dropped, 5-action cap, rate-limit and offline fallback).
 - Founder steps: server/ai/README.md (OK to create the `opero-ai` EAS project, key as EAS Secret, Google quota cap, `EXPO_PUBLIC_AI_ENDPOINT`, Data safety + privacy policy before production).
 
+## Website, plans and polish (8 Dec 2026)
+- **Website** (`scripts/site/build-site.mjs` → `site/`, GitHub Pages at operopro.app): landing page in the style the founder pointed to (sticky nav, hero with an HTML phone mockup, stats strip, six numbered feature cards with mini mockups, how it works, privacy split, pricing with yearly/monthly toggle and comparison table, two-column FAQ, closing CTA, footer System/Light/Dark switcher, scroll reveal that respects reduced motion). Pricing page, Terms/Privacy (now with the Opero AI section)/Refunds/Support kept. No third-party scripts; Paddle.js only loads when `OPERO_PADDLE_CLIENT_TOKEN` + price ids are set at build time — keep it off until a web purchase unlocks Pro in the app.
+- **Pricing (D-036):** Free (10 customers, 10 issued/month, AI 20/month) · Pro US$9.99/month or US$79.99/year. Not enforced during the beta.
+- **App:** Plans screen (`src/app/plans.tsx`); quick theme switch (Today sun/moon, More → Theme); `components/motion.tsx` (FadeIn on every Screen, press spring on Button, recording Pulse; Reduce Motion → instant); tinted `IconTile` in rows and quick actions; gradient `HeroCard` (`heroGlow` role, contrast-tested); filled Capture tab button; Android slide/bottom-sheet transitions. JS only — Android fingerprint still `0028655f…`, so it ships as an OTA update for that runtime.
+- Company logo (Business profile → Logo, printed on PDFs) and payment link + QR (Settings → Documents) already existed; More now shows whether a logo is added.
+- Checked: `npm run check` (20 suites, 211 tests), Android export, site screenshots in light/dark/mobile with no console errors, theme + billing toggles in Playwright.
+
 ## Commands run (3 Dec 2026)
 | Command | Result |
 |---|---|

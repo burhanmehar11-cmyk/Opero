@@ -1,11 +1,12 @@
 import * as Haptics from 'expo-haptics';
-import { ActivityIndicator, Pressable, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Animated, Pressable, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 
 import { brandColors } from '@/theme/palette';
 import { useTheme } from '@/theme/theme-provider';
 import { radius, space, touchTarget } from '@/theme/tokens';
 
 import { Icon, type IconName } from './icon';
+import { usePressScale } from './motion';
 import { Text } from './text';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'accent' | 'inverse' | 'link';
@@ -21,7 +22,7 @@ export interface ButtonProps extends Omit<PressableProps, 'children' | 'style'> 
   style?: StyleProp<ViewStyle>;
 }
 
-export function Button({ title, variant = 'primary', size = 'md', icon, loading, disabled, fullWidth, haptic = true, onPress, style, ...rest }: ButtonProps) {
+export function Button({ title, variant = 'primary', size = 'md', icon, loading, disabled, fullWidth, haptic = true, onPress, onPressIn, onPressOut, style, ...rest }: ButtonProps) {
   const { colors } = useTheme();
   const palette = {
     primary: { bg: colors.primary, fg: 'onPrimary' as const, border: colors.primary },
@@ -37,13 +38,23 @@ export function Button({ title, variant = 'primary', size = 'md', icon, loading,
   const fgColor = palette.raw ?? colors[palette.fg];
   const height = size === 'lg' ? 54 : size === 'sm' ? 40 : touchTarget;
   const isDisabled = disabled || loading;
+  const press = usePressScale(variant === 'link' ? 1 : 0.97);
   return (
+    <Animated.View style={{ transform: [{ scale: press.scale }], alignSelf: fullWidth ? 'stretch' : undefined, flex: (StyleSheet.flatten(style)?.flex as number | undefined) }}>
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityState={{ disabled: !!isDisabled, busy: !!loading }}
       disabled={isDisabled}
       hitSlop={size === 'sm' ? 4 : 0}
+      onPressIn={(e) => {
+        press.pressIn();
+        onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        press.pressOut();
+        onPressOut?.(e);
+      }}
       onPress={(e) => {
         if (haptic && (variant === 'primary' || variant === 'accent')) Haptics.selectionAsync().catch(() => {});
         onPress?.(e);
@@ -73,6 +84,7 @@ export function Button({ title, variant = 'primary', size = 'md', icon, loading,
         </View>
       )}
     </Pressable>
+    </Animated.View>
   );
 }
 

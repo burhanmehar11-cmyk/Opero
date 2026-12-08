@@ -14,6 +14,7 @@ import DocumentScreen from '@/app/documents/[id]';
 import RecordPayment from '@/app/documents/payment';
 import Paywall from '@/app/paywall';
 import Billing from '@/app/settings/billing';
+import Plans from '@/app/plans';
 import Data from '@/app/settings/data';
 import ChaseList from '@/app/chase';
 import PayScreen from '@/app/documents/pay';
@@ -185,9 +186,21 @@ describe('ledger screens with the guide\'s reference transaction', () => {
     await renderWithApp(<Billing />, db);
     expect(await screen.findByText('Opero Beta')).toBeTruthy();
     // No prices or purchase controls while purchases aren't connected.
-    expect(screen.queryByText(/\$14\.99/)).toBeNull();
+    expect(screen.queryByText(/\$9\.99/)).toBeNull();
     expect(screen.queryByText('Restore purchases')).toBeNull();
     expect(await screen.findByText('Issued this month')).toBeTruthy();
+  });
+
+  it('plans compares Free and Pro, says purchases are not open and offers no purchase button', async () => {
+    const db = await demoDb();
+    await renderWithApp(<Plans />, db);
+    expect(await screen.findByText('$79.99 a year')).toBeTruthy();
+    expect(screen.getByText('Opero Pro · planned price')).toBeTruthy();
+    expect(screen.getByText(/Purchases aren’t open yet/)).toBeTruthy();
+    expect(screen.queryByText('Upgrade to Pro')).toBeNull();
+    fireEvent.press(screen.getByText('Monthly'));
+    expect(await screen.findByText('$9.99 a month')).toBeTruthy();
+    expect(screen.getByLabelText('Payment link and QR on invoices: Free not included, Pro included')).toBeTruthy();
   });
 
   it('data & backup shows that no export has been made', async () => {

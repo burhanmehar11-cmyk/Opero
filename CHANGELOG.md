@@ -2,8 +2,15 @@
 
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/); versioning: SemVer.
 
-## [Unreleased] — 2026-12-03
+## [Unreleased] — 2026-12-08
 ### Added
+- **New website** (operopro.app): full landing page with product walkthrough, features, privacy, pricing with a yearly/monthly toggle, plan comparison, FAQ and a System/Light/Dark theme switcher. Paddle checkout is built in but stays off until a web purchase can unlock Pro in the app.
+- **Plans screen** (More → Plans): Free vs Pro side by side with planned prices; says clearly that purchases aren't open yet and everything is free during the beta.
+- **Quick theme switch:** a sun/moon button on Today and a System/Light/Dark control at the top of More.
+- **Motion:** screens fade in, buttons spring on press, the recording label pulses, Android screens slide in and modals rise from the bottom. All of it turns off with the system Reduce Motion setting.
+- **More colour:** tinted icon tiles on rows and quick actions, a gradient hero card, a filled Capture button in the tab bar.
+### Changed
+- Pricing: Pro is now planned at US$9.99/month or US$79.99/year (was US$14.99/US$119.99); Free now includes 10 issued documents a month (was 5).
 - **Get paid:** a chase list of overdue invoices, deposits due, invoices due soon and quotes waiting for an answer, with a ready-to-edit reminder that opens WhatsApp, SMS or email (Opero never sends anything itself). Today shows the top three.
 - **Payment link + QR:** add your Stripe, PayPal or other https payment link in Settings → Documents; it is printed on quotes and invoices with a QR code and shared from a full-screen “Payment link & QR” page.
 - **Deposits** on quotes and invoices (percentage or fixed amount), carried from quote to invoice and shown as “Deposit due now” until paid.

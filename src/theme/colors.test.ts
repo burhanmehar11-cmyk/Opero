@@ -23,8 +23,11 @@ const pairs: [keyof ColorRoles, keyof ColorRoles, number][] = [
   ['danger', 'surface', AA_TEXT],
   ['onHero', 'hero', AA_TEXT],
   ['onHeroMuted', 'hero', AA_TEXT],
+  ['onHero', 'heroGlow', AA_TEXT],
+  ['onHeroMuted', 'heroGlow', AA_TEXT],
   ['primary', 'primarySoft', AA_TEXT],
   ['borderStrong', 'surface', AA_LARGE],
+  ['textMuted', 'surfaceSunken', AA_LARGE],
   ['warning', 'background', AA_TEXT],
   ['danger', 'background', AA_TEXT],
 ];

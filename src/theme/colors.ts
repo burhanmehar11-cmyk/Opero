@@ -27,6 +27,8 @@ export interface ColorRoles {
   onHero: string;
   onHeroMuted: string;
   heroBorder: string;
+  /** Second stop of the hero card's diagonal gradient (same text contrast as hero). */
+  heroGlow: string;
   accent: string;
   onAccent: string;
   success: string;
@@ -59,6 +61,7 @@ export const lightColors: ColorRoles = {
   onHero: '#FFFFFF',
   onHeroMuted: '#C5DDD2',
   heroBorder: '#173D33',
+  heroGlow: '#1F5A49',
   accent: b.signal,
   onAccent: b.ink,
   success: '#1E6B4F',
@@ -91,6 +94,7 @@ export const darkColors: ColorRoles = {
   onHero: '#F0F5EF',
   onHeroMuted: '#B4C5BA',
   heroBorder: '#3B5146',
+  heroGlow: '#285446',
   accent: b.signal,
   onAccent: b.night,
   success: '#9EDFC4',

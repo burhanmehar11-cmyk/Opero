@@ -39,6 +39,8 @@ Also run `npx expo export --platform ios --platform android` when touching nativ
 - Purchases: store adapter reports unavailable (no RevenueCat yet); `ENFORCE_LIMITS=false`.
 - Phase A money features done (payment link + QR, deposits, Get paid list, recurring drafts, expenses, reports/CSV; migration 3).
 - Opero AI: Gemini behind our endpoint in `server/ai` (API-only Expo project for EAS Hosting; separate npm package, excluded from app tsconfig/eslint/jest). **Not deployed.** The model returns a plan; `ai-plan.ts` checks it against the user's words. Off by default; hidden unless `EXPO_PUBLIC_AI_ENDPOINT` is set. No Firebase. Deploying, billing and production variables need founder approval (server/ai/README.md).
+- Pricing D-036: Free / Pro US$9.99 mo · US$79.99 yr (`plans.ts` and `scripts/site/build-site.mjs` must match). Website = `node scripts/site/build-site.mjs` → `site/` (GitHub Pages). The app never links to web checkout.
+- Motion: use `src/components/motion.tsx` (RN Animated, Reduce Motion aware) — no Reanimated, to keep the native fingerprint.
 - Cloud sync and RevenueCat subscriptions are **not implemented** and require founder approval.
 - Releases: push to `main` → EAS Workflows (`.eas/workflows/`) publishes an Android OTA update, or builds + submits to Play when the fingerprint changes. Expo Go previews: `APP_VARIANT=expo-go eas update --branch preview --environment preview`. Don't edit `runtimeVersion` in app.json — it lives in `app.config.ts`.
 - See `docs/PROGRESS.md` for the F01–F15 matrix and known gaps.

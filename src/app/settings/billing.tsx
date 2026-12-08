@@ -44,7 +44,7 @@ export default function Billing() {
         ) : (
           <>
             <Text variant="callout" color="textMuted">Opero Pro is planned at {PLANS.pro.price.monthly}/month or {PLANS.pro.price.annual}/year. Final prices will come from the {STORE_NAME}.</Text>
-            <TextLink label="See what Pro includes" onPress={() => router.push('/paywall')} />
+            <TextLink label="See what Pro includes" onPress={() => router.push('/plans')} />
           </>
         )}
       </View> : null}
@@ -70,6 +70,7 @@ export default function Billing() {
             <LedgerRow icon="open-outline" title="Manage subscription" meta={`Opens ${STORE_NAME} subscriptions`} onPress={openManageSubscriptions} />
           </>
         ) : null}
+        <LedgerRow icon="pricetags-outline" tone="info" title="Compare plans" meta="What Free and Pro include" onPress={() => router.push('/plans')} />
         <LedgerRow icon="cloud-download-outline" title="Back up business data" meta="Customers, documents and payments" onPress={() => router.push('/settings/data')} divider={false} />
       </View>
     </Screen>

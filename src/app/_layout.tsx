@@ -13,7 +13,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect, useMemo } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ErrorState } from '@/components/states';
@@ -111,7 +111,12 @@ function AppStack({ ready }: { ready: boolean }) {
     headerTitle: '',
     headerBackTitleStyle: { fontFamily: fonts.medium },
     contentStyle: { backgroundColor: colors.background },
+    // Android's default is a plain fade; use the native slide so navigation has direction.
+    animation: Platform.OS === 'android' ? ('ios_from_right' as const) : ('default' as const),
   };
+
+  // Modals rise from the bottom on Android (iOS keeps its native sheet).
+  const sheet = { presentation: 'modal' as const, ...(Platform.OS === 'android' ? { animation: 'slide_from_bottom' as const } : {}) };
 
   return (
     <NavThemeProvider value={navTheme}>
@@ -121,28 +126,29 @@ function AppStack({ ready }: { ready: boolean }) {
         <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Back' }} />
         <Stack.Screen name="capture" options={{ presentation: 'fullScreenModal', headerShown: false }} />
-        <Stack.Screen name="paywall" options={{ presentation: 'modal', headerShown: false }} />
+        <Stack.Screen name="paywall" options={{ ...sheet, headerShown: false }} />
         <Stack.Screen name="customers/[id]" options={{ headerBackTitle: 'Customers' }} />
-        <Stack.Screen name="customers/edit" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="customers/note" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="customers/edit" options={sheet} />
+        <Stack.Screen name="customers/note" options={sheet} />
         <Stack.Screen name="tasks/index" options={{ headerBackTitle: 'Back' }} />
         <Stack.Screen name="tasks/[id]" options={{ headerBackTitle: 'Tasks' }} />
-        <Stack.Screen name="tasks/edit" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="tasks/edit" options={sheet} />
         <Stack.Screen name="documents/[id]" options={{ headerBackTitle: 'Documents' }} />
         <Stack.Screen name="documents/preview" options={{ headerBackTitle: 'Back' }} />
-        <Stack.Screen name="documents/item" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="documents/payment" options={{ presentation: 'modal', headerShown: false }} />
+        <Stack.Screen name="documents/item" options={sheet} />
+        <Stack.Screen name="documents/payment" options={{ ...sheet, headerShown: false }} />
         <Stack.Screen name="documents/pay" options={{ headerBackTitle: 'Back' }} />
-        <Stack.Screen name="email" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="email" options={sheet} />
         <Stack.Screen name="chase" options={{ headerBackTitle: 'Back' }} />
         <Stack.Screen name="recurring/index" options={{ headerBackTitle: 'Back' }} />
         <Stack.Screen name="expenses/index" options={{ headerBackTitle: 'Back' }} />
-        <Stack.Screen name="expenses/edit" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="expenses/edit" options={sheet} />
         <Stack.Screen name="reports" options={{ headerBackTitle: 'Back' }} />
-        <Stack.Screen name="recurring/edit" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="remind" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="recurring/edit" options={sheet} />
+        <Stack.Screen name="remind" options={sheet} />
         <Stack.Screen name="search" options={{ headerBackTitle: 'Back' }} />
         <Stack.Screen name="history" options={{ headerBackTitle: 'Back' }} />
+        <Stack.Screen name="plans" options={{ headerBackTitle: 'Back' }} />
         {SETTINGS_ROUTES.map((name) => (
           <Stack.Screen key={name} name={name} options={{ headerBackTitle: 'More' }} />
         ))}
