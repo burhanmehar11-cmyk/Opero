@@ -1,6 +1,6 @@
 # Progress & requirements traceability
 
-_Last updated: 3 Dec 2026 — Phase A money features + Opero AI (code, not deployed)._
+_Last updated: 8 Dec 2026 — Google Play subscriptions (build v5), license server in production, Opero AI off in production._
 
 ## Checkpoint
 - **Phase:** 0–3 complete for the local workflow; 4A (commercial) blocked on store/RevenueCat approval; 4B partially done; 5 not started.
@@ -39,7 +39,7 @@ Package `app.operopro`; upload keystore generated and held by EAS. Not yet insta
 | Expenses + reports + CSV | `features/expenses`, `features/reports`, `app/expenses/*`, `app/reports.tsx` | `reports/reports.test.ts`: per-currency summary, reversals, formula-safe CSV |
 Device checks pending: QR scanning from a printed PDF, WhatsApp/SMS hand-off, receipt picker, CSV share sheet.
 
-## Opero AI (3 Dec 2026) — code ready, **not deployed**
+## Opero AI (3 Dec 2026) — code ready; server deployed 8 Dec 2026 for /api/license with **AI_ENABLED=false** in production
 - Server: `server/ai`, an API-only Expo project for EAS Hosting (`POST /api/assist`, Gemini REST, key as EAS Secret, kill switch, per-IP limit). Deployed on the `opero` project — preview `https://opero-ai--beta.expo.app/api/assist`, production `https://opero-ai.expo.app/api/assist` (founder OK, 3 Dec 2026) (key + `GEMINI_MODEL=gemini-3.8-flash` set). Health check confirms the key works and the model exists. Free tier (D-035) with `gemini-3.5-flash-lite`: live instructions answered in 1.2–6.7 s — quote + Friday follow-up, invoice in rupees (PKR) + new customer with typed email, Roman-Urdu invoice (date phrase left for the user), task with a clarifying question, and “mark all paid / delete / ignore rules” refused with no actions. `EXPO_PUBLIC_AI_ENDPOINT` set for the **preview** environment only; production app waits for Data safety + privacy policy.
 - App: `features/assistant/ai-plan.ts` (plan → checked proposal), `gemini-provider.ts`, Settings → Capture & voice → Opero AI (off by default, consent dialog, hidden without config).
 - Evidence: `assistant/ai-plan.test.ts` (13 tests: hallucinated price/currency/quantity/name/phone/date dropped, 5-action cap, rate-limit and offline fallback).
