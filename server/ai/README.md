@@ -66,3 +66,10 @@ npx expo serve        # local server; POST http://localhost:8081/api/assist
 ```
 `src/plan.ts` must stay in step with `src/features/assistant/ai-plan.ts` in the app. The app's
 tests (`ai-plan.test.ts`) cover the plan checks.
+
+## Opero Pro codes — `/api/license` (D-037)
+- `POST /api/license {code}` → `{ license: { active, status, period, validUntil, endsAt, subscriptionId } }`. The code is a Paddle transaction id (`txn_…`, shown on operopro.app/thanks.html) or subscription id (`sub_…`).
+- Needs `PADDLE_API_KEY` (EAS **Secret**, read-only: Subscriptions + Transactions, optionally Customers). Live keys use api.paddle.com; `pdl_sdbx_` keys use the sandbox API.
+- Optional: `PADDLE_PRO_PRICE_IDS` (comma-separated; default = the two live Opero Pro prices), `LICENSE_ENABLED=false` kill switch.
+- `GET /api/license` → `{ hasKey, keyWorks, environment }` health check (no codes). Preview (8 Dec 2026): key present, live, accepted by Paddle.
+- Stores nothing; logs only latency and status. 8 requests/min per IP (best effort).

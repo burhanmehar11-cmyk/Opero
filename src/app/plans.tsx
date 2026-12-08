@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
-import { HeroCard, InfoNote, PageHeader, SectionTitle } from '@/components/ledger';
+import { HeroCard, InfoNote, LedgerRow, PageHeader, SectionTitle } from '@/components/ledger';
 import { FadeIn } from '@/components/motion';
 import { Screen } from '@/components/screen';
 import { Segmented } from '@/components/segmented';
@@ -77,8 +77,17 @@ export default function Plans() {
       {PURCHASES_AVAILABLE ? (
         <Text variant="caption" color="textMuted">Planned prices in US dollars. The store shows the final price in your currency before you pay.</Text>
       ) : (
-        <InfoNote icon="sparkles-outline">Opero is in beta: every Pro feature is unlocked for you now, free. Purchases aren’t open yet — we’ll tell you in the app before paid plans start, and you choose whether to upgrade.</InfoNote>
+        settings.plan === 'pro' ? null : <InfoNote icon="sparkles-outline">Opero is in beta: every Pro feature is unlocked for you now, free. Purchases aren’t open yet — we’ll tell you in the app before paid plans start, and you choose whether to upgrade.</InfoNote>
       )}
+
+      <LedgerRow
+        icon="key-outline"
+        tone="warning"
+        title={settings.webLicense ? 'Your Opero Pro code' : 'Have an Opero Pro code?'}
+        meta={settings.webLicense ? (settings.plan === 'pro' ? 'Pro is on for this phone' : 'Pro is off — check the code') : 'Enter it to unlock Pro on this phone'}
+        onPress={() => router.push('/redeem')}
+        divider={false}
+      />
 
       <View>
         <SectionTitle title="Compare plans" />

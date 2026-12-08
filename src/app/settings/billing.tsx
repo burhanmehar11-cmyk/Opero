@@ -31,7 +31,11 @@ export default function Billing() {
     <Screen>
       <Stack.Screen options={{ headerRight: () => <HeaderAction label="Support" onPress={() => router.push('/settings/help')} /> }} />
       <PageHeader title={PURCHASES_AVAILABLE ? 'Billing' : 'Plan & usage'} />
-      <HeroCard overline="Current plan" title={PURCHASES_AVAILABLE ? `Opero ${plan.name}` : 'Opero Beta'} meta={settings.plan === 'pro' ? STORE_NAME : 'Free · every feature unlocked during the beta'} />
+      <HeroCard
+        overline="Current plan"
+        title={PURCHASES_AVAILABLE || settings.plan === 'pro' ? `Opero ${plan.name}` : 'Opero Beta'}
+        meta={settings.plan === 'pro' ? (settings.webLicense ? 'Unlocked with your Opero Pro code' : STORE_NAME) : 'Free · every feature unlocked during the beta'}
+      />
 
       {/* Until real store purchases exist, no prices or purchase controls are shown. */}
       {PURCHASES_AVAILABLE ? <View style={{ gap: space.sm }}>
@@ -70,6 +74,7 @@ export default function Billing() {
             <LedgerRow icon="open-outline" title="Manage subscription" meta={`Opens ${STORE_NAME} subscriptions`} onPress={openManageSubscriptions} />
           </>
         ) : null}
+        <LedgerRow icon="key-outline" tone="warning" title={settings.webLicense ? 'Your Opero Pro code' : 'Have an Opero Pro code?'} meta={settings.webLicense ? 'Status, re-check or remove' : 'Unlock Pro on this phone'} onPress={() => router.push('/redeem')} />
         <LedgerRow icon="pricetags-outline" tone="info" title="Compare plans" meta="What Free and Pro include" onPress={() => router.push('/plans')} />
         <LedgerRow icon="cloud-download-outline" title="Back up business data" meta="Customers, documents and payments" onPress={() => router.push('/settings/data')} divider={false} />
       </View>

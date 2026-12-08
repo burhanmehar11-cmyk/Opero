@@ -149,6 +149,7 @@ function AppStack({ ready }: { ready: boolean }) {
         <Stack.Screen name="search" options={{ headerBackTitle: 'Back' }} />
         <Stack.Screen name="history" options={{ headerBackTitle: 'Back' }} />
         <Stack.Screen name="plans" options={{ headerBackTitle: 'Back' }} />
+        <Stack.Screen name="redeem" options={sheet} />
         {SETTINGS_ROUTES.map((name) => (
           <Stack.Screen key={name} name={name} options={{ headerBackTitle: 'More' }} />
         ))}

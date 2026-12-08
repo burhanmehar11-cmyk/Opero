@@ -12,6 +12,13 @@ _Researched 2 Dec 2026. Store rules are changing and under appeal; re-check befo
 
 Sources: [Paddle for mobile](https://developer.paddle.com/get-started/how-paddle-works/mobile/) · [Paddle hosted checkout for apps](https://developer.paddle.com/build/mobile-apps/link-out-mobile-app-hosted-checkout-app/) · [Paddle Web Monetization Kit](https://developer.paddle.com/get-started/starter-kits/web-monetization/) · [Paddle: Apple vs Epic](https://www.paddle.com/blog/apple-vs-epic-app-store-changes) · [RevenueCat on the ruling](https://www.revenuecat.com/blog/growth/apple-anti-steering-ruling-monetization-strategy) · [Google Play US policy update](https://support.google.com/googleplay/android-developer/answer/15582165?hl=en) · [App Store external links 2026 guide](https://appstorereview.app/guides/app-store-external-payment-links-digital-purchases)
 
+## Status (8 Dec 2026) — D-037
+- Paddle **live**: product Opero Pro, prices `pri_01m9amqwf729eb9x557kwps1w5` (US$9.99/month) and `pri_01m9ams0p9mhb68fy6m77brm1j` (US$79.99/year), client-side token in `scripts/site/paddle.json`, read-only API key as EAS Secret `PADDLE_API_KEY`. Domain approved.
+- Site: checkout built; **public checkout off** (`publicCheckout:false`). Unlisted `operopro.app/checkout-test.html` (noindex) has live checkout for the founder's end-to-end test. After payment Paddle → `/thanks.html?txn=…` shows the Opero Pro code.
+- Server: `/api/license` on EAS Hosting (preview deployed; production deploy pending founder OK).
+- App: More → Plans → “Have an Opero Pro code?” (`src/app/redeem.tsx`, `features/billing/web-license.ts`); daily re-check; Billing shows Pro.
+- Go-live checklist: buy monthly on checkout-test → code shown → enter in app (Expo Go preview) → Pro on → refund in Paddle → “Check now” → Pro off → set `publicCheckout:true`, rebuild, push; deploy server to production; merge to `main` for the production app.
+
 ## Recommended architecture (hybrid, no custom backend needed)
 1. **Paddle hosted checkout for US customers** (iOS link-out + Google US external-links program). Paddle is merchant of record: it handles payment, sales tax/VAT, refunds and chargebacks.
 2. **Native in-app purchase for everyone else** (App Store / Google Play), so Pro can be sold worldwide without rejection.

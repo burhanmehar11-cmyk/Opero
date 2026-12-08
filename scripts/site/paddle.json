@@ -1,0 +1,7 @@
+{
+  "$comment": "Paddle Billing (live). All values here are public: the client-side token and price ids appear in the page source anyway. Never put an API key (pdl_…) here. publicCheckout=false keeps the Upgrade button off on the public pages; checkout-test.html (unlisted, noindex) always has it.",
+  "clientToken": "live_d635f71d57bc71e4a76f9c7dc11",
+  "priceMonthly": "pri_01m9amqwf729eb9x557kwps1w5",
+  "priceAnnual": "pri_01m9ams0p9mhb68fy6m77brm1j",
+  "publicCheckout": false
+}

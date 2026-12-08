@@ -17,6 +17,18 @@ export interface ExportRecord {
   tasks: number;
 }
 
+/** Opero Pro code entered on this phone and the server's last answer for it. */
+export interface WebLicense {
+  code: string;
+  active: boolean;
+  status: string;
+  period: 'monthly' | 'annual' | null;
+  validUntil: string | null;
+  endsAt: string | null;
+  subscriptionId: string;
+  checkedAt: string;
+}
+
 export interface AppSettings {
   theme: ThemePreference;
   /** Reminder lead time for new tasks: -1 = no reminder, 0 = at due time, n = minutes before. */
@@ -35,6 +47,7 @@ export interface AppSettings {
   /** Last successful backup export (shown in Data & backup). */
   lastExport: ExportRecord | null;
   plan: 'free' | 'pro';
+  webLicense: WebLicense | null;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -49,6 +62,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   lastExport: null,
   paper: 'A4',
   plan: 'free',
+  webLicense: null,
 };
 
 export async function getSettings(db: Db): Promise<AppSettings> {

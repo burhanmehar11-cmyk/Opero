@@ -7,7 +7,7 @@
  *
  * Business details live in SITE below — keep them accurate; Paddle reviews these pages.
  */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,18 +31,24 @@ const SITE = {
 };
 
 /**
- * Paddle web checkout. Off unless every value is supplied at build time — the Pro button
- * then opens Paddle's hosted overlay. Only turn this on once a web purchase unlocks Pro in the
- * app (docs/BILLING.md); until then the page says purchases are not open yet.
+ * Paddle web checkout (scripts/site/paddle.json; env vars override for one-off builds).
  *   OPERO_PADDLE_CLIENT_TOKEN  public client-side token (live_… or test_…), safe to publish
  *   OPERO_PADDLE_PRICE_MONTHLY / OPERO_PADDLE_PRICE_ANNUAL  price ids (pri_…)
+ *   OPERO_PADDLE_PUBLIC_CHECKOUT=true|false  overrides publicCheckout
+ * Public pages get the Upgrade button only with publicCheckout=true — turn that on once a
+ * purchase is tested end to end (buy → code on thanks.html → app unlocks Pro). The unlisted
+ * checkout-test.html always has checkout when the values exist.
  */
+const paddleFile = JSON.parse(readFileSync(join(root, 'scripts', 'site', 'paddle.json'), 'utf8'));
 const PADDLE = {
-  token: process.env.OPERO_PADDLE_CLIENT_TOKEN || '',
-  monthly: process.env.OPERO_PADDLE_PRICE_MONTHLY || '',
-  annual: process.env.OPERO_PADDLE_PRICE_ANNUAL || '',
+  token: process.env.OPERO_PADDLE_CLIENT_TOKEN || paddleFile.clientToken || '',
+  monthly: process.env.OPERO_PADDLE_PRICE_MONTHLY || paddleFile.priceMonthly || '',
+  annual: process.env.OPERO_PADDLE_PRICE_ANNUAL || paddleFile.priceAnnual || '',
 };
-const checkoutOn = Boolean(PADDLE.token && PADDLE.monthly && PADDLE.annual);
+const paddleConfigured = Boolean(PADDLE.token && PADDLE.monthly && PADDLE.annual);
+const publicCheckout = (process.env.OPERO_PADDLE_PUBLIC_CHECKOUT ?? String(paddleFile.publicCheckout ?? false)) === 'true';
+const checkoutOn = paddleConfigured && publicCheckout;
+for (const id of [PADDLE.monthly, PADDLE.annual]) if (id && !/^pri_[a-z0-9]{26}$/.test(id)) throw new Error(`Paddle price id looks wrong: ${id}`);
 if (PADDLE.token && !/^(live|test)_[A-Za-z0-9]+$/.test(PADDLE.token)) throw new Error('OPERO_PADDLE_CLIENT_TOKEN must be a Paddle client-side token (live_… or test_…).');
 
 const icon = {
@@ -63,13 +69,13 @@ function qrSvg() {
   return `<svg class="qr" viewBox="0 0 21 21" shape-rendering="crispEdges" fill="#0E2A23" aria-hidden="true">${cells.join('')}${f(0, 0)}${f(14, 0)}${f(0, 14)}</svg>`;
 }
 
-const page = ({ file, title, description, body, current, checkout = false }) => `<!doctype html>
+const page = ({ file, title, description, body, current, checkout = false, noindex = false }) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
-<meta name="description" content="${description}">
+<meta name="description" content="${description}">${noindex ? '\n<meta name="robots" content="noindex, nofollow">' : ''}
 <link rel="canonical" href="https://${SITE.domain}/${file === 'index.html' ? '' : file}">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
@@ -123,10 +129,22 @@ ${body}
 </div></footer>
 ${checkout ? `<script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
 <script>
-  Paddle.Initialize({ token: ${JSON.stringify(PADDLE.token)} });
+  if (window.Paddle) Paddle.Initialize({
+    token: ${JSON.stringify(PADDLE.token)},
+    eventCallback: function (e) {
+      // After payment, show the buyer their Opero Pro code (the transaction id).
+      if (e && e.name === 'checkout.completed' && e.data && e.data.transaction_id) {
+        setTimeout(function () { Paddle.Checkout.close(); location.href = '/thanks.html?txn=' + encodeURIComponent(e.data.transaction_id); }, 1200);
+      }
+    },
+  });
   ${PADDLE.token.startsWith('test_') ? "Paddle.Environment.set('sandbox');" : ''}
   window.__operoCheckout = function (period) {
-    Paddle.Checkout.open({ items: [{ priceId: period === 'annual' ? ${JSON.stringify(PADDLE.annual)} : ${JSON.stringify(PADDLE.monthly)}, quantity: 1 }] });
+    if (!window.Paddle) { alert('Checkout couldn’t load. Turn off content blockers for operopro.app, reload the page and try again.'); return; }
+    Paddle.Checkout.open({
+      items: [{ priceId: period === 'annual' ? ${JSON.stringify(PADDLE.annual)} : ${JSON.stringify(PADDLE.monthly)}, quantity: 1 }],
+      settings: { displayMode: 'overlay', theme: document.documentElement.getAttribute('data-resolved') === 'dark' ? 'dark' : 'light', allowLogout: true },
+    });
   };
 </script>` : ''}
 <script>
@@ -173,7 +191,7 @@ ${checkout ? `<script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
 `;
 
 // ---------------------------------------------------------------------------
-const plansBlock = `
+const plansBlockFor = (withCheckout) => `
 <div class="billing-toggle" role="group" aria-label="Billing period">
   <button type="button" data-billing="annual" aria-pressed="true">Yearly <span class="save">· save 33%</span></button>
   <button type="button" data-billing="monthly" aria-pressed="false">Monthly</button>
@@ -207,10 +225,10 @@ const plansBlock = `
       <li>Expenses, profit by customer and CSV reports</li>
       <li>Opero AI: ${SITE.proAi} captures a month</li>
     </ul>
-    ${checkoutOn
+    ${withCheckout
       ? '<button class="button primary" type="button" data-checkout>Upgrade to Pro</button>'
       : '<a class="button primary" href="/#get">Try every Pro feature free in the beta</a>'}
-    <p class="fine">${checkoutOn
+    <p class="fine">${withCheckout
       ? 'Renews automatically until cancelled. Cancel anytime and keep Pro until the end of the period you paid for. Prices in US dollars; tax may apply at checkout.'
       : 'Purchases aren’t open yet. While Opero is in beta, every feature is free and no payment details are asked for. When paid plans start, these prices apply in US dollars (tax may apply) and you choose whether to upgrade.'}</p>
   </div>
@@ -232,6 +250,8 @@ const plansBlock = `
   </tbody>
 </table>
 </div>`;
+
+const plansBlock = plansBlockFor(checkoutOn);
 
 const faqItems = [
   ['Does Opero send invoices or messages for me?', 'No. Opero prepares the PDF, the payment link and an editable email or message draft; you send them from your own apps. Nothing goes to a client without you.'],
@@ -470,6 +490,8 @@ const privacy = `
   <p>Reminders are scheduled locally. Photo access is used only if you choose a logo. PDFs, backups and email drafts go wherever you choose to share them and may contain your customers' details.</p>
   <h2>Purchases</h2>
   <p>If you buy Opero Pro on the web, Paddle.com processes your payment as Merchant of Record and handles your billing details under <a href="https://www.paddle.com/legal/privacy">Paddle's privacy policy</a>; we receive limited purchase information (such as your email, plan and subscription status) to provide your subscription. In-app purchases are processed by Apple or Google.</p>
+  <h2>Opero Pro codes</h2>
+  <p>If you enter an Opero Pro code in the app, the app sends only that code to Opero's server, which asks Paddle whether the subscription is active and returns the status and renewal date. No business records are sent, and the server doesn't store the code. The app re-checks the code about once a day while you're online.</p>
   <h2>Your customers' data</h2>
   <p>You control the personal data you record about your customers and should use Opero in line with the data-protection laws that apply to you.</p>
   <h2>Retention and deletion</h2>
@@ -514,6 +536,51 @@ const support = `
 </div>
 `;
 
+const thanks = `
+<div class="wrap doc">
+  <p class="eyebrow">Thank you</p>
+  <h1>You're on Opero Pro.</h1>
+  <p class="lead">Paddle has emailed your receipt. Now unlock Pro in the app with your code.</p>
+  <div id="code-box" class="plan pro" style="margin:28px 0" hidden>
+    <p class="small" style="margin:0 0 8px">Your Opero Pro code</p>
+    <p id="code" style="font:700 clamp(18px,4vw,26px)/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.02em;word-break:break-all;margin:0 0 18px"></p>
+    <button class="button primary" type="button" id="copy">Copy code</button>
+    <p class="fine">Keep this code somewhere safe — email it to yourself. You'll need it on a new phone.</p>
+  </div>
+  <div id="no-code" class="note" style="margin:28px 0">We couldn't show your code on this page. Email <a href="mailto:${SITE.supportEmail}">${SITE.supportEmail}</a> with the email address you used at checkout and we'll send it to you.</div>
+  <h2>Unlock Pro in the app</h2>
+  <ol>
+    <li>Open Opero and go to <strong>More → Plans</strong>.</li>
+    <li>Tap <strong>Have an Opero Pro code?</strong></li>
+    <li>Paste the code and tap <strong>Unlock Pro</strong>.</li>
+  </ol>
+  <h2>Managing your subscription</h2>
+  <p>Paddle.com is the Merchant of Record for this order. To update your card, download invoices or cancel, use the link in your Paddle receipt email or visit <a href="https://paddle.net">paddle.net</a>. Cancelling keeps Pro until the end of the period you paid for. See our <a href="/refunds.html">Refund Policy</a>.</p>
+</div>
+<script>
+(function () {
+  var m = /[?&]txn=(txn_[a-z0-9]{26})(?:&|$)/.exec(location.search);
+  if (!m) return;
+  document.getElementById('code').textContent = m[1];
+  document.getElementById('code-box').hidden = false;
+  document.getElementById('no-code').hidden = true;
+  document.getElementById('copy').addEventListener('click', function () {
+    var b = this;
+    (navigator.clipboard ? navigator.clipboard.writeText(m[1]) : Promise.reject()).then(function () { b.textContent = 'Copied'; }, function () { b.textContent = 'Select the code above to copy it'; });
+  });
+})();
+</script>
+`;
+
+const checkoutTest = `
+<section class="hero simple" style="padding:48px 0 24px"><div class="wrap">
+  <p class="eyebrow">Internal · checkout test</p>
+  <h1 style="font-size:clamp(36px,5vw,56px)">Opero Pro checkout test</h1>
+  <p class="lead">Unlisted page for testing the live Paddle checkout before it opens to everyone. Purchases here are real charges.</p>
+</div></section>
+<section style="padding-top:16px"><div class="wrap">${plansBlockFor(true)}</div></section>
+`;
+
 const notFound = `<div class="wrap doc"><h1>Page not found</h1><p><a href="/">Back to Opero</a></p></div>`;
 
 const pages = [
@@ -524,6 +591,8 @@ const pages = [
   { file: 'refunds.html', title: 'Refund Policy — Opero', description: 'Refunds for Opero Pro subscriptions.', body: refunds },
   { file: 'support.html', title: 'Contact & Support — Opero', description: 'Get help with Opero.', body: support },
   { file: '404.html', title: 'Not found — Opero', description: 'Page not found.', body: notFound },
+  { file: 'thanks.html', title: 'Thank you — Opero Pro', description: 'Your Opero Pro code and how to unlock Pro in the app.', body: thanks, noindex: true },
+  ...(paddleConfigured ? [{ file: 'checkout-test.html', title: 'Checkout test — Opero', description: 'Internal checkout test.', body: checkoutTest, checkout: true, noindex: true }] : []),
 ];
 for (const p of pages) out(p.file, page({ ...p, current: p.file }));
 console.log(`Built ${pages.length} pages into site/`);

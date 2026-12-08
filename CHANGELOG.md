@@ -4,6 +4,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased] — 2026-12-08
 ### Added
+- **Opero Pro with Paddle:** checkout on operopro.app (kept off publicly until tested), a thanks page that shows your Opero Pro code, and More → Plans → “Have an Opero Pro code?” to unlock Pro on your phone. Opero's server checks the code with Paddle (read-only) and the app re-checks daily; Pro stays on offline until the paid period ends.
 - **New website** (operopro.app): full landing page with product walkthrough, features, privacy, pricing with a yearly/monthly toggle, plan comparison, FAQ and a System/Light/Dark theme switcher. Paddle checkout is built in but stays off until a web purchase can unlock Pro in the app.
 - **Plans screen** (More → Plans): Free vs Pro side by side with planned prices; says clearly that purchases aren't open yet and everything is free during the beta.
 - **Quick theme switch:** a sun/moon button on Today and a System/Light/Dark control at the top of More.
