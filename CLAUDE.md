@@ -36,12 +36,12 @@ Also run `npx expo export --platform ios --platform android` when touching nativ
 ## Current state (keep updated)
 - Phase 0–2 complete; Phase 3 assistant complete for the deterministic parser + native speech (speech untested on device).
 - Premium ledger UI (v0.2) implemented across all screens; payment reversals, usage ledger and idempotent issue/convert/payment in schema v2.
-- Purchases: store adapter reports unavailable (no RevenueCat yet); `ENFORCE_LIMITS=false`.
+- Purchases: Google Play Billing via `expo-iap` in `features/billing/store.ts` (subscription `opero_pro`, base plans `monthly`/`yearly`, prices always from the store). Pro = store subscription OR active Opero Pro code (`recomputePlan`). No server-side Play verification yet. iOS/Expo Go report unavailable. `ENFORCE_LIMITS=false`. Guide: docs/PLAY_BILLING.md.
 - Phase A money features done (payment link + QR, deposits, Get paid list, recurring drafts, expenses, reports/CSV; migration 3).
 - Opero AI: Gemini behind our endpoint in `server/ai` (API-only Expo project for EAS Hosting; separate npm package, excluded from app tsconfig/eslint/jest). **Not deployed.** The model returns a plan; `ai-plan.ts` checks it against the user's words. Off by default; hidden unless `EXPO_PUBLIC_AI_ENDPOINT` is set. No Firebase. Deploying, billing and production variables need founder approval (server/ai/README.md).
 - Pricing D-036: Free / Pro US$9.99 mo · US$79.99 yr (`plans.ts` and `scripts/site/build-site.mjs` must match). Website = `node scripts/site/build-site.mjs` → `site/` (GitHub Pages). The app never links to web checkout.
 - Paddle (D-037): live config in `scripts/site/paddle.json` (public values only; `publicCheckout` gate). Codes checked by `server/ai/app/api/license+api.ts` with EAS Secret `PADDLE_API_KEY`; app side `features/billing/web-license.ts` + `src/app/redeem.tsx`.
 - Motion: use `src/components/motion.tsx` (RN Animated, Reduce Motion aware) — no Reanimated, to keep the native fingerprint.
-- Cloud sync and RevenueCat subscriptions are **not implemented** and require founder approval.
+- Cloud sync and RevenueCat are **not implemented** and require founder approval.
 - Releases: push to `main` → EAS Workflows (`.eas/workflows/`) publishes an Android OTA update, or builds + submits to Play when the fingerprint changes. Expo Go previews: `APP_VARIANT=expo-go eas update --branch preview --environment preview`. Don't edit `runtimeVersion` in app.json — it lives in `app.config.ts`.
 - See `docs/PROGRESS.md` for the F01–F15 matrix and known gaps.

@@ -11,7 +11,6 @@ import { zonedParts, type LocalDate } from '@/lib/dates';
  * Existing records and export are never locked, on any plan.
  */
 export const ENFORCE_LIMITS = false;
-export const PURCHASES_AVAILABLE = false;
 
 export interface PlanLimits {
   activeCustomers: number | null;

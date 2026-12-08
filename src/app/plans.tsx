@@ -9,7 +9,8 @@ import { FadeIn } from '@/components/motion';
 import { Screen } from '@/components/screen';
 import { Segmented } from '@/components/segmented';
 import { Text } from '@/components/text';
-import { PLAN_COMPARISON, PLANS, PURCHASES_AVAILABLE } from '@/features/billing/plans';
+import { PLAN_COMPARISON, PLANS } from '@/features/billing/plans';
+import { purchasesSupported } from '@/features/billing/store';
 import { useSettings } from '@/providers/workspace-provider';
 import { useTheme } from '@/theme/theme-provider';
 import { radius, space } from '@/theme/tokens';
@@ -19,7 +20,7 @@ type Period = 'annual' | 'monthly';
 /**
  * Free vs Pro, with the planned prices. No link to web checkout from the app (store payment
  * policies); in-app purchase goes through the paywall. Purchasing happens on the paywall, and only once a real
- * store product exists (PURCHASES_AVAILABLE); until then this screen says so instead of offering
+ * store product exists (purchasesSupported()); until then this screen says so instead of offering
  * a button that can't work.
  */
 export default function Plans() {
@@ -31,7 +32,7 @@ export default function Plans() {
 
   return (
     <Screen
-      footer={PURCHASES_AVAILABLE && settings.plan !== 'pro' ? <Button title="Upgrade to Pro" size="lg" fullWidth onPress={() => router.push('/paywall')} /> : undefined}
+      footer={purchasesSupported() && settings.plan !== 'pro' ? <Button title="Upgrade to Pro" size="lg" fullWidth onPress={() => router.push('/paywall')} /> : undefined}
     >
       <PageHeader overline="Opero plans" title="Start free, grow into Pro" />
       <Segmented<Period>
@@ -45,7 +46,7 @@ export default function Plans() {
 
       <FadeIn key={period} distance={6}>
         <HeroCard
-          overline={settings.plan === 'pro' ? 'Opero Pro · your plan' : PURCHASES_AVAILABLE ? 'Opero Pro' : 'Opero Pro · planned price'}
+          overline={settings.plan === 'pro' ? 'Opero Pro · your plan' : purchasesSupported() ? 'Opero Pro' : 'Opero Pro · planned price'}
           title={period === 'annual' ? `${pro.price.annual} a year` : `${pro.price.monthly} a month`}
           meta={period === 'annual' ? `That's ${pro.price.annualPerMonth} a month, billed yearly` : 'Billed monthly · cancel anytime'}
         >
@@ -63,7 +64,7 @@ export default function Plans() {
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <View style={styles.cardHead}>
           <Text variant="heading" style={{ flex: 1 }}>Free</Text>
-          {settings.plan === 'free' && PURCHASES_AVAILABLE ? <Text variant="caption" color="primary">Your plan</Text> : null}
+          {settings.plan === 'free' && purchasesSupported() ? <Text variant="caption" color="primary">Your plan</Text> : null}
           <Text variant="title" tabular>$0</Text>
         </View>
         {free.features.map((f) => (
@@ -74,7 +75,7 @@ export default function Plans() {
         ))}
       </View>
 
-      {PURCHASES_AVAILABLE ? (
+      {purchasesSupported() ? (
         <Text variant="caption" color="textMuted">Planned prices in US dollars. The store shows the final price in your currency before you pay.</Text>
       ) : (
         settings.plan === 'pro' ? null : <InfoNote icon="sparkles-outline">Opero is in beta: every Pro feature is unlocked for you now, free. Purchases aren’t open yet — we’ll tell you in the app before paid plans start, and you choose whether to upgrade.</InfoNote>

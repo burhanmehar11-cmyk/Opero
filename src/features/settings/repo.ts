@@ -29,6 +29,16 @@ export interface WebLicense {
   checkedAt: string;
 }
 
+/** Google Play / App Store subscription seen on this device at the last check. */
+export interface StoreSubscription {
+  productId: string;
+  /** Base plan (Android), e.g. "monthly" or "yearly", when known. */
+  planId: string | null;
+  purchaseToken: string | null;
+  autoRenewing: boolean;
+  checkedAt: string;
+}
+
 export interface AppSettings {
   theme: ThemePreference;
   /** Reminder lead time for new tasks: -1 = no reminder, 0 = at due time, n = minutes before. */
@@ -48,6 +58,7 @@ export interface AppSettings {
   lastExport: ExportRecord | null;
   plan: 'free' | 'pro';
   webLicense: WebLicense | null;
+  storeSubscription: StoreSubscription | null;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -63,6 +74,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   paper: 'A4',
   plan: 'free',
   webLicense: null,
+  storeSubscription: null,
 };
 
 export async function getSettings(db: Db): Promise<AppSettings> {

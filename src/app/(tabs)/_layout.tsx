@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import { TabBar } from '@/components/tab-bar';
+import { syncStorePurchases } from '@/features/billing/store';
 import { refreshLicense } from '@/features/billing/web-license';
 import { useDb } from '@/providers/database-provider';
 import { useWorkspaceState } from '@/providers/workspace-provider';
@@ -11,9 +12,10 @@ import { useWorkspaceState } from '@/providers/workspace-provider';
 export default function TabsLayout() {
   const { workspace } = useWorkspaceState();
   const db = useDb();
-  // Re-check an Opero Pro code at most daily, when the app opens or comes back to the front.
+  // When the app opens or returns to the front: read the store's subscriptions (local, cheap)
+  // and re-check an Opero Pro code at most daily.
   useEffect(() => {
-    const check = () => refreshLicense(db).catch(() => undefined);
+    const check = () => syncStorePurchases(db).catch(() => undefined).then(() => refreshLicense(db)).catch(() => undefined);
     check();
     const sub = AppState.addEventListener('change', (s) => s === 'active' && check());
     return () => sub.remove();

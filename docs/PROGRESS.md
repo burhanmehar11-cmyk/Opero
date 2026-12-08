@@ -76,7 +76,7 @@ Device checks pending: QR scanning from a printed PDF, WhatsApp/SMS hand-off, re
 | F10 Memory | ✅ | `app/search.tsx`, `features/search` | Results link to real records; capture search preview | — |
 | F11 Settings | ✅ | `app/settings/*` | Business, documents & numbering, region, appearance, reminders, capture, billing, data, privacy, help, legal, about; defaults never change issued snapshots (test) | — |
 | F12 Backup | ✅ | `features/backup`, `app/settings/data.tsx` | Round-trip preserves IDs/amounts/statuses/links; invalid/newer backups rejected without changes; dry-run preview before replace | Restore on a fresh physical install |
-| F13 Paywall | ⛔ | `features/billing/*`, `app/paywall.tsx`, `app/settings/billing.tsx` | Usage ledger counts once per issue; paywall disables purchase without a real store price (test) | Needs RevenueCat, App Store/Play products, dev build and founder approval |
+| F13 Paywall | 🟡 | `features/billing/*`, `app/paywall.tsx`, `app/settings/billing.tsx` | Usage ledger counts once per issue; paywall disables purchase without a real store price (test) | Google Play Billing (expo-iap) wired: store prices, purchase, acknowledge, restore, manage, sync on open. Needs the `opero_pro` product in Play Console, a device test with a license tester, and server-side verification; iOS not started |
 | F14 Privacy | ✅ | `app/settings/privacy.tsx`, `capture.tsx` | Mic explained at Record; typing always available; erase-all test | No cloud account exists |
 | F15 Offline | 🟡 | Entire app is local | All tests run with no network | Airplane-mode device walkthrough |
 

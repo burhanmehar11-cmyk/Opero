@@ -10,7 +10,7 @@ import { Screen } from '@/components/screen';
 import { Banner } from '@/components/states';
 import { Text } from '@/components/text';
 import { getUsage, PLANS } from '@/features/billing/plans';
-import { getOfferings, restorePurchases, STORE_NAME, type OfferingsResult, type PlanPeriod } from '@/features/billing/store';
+import { getOfferings, purchase, restorePurchases, STORE_NAME, type OfferingsResult, type PlanPeriod } from '@/features/billing/store';
 import { useAction } from '@/hooks/use-action';
 import { useLiveQuery } from '@/hooks/use-live-query';
 import { formatLocalDate } from '@/lib/dates';
@@ -42,15 +42,28 @@ export default function Paywall() {
   }, []);
 
   const [restore, restoring] = useAction(async () => {
-    const r = await restorePurchases();
+    const r = await restorePurchases(db);
     Alert.alert('Restore purchases', r.status === 'restored' ? 'Opero Pro is active again.' : r.status === 'nothing_found' ? `No Opero Pro purchase was found for this ${STORE_NAME} account.` : r.reason);
+  });
+
+  const offer = offers?.status === 'available' ? offers.offers.find((o) => o.period === period) : null;
+  const [buy, buying] = useAction(async () => {
+    if (!offer) return;
+    const r = await purchase(db, offer);
+    if (r.status === 'purchased') {
+      Alert.alert('Welcome to Opero Pro', 'Pro is on for this phone. Manage or cancel any time in Google Play subscriptions.');
+      router.back();
+    } else if (r.status === 'pending') {
+      Alert.alert('Payment pending', `${STORE_NAME} is still processing your payment. Pro turns on as soon as it completes.`);
+    } else if (r.status === 'failed') {
+      Alert.alert('Purchase didn’t go through', r.reason);
+    }
   });
 
   const u = usage.data;
   const month = formatLocalDate(`${u?.period ?? '2026-01'}-01`, ws.locale, { month: 'long' });
   const resets = u ? formatLocalDate(u.resetsOn, ws.locale, { day: 'numeric', month: 'long' }) : '';
   const limits = PLANS.free.limits;
-  const offer = offers?.status === 'available' ? offers.offers.find((o) => o.period === period) : null;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}>
@@ -70,15 +83,16 @@ export default function Paywall() {
               title={offer ? `Subscribe for ${offer.price}/${offer.unit}` : 'Subscribe'}
               size="lg"
               fullWidth
-              disabled={!offer}
-              accessibilityHint={offer ? undefined : 'Unavailable: plans are not connected in this build'}
-              onPress={() => {}}
+              disabled={!offer || buying}
+              loading={buying}
+              accessibilityHint={offer ? undefined : 'Unavailable: plans could not be loaded from the store'}
+              onPress={buy}
             />
             <Button title={reason === 'issue' ? 'Keep draft' : 'Not now'} variant="link" fullWidth onPress={() => router.back()} />
           </>
         }
       >
-        <PageHeader overline="Opero Pro" title={reason === 'customer' ? 'Add more customers' : 'Issue more documents'} />
+        <PageHeader overline="Opero Pro" title={reason === 'customer' ? 'Add more customers' : reason === 'issue' ? 'Issue more documents' : 'Upgrade to Opero Pro'} />
         {u ? (
           reason === 'issue' ? (
             <InfoNote>{`${u.issuedThisMonth} of ${limits.issuedDocumentsPerMonth} documents issued in ${month}. Your draft is saved. Your limit resets ${resets}.`}</InfoNote>

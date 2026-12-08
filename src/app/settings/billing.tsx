@@ -4,8 +4,8 @@ import { Alert, View } from 'react-native';
 import { HeaderAction, HeroCard, LedgerRow, PageHeader, SectionTitle, SummaryRow, TextLink } from '@/components/ledger';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
-import { ENFORCE_LIMITS, getUsage, PLANS, PURCHASES_AVAILABLE } from '@/features/billing/plans';
-import { openManageSubscriptions, restorePurchases, STORE_NAME } from '@/features/billing/store';
+import { ENFORCE_LIMITS, getUsage, PLANS } from '@/features/billing/plans';
+import { openManageSubscriptions, restorePurchases, STORE_NAME, purchasesSupported } from '@/features/billing/store';
 import { useAction } from '@/hooks/use-action';
 import { useLiveQuery } from '@/hooks/use-live-query';
 import { formatLocalDate } from '@/lib/dates';
@@ -21,7 +21,7 @@ export default function Billing() {
   const plan = PLANS[settings.plan];
   const usage = useLiveQuery(() => getUsage(db, ws.id, ws.timezone), ['customers', 'documents'], [db, ws.id, ws.timezone]);
   const [restore, restoring] = useAction(async () => {
-    const r = await restorePurchases();
+    const r = await restorePurchases(db);
     Alert.alert('Restore purchases', r.status === 'restored' ? 'Opero Pro is active again.' : r.status === 'nothing_found' ? `No Opero Pro purchase was found for this ${STORE_NAME} account.` : r.reason);
   });
   const u = usage.data;
@@ -30,15 +30,15 @@ export default function Billing() {
   return (
     <Screen>
       <Stack.Screen options={{ headerRight: () => <HeaderAction label="Support" onPress={() => router.push('/settings/help')} /> }} />
-      <PageHeader title={PURCHASES_AVAILABLE ? 'Billing' : 'Plan & usage'} />
+      <PageHeader title={purchasesSupported() ? 'Billing' : 'Plan & usage'} />
       <HeroCard
         overline="Current plan"
-        title={PURCHASES_AVAILABLE || settings.plan === 'pro' ? `Opero ${plan.name}` : 'Opero Beta'}
+        title={purchasesSupported() || settings.plan === 'pro' ? `Opero ${plan.name}` : 'Opero Beta'}
         meta={settings.plan === 'pro' ? (settings.webLicense ? 'Unlocked with your Opero Pro code' : STORE_NAME) : 'Free · every feature unlocked during the beta'}
       />
 
       {/* Until real store purchases exist, no prices or purchase controls are shown. */}
-      {PURCHASES_AVAILABLE ? <View style={{ gap: space.sm }}>
+      {purchasesSupported() ? <View style={{ gap: space.sm }}>
         <SectionTitle title="Subscription" />
         {settings.plan === 'pro' ? (
           <>
@@ -57,8 +57,8 @@ export default function Billing() {
         <SectionTitle title="Workspace usage" />
         {u ? (
           <>
-            <SummaryRow label="Active customers" value={PURCHASES_AVAILABLE ? `${u.activeCustomers} · ${limit(plan.limits.activeCustomers)}` : String(u.activeCustomers)} />
-            <SummaryRow label="Issued this month" value={PURCHASES_AVAILABLE ? `${u.issuedThisMonth} · ${limit(plan.limits.issuedDocumentsPerMonth)}` : String(u.issuedThisMonth)} />
+            <SummaryRow label="Active customers" value={purchasesSupported() ? `${u.activeCustomers} · ${limit(plan.limits.activeCustomers)}` : String(u.activeCustomers)} />
+            <SummaryRow label="Issued this month" value={purchasesSupported() ? `${u.issuedThisMonth} · ${limit(plan.limits.issuedDocumentsPerMonth)}` : String(u.issuedThisMonth)} />
             <Text variant="caption" color="textMuted">
               Monthly count resets {formatLocalDate(u.resetsOn, ws.locale, { day: 'numeric', month: 'long' })} ({ws.timezone.replace(/_/g, ' ')}). Each document counts once, the first time it’s issued.
               {ENFORCE_LIMITS ? '' : ' Limits aren’t enforced during the beta.'}
@@ -68,7 +68,7 @@ export default function Billing() {
       </View>
 
       <View>
-        {PURCHASES_AVAILABLE ? (
+        {purchasesSupported() ? (
           <>
             <LedgerRow icon="refresh-outline" title={restoring ? 'Restoring…' : 'Restore purchases'} meta={`Recovers Pro access from your ${STORE_NAME} account`} onPress={restore} />
             <LedgerRow icon="open-outline" title="Manage subscription" meta={`Opens ${STORE_NAME} subscriptions`} onPress={openManageSubscriptions} />

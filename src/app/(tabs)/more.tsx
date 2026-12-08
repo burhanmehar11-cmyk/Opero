@@ -8,7 +8,8 @@ import { Wordmark } from '@/components/logo';
 import { Screen } from '@/components/screen';
 import { Segmented } from '@/components/segmented';
 import { Text } from '@/components/text';
-import { getUsage, PLANS, PURCHASES_AVAILABLE } from '@/features/billing/plans';
+import { getUsage, PLANS } from '@/features/billing/plans';
+import { purchasesSupported } from '@/features/billing/store';
 import { reminderPermission, type PermissionState } from '@/features/notifications/reminders';
 import { setSetting, type ThemePreference } from '@/features/settings/repo';
 import { useLiveQuery } from '@/hooks/use-live-query';
@@ -93,8 +94,8 @@ export default function More() {
         <LedgerRow
           icon="star-outline"
           tone="warning"
-          title={PURCHASES_AVAILABLE ? 'Billing' : 'Plan & usage'}
-          meta={u ? `${PURCHASES_AVAILABLE ? plan.name : 'Beta'} · ${u.issuedThisMonth} issued this month · ${u.activeCustomers} customers` : plan.name}
+          title={purchasesSupported() ? 'Billing' : 'Plan & usage'}
+          meta={u ? `${purchasesSupported() ? plan.name : 'Beta'} · ${u.issuedThisMonth} issued this month · ${u.activeCustomers} customers` : plan.name}
           onPress={() => router.push('/settings/billing')}
         />
         <LedgerRow icon="pricetags-outline" tone="info" title="Plans" meta="What Free and Pro include" onPress={() => router.push('/plans')} />

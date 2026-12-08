@@ -90,7 +90,7 @@ export async function redeemCode(db: Db, rawCode: string, fetchImpl: typeof fetc
   const stored = toStored(code, c, now);
   if (!c.active) throw new AppError('validation', c.status === 'canceled' ? 'This subscription has ended, so it can’t unlock Pro.' : `This subscription is ${c.status}, so it can’t unlock Pro right now.`);
   await setSetting(db, 'webLicense', stored);
-  await setSetting(db, 'plan', 'pro');
+  await recomputePlan(db, now);
   return stored;
 }
 
@@ -113,13 +113,23 @@ export async function refreshLicense(db: Db, fetchImpl: typeof fetch = fetch, no
       await setSetting(db, 'webLicense', next);
     }
   }
-  const pro = licenseActive(next, now);
-  await setSetting(db, 'plan', pro ? 'pro' : 'free');
+  await recomputePlan(db, now);
   return next;
 }
 
 /** Forget the code on this phone (the subscription itself is unchanged). */
 export async function removeLicense(db: Db): Promise<void> {
   await setSetting(db, 'webLicense', null);
-  await setSetting(db, 'plan', 'free');
+  await recomputePlan(db);
+}
+
+/**
+ * Pro is on when either source says so: an active store subscription on this device, or an
+ * active Opero Pro code. Every change to either source calls this.
+ */
+export async function recomputePlan(db: Db, now = Date.now()): Promise<'free' | 'pro'> {
+  const s = await getSettings(db);
+  const plan = s.storeSubscription || licenseActive(s.webLicense, now) ? 'pro' : 'free';
+  if (plan !== s.plan) await setSetting(db, 'plan', plan);
+  return plan;
 }

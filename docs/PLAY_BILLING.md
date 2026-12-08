@@ -32,7 +32,7 @@ Product IDs are permanent and can never be reused, even after deletion — type 
 
 You can't sell until this profile is complete, but you can do steps 2–4 while it's verified.
 
-## Step 2 — In-app purchases in the app · Claude
+## Step 2 — In-app purchases in the app · Claude · ✅ done (8 Dec 2026, in build v4+)
 - Add `expo-iap` (Google Play Billing). This adds the `com.android.vending.BILLING` permission Play looks for.
 - **Upgrade to Pro** on Plans/paywall opens Google's payment sheet with the real local price from Play (never a hard-coded price).
 - Purchase → acknowledged → Pro on. **Restore purchases** and **Manage subscription** (opens Play subscriptions) work.
