@@ -62,6 +62,8 @@ export interface DocumentItem {
   quantity_milli: number;
   unit_price_minor: number;
   tax_rate_bp: number;
+  /** What one unit costs you (private). Null when not entered. */
+  cost_minor: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -257,6 +259,8 @@ export const itemInputSchema = z
     quantity_milli: z.number().int().positive('Quantity must be more than zero').max(1_000_000_000),
     unit_price_minor: z.number().int().min(0, 'Price cannot be negative').max(1_000_000_000_000),
     tax_rate_bp: z.number().int().min(0).max(10000).optional(),
+    /** Your cost per unit; private, never printed. Null/omitted = not entered. */
+    cost_minor: z.number().int().min(0, 'Cost cannot be negative').max(1_000_000_000_000).nullable().optional(),
   })
   .strict();
 export type ItemInput = z.input<typeof itemInputSchema>;
@@ -291,9 +295,9 @@ export async function createDraft(db: Db, ws: Workspace, input: CreateDraftInput
     let pos = 0;
     for (const it of items) {
       await tx.run(
-        `INSERT INTO document_items (id, workspace_id, document_id, position, description, quantity_milli, unit_price_minor, tax_rate_bp, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [newId(), ws.id, id, pos++, it.description, it.quantity_milli, it.unit_price_minor, it.tax_rate_bp ?? ws.default_tax_rate_bp, now, now],
+        `INSERT INTO document_items (id, workspace_id, document_id, position, description, quantity_milli, unit_price_minor, tax_rate_bp, cost_minor, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [newId(), ws.id, id, pos++, it.description, it.quantity_milli, it.unit_price_minor, it.tax_rate_bp ?? ws.default_tax_rate_bp, it.cost_minor ?? null, now, now],
       );
     }
     await recalc(tx, id);
@@ -356,9 +360,9 @@ export async function addItem(db: Db, workspaceId: string, documentId: string, i
     const max = await tx.get<{ m: number | null }>('SELECT MAX(position) AS m FROM document_items WHERE document_id = ?', [documentId]);
     const now = nowIso();
     await tx.run(
-      `INSERT INTO document_items (id, workspace_id, document_id, position, description, quantity_milli, unit_price_minor, tax_rate_bp, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, workspaceId, documentId, (max?.m ?? -1) + 1, v.description, v.quantity_milli, v.unit_price_minor, v.tax_rate_bp ?? defaultTaxBp, now, now],
+      `INSERT INTO document_items (id, workspace_id, document_id, position, description, quantity_milli, unit_price_minor, tax_rate_bp, cost_minor, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, workspaceId, documentId, (max?.m ?? -1) + 1, v.description, v.quantity_milli, v.unit_price_minor, v.tax_rate_bp ?? defaultTaxBp, v.cost_minor ?? null, now, now],
     );
     await recalc(tx, documentId);
   });
@@ -373,8 +377,8 @@ export async function updateItem(db: Db, workspaceId: string, itemId: string, in
     if (!item) throw new AppError('not_found', 'Line item not found');
     await requireDraft(tx, workspaceId, item.document_id);
     await tx.run(
-      'UPDATE document_items SET description = ?, quantity_milli = ?, unit_price_minor = ?, tax_rate_bp = ?, updated_at = ? WHERE id = ?',
-      [v.description, v.quantity_milli, v.unit_price_minor, v.tax_rate_bp ?? item.tax_rate_bp, nowIso(), itemId],
+      'UPDATE document_items SET description = ?, quantity_milli = ?, unit_price_minor = ?, tax_rate_bp = ?, cost_minor = ?, updated_at = ? WHERE id = ?',
+      [v.description, v.quantity_milli, v.unit_price_minor, v.tax_rate_bp ?? item.tax_rate_bp, v.cost_minor === undefined ? item.cost_minor : v.cost_minor, nowIso(), itemId],
     );
     await recalc(tx, item.document_id);
   });
@@ -556,7 +560,7 @@ export async function duplicateDocument(db: Db, ws: Workspace, id: string, opts:
     customerId: customerActive ? src.customer_id : null,
     currency: src.currency,
     title: src.title,
-    items: src.items.map((i) => ({ description: i.description, quantity_milli: i.quantity_milli, unit_price_minor: i.unit_price_minor, tax_rate_bp: i.tax_rate_bp })),
+    items: src.items.map((i) => ({ description: i.description, quantity_milli: i.quantity_milli, unit_price_minor: i.unit_price_minor, tax_rate_bp: i.tax_rate_bp, cost_minor: i.cost_minor })),
   }, { today: opts.today });
   await updateDraft(db, ws.id, newDoc, { discount_type: src.discount_type, discount_value: src.discount_value, notes: src.notes, deposit_type: src.deposit_type, deposit_value: src.deposit_value });
   return newDoc;
@@ -585,7 +589,7 @@ export async function convertQuoteToInvoice(db: Db, ws: Workspace, quoteId: stri
       customerId: q.customer_id,
       currency: q.currency,
       title: q.title,
-      items: q.items.map((i) => ({ description: i.description, quantity_milli: i.quantity_milli, unit_price_minor: i.unit_price_minor, tax_rate_bp: i.tax_rate_bp })),
+      items: q.items.map((i) => ({ description: i.description, quantity_milli: i.quantity_milli, unit_price_minor: i.unit_price_minor, tax_rate_bp: i.tax_rate_bp, cost_minor: i.cost_minor })),
     }, { id: invoiceId, today: opts.today });
     await tx.run(
       'UPDATE documents SET source_quote_id = ?, discount_type = ?, discount_value = ?, notes = ?, deposit_type = ?, deposit_value = ? WHERE id = ?',

@@ -266,6 +266,10 @@ CREATE TABLE expenses (
 CREATE INDEX expenses_ws_date ON expenses (workspace_id, spent_on);
 CREATE INDEX expenses_customer ON expenses (customer_id);
 `,
+  // 4 — What a line costs you (per unit, private: never printed on the PDF). NULL = not entered.
+  `
+ALTER TABLE document_items ADD COLUMN cost_minor INTEGER CHECK (cost_minor IS NULL OR cost_minor >= 0);
+`,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

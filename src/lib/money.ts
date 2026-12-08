@@ -246,9 +246,10 @@ export function formatQuantity(quantityMilli: number): string {
 }
 
 export function formatRateBp(bp: number): string {
-  const whole = Math.trunc(bp / 100);
-  const frac = Math.abs(bp % 100);
-  return frac ? `${whole}.${frac.toString().padStart(2, '0').replace(/0+$/, '')}%` : `${whole}%`;
+  const sign = bp < 0 ? '−' : '';
+  const whole = Math.trunc(Math.abs(bp) / 100);
+  const frac = Math.abs(bp) % 100;
+  return frac ? `${sign}${whole}.${frac.toString().padStart(2, '0').replace(/0+$/, '')}%` : `${sign}${whole}%`;
 }
 
 /** "20", "7.5" → basis points. */

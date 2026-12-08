@@ -9,6 +9,7 @@ import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
 import { addItem, removeItem, updateItem, type DocumentItem } from '@/features/documents/repo';
+import { marginFromCostAndPrice } from '@/features/tools/calculators';
 import { useAction } from '@/hooks/use-action';
 import { confirm } from '@/lib/confirm';
 import { formatMoney, formatQuantity, formatRateBp, lineAmount, minorToMajorString, parseMoneyInput, parseQuantityInput, parseRateInput } from '@/lib/money';
@@ -24,6 +25,7 @@ export default function ItemEditor() {
   const [description, setDescription] = useState('');
   const [qty, setQty] = useState('1');
   const [price, setPrice] = useState('');
+  const [cost, setCost] = useState('');
   const [tax, setTax] = useState(ws.default_tax_rate_bp ? formatRateBp(ws.default_tax_rate_bp).replace('%', '') : '');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -38,6 +40,7 @@ export default function ItemEditor() {
         setQty(formatQuantity(it.quantity_milli));
         setPrice(minorToMajorString(it.unit_price_minor, cur));
         setTax(it.tax_rate_bp ? formatRateBp(it.tax_rate_bp).replace('%', '') : '');
+        setCost(it.cost_minor === null ? '' : minorToMajorString(it.cost_minor, cur));
       });
     });
   }, [db, documentId, itemId, ws.currency]);
@@ -45,6 +48,9 @@ export default function ItemEditor() {
   const q = parseQuantityInput(qty);
   const p = price.trim() ? parseMoneyInput(price, currency) : null;
   const preview = q !== null && p !== null ? lineAmount(q, p) : null;
+  const c = cost.trim() ? parseMoneyInput(cost, currency) : null;
+  const lineCost = q !== null && c !== null && c >= 0 ? lineAmount(q, c) : null;
+  const lineProfit = preview !== null && lineCost !== null ? marginFromCostAndPrice(lineCost, preview) : null;
 
   const [save, saving] = useAction(async () => {
     const next: Record<string, string> = {};
@@ -53,9 +59,10 @@ export default function ItemEditor() {
     if (p === null || p < 0) next.price = 'Enter a price';
     const t = tax.trim() ? parseRateInput(tax) : 0;
     if (t === null) next.tax = '0–100';
+    if (cost.trim() && (c === null || c < 0)) next.cost = 'Enter what one unit costs you, or leave it empty';
     setErrors(next);
     if (Object.keys(next).length) return;
-    const input = { description, quantity_milli: q!, unit_price_minor: p!, tax_rate_bp: t! };
+    const input = { description, quantity_milli: q!, unit_price_minor: p!, tax_rate_bp: t!, cost_minor: cost.trim() ? c : null };
     if (itemId) await updateItem(db, ws.id, itemId, input);
     else await addItem(db, ws.id, documentId, input, ws.default_tax_rate_bp);
     router.back();
@@ -83,9 +90,30 @@ export default function ItemEditor() {
         <View style={{ flex: 1.4 }}><TextField label={`Unit price (${currency})`} value={price} onChangeText={setPrice} keyboardType="decimal-pad" error={errors.price} placeholder="0.00" /></View>
       </View>
       <TextField label="Tax %" optional value={tax} onChangeText={setTax} keyboardType="decimal-pad" error={errors.tax} hint="Applied to this line after any discount" />
-      <Card style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text variant="callout" color="textMuted">Line amount (before tax)</Text>
-        <Text variant="heading" tabular>{preview !== null ? formatMoney(preview, currency, ws.locale) : '—'}</Text>
+      <TextField
+        label={`Your cost per unit (${currency})`}
+        optional
+        value={cost}
+        onChangeText={setCost}
+        keyboardType="decimal-pad"
+        error={errors.cost}
+        placeholder="0.00"
+        hint="Private — never shown to the customer. Used to show your profit."
+      />
+      <Card style={{ gap: space.sm }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Text variant="callout" color="textMuted">Line amount (before tax)</Text>
+          <Text variant="heading" tabular>{preview !== null ? formatMoney(preview, currency, ws.locale) : '—'}</Text>
+        </View>
+        {lineProfit ? (
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }} accessible accessibilityLabel={`Profit on this line: ${formatMoney(lineProfit.profitMinor, currency, ws.locale)}`}>
+            <Text variant="callout" color="textMuted">
+              {lineProfit.profitMinor < 0 ? 'Loss on this line' : 'Profit on this line'}
+              {lineProfit.marginBp !== null ? ` · ${formatRateBp(lineProfit.marginBp)}` : ''}
+            </Text>
+            <Text variant="bodyStrong" color={lineProfit.profitMinor < 0 ? 'danger' : 'success'} tabular>{formatMoney(lineProfit.profitMinor, currency, ws.locale)}</Text>
+          </View>
+        ) : null}
       </Card>
     </Screen>
   );

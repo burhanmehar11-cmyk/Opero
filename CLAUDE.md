@@ -31,7 +31,7 @@ npm run check
 Also run `npx expo export --platform ios --platform android` when touching native config or imports. Update `docs/PROGRESS.md` and `CHANGELOG.md` for user-visible changes. Commit messages: conventional style (`feat:`, `fix:`, `docs:`, `chore:`, `test:`). Work on feature branches; never force-push shared branches.
 
 ## Design (read docs/BRAND.md)
-"Working ledger" UI: use `src/components/ledger.tsx` primitives (PageHeader, SectionTitle, LedgerRow, SummaryRow, HeroCard, InfoNote) and `formatCode` for money in lists. Page titles render in content (34 pt); the native header shows only the back label and one text action. One filled primary button per screen; secondary actions are `variant="link"`.
+"Opero Blue" (D-042): white canvas, cobalt primary, navy hero cards, orange only for the one thing to notice. Group settings-style lists in `ListGroup`. Ledger primitives: use `src/components/ledger.tsx` primitives (PageHeader, SectionTitle, LedgerRow, SummaryRow, HeroCard, InfoNote) and `formatCode` for money in lists. Page titles render in content (34 pt); the native header shows only the back label and one text action. One filled primary button per screen; secondary actions are `variant="link"`.
 
 ## Current state (keep updated)
 - Phase 0–2 complete; Phase 3 assistant complete for the deterministic parser + native speech (speech untested on device).
@@ -42,7 +42,8 @@ Also run `npx expo export --platform ios --platform android` when touching nativ
 - Pricing D-036: Free / Pro US$9.99 mo · US$79.99 yr (`plans.ts` and `scripts/site/build-site.mjs` must match). Website = `node scripts/site/build-site.mjs` → `site/` (GitHub Pages). The app never links to web checkout.
 - Paddle (D-037), **web sales off** (D-038 — Google Play only; code row hidden unless a code is already stored): live config in `scripts/site/paddle.json` (public values only; `publicCheckout` gate). Codes checked by `server/ai/app/api/license+api.ts` (**deployed to production** https://opero-ai.expo.app/api/license, 8 Dec 2026) with EAS variable `PADDLE_API_KEY`; app side `features/billing/web-license.ts` + `src/app/redeem.tsx`.
 - Send (D-039): `src/app/send.tsx` + `features/send/*` hand a PDF + message to the user's own app (react-native-share for WhatsApp/WA Business/Telegram with PDF, expo-mail-composer for email attachments, sms: link, share menu). Package visibility via `plugins/with-share-targets.js` (specific packages only). Never sends by itself; "Sent" only after the user confirms. Brand colours live in `src/theme/brands.ts`, logos in `components/brand-logo.tsx`.
-- Business tools (D-040): `features/tools/calculators.ts` (integer maths, bp) + `src/app/tools.tsx`. Free.
+- Business tools (D-040): `features/tools/calculators.ts` (integer maths, bp) + `src/app/tools.tsx`. Free. The website's /tools/ pages are generated from the same file (`scripts/site/tools-pages.mjs`, D-043) — rebuild the site after changing it.
+- Line cost / profit (D-043): `document_items.cost_minor` (migration 4) is private — never add it to the PDF, Send message, CSV or AI. Profit via `features/documents/profit.ts`.
 - Pro locks (D-041): `canUseFeature`/`useProFeature`/`ProGate`/`ProLockedRow`; locked only when `ENFORCE_LIMITS` is true; existing records never locked.
 - Motion: use `src/components/motion.tsx` (RN Animated, Reduce Motion aware) — no Reanimated, to keep the native fingerprint.
 - Cloud sync and RevenueCat are **not implemented** and require founder approval.

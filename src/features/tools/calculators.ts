@@ -113,6 +113,46 @@ export function breakEven(fixedCostsMinor: number, pricePerJobMinor: number, cos
 }
 
 // ---------------------------------------------------------------------------
+// Job price (what to quote for a job)
+// ---------------------------------------------------------------------------
+
+export interface JobPriceInput {
+  /** Hours of work (thousandths). */
+  hoursMilli: number;
+  /** What an hour of your (or your team's) time costs you. */
+  hourlyCostMinor: number;
+  materialsMinor: number;
+  /** Travel, equipment hire, subcontractors… */
+  otherCostsMinor: number;
+  /** Profit you want, as a share of the price. */
+  marginBp: number;
+  taxBp: number;
+}
+
+export interface JobPriceResult {
+  labourMinor: number;
+  costMinor: number;
+  /** Price before tax: what goes on the quote's lines. */
+  priceMinor: number;
+  profitMinor: number;
+  taxMinor: number;
+  totalMinor: number;
+}
+
+/** Null for a margin of 100% or more, or negative inputs. */
+export function jobPrice(i: JobPriceInput): JobPriceResult | null {
+  if (i.hoursMilli < 0 || i.hourlyCostMinor < 0 || i.materialsMinor < 0 || i.otherCostsMinor < 0 || i.taxBp < 0) return null;
+  const labour = n(roundDiv(BigInt(i.hoursMilli) * BigInt(i.hourlyCostMinor), 1000n));
+  if (labour === null) return null;
+  const cost = labour + i.materialsMinor + i.otherCostsMinor;
+  const price = priceForMargin(cost, i.marginBp);
+  if (price === null) return null;
+  const tax = addTax(price, i.taxBp);
+  if (!tax) return null;
+  return { labourMinor: labour, costMinor: cost, priceMinor: price, profitMinor: price - cost, taxMinor: tax.taxMinor, totalMinor: tax.grossMinor };
+}
+
+// ---------------------------------------------------------------------------
 // Sales tax / VAT
 // ---------------------------------------------------------------------------
 

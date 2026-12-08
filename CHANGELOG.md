@@ -3,6 +3,14 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/); versioning: SemVer.
 
 ## [Unreleased] — 2026-12-08
+### Added (build v7)
+- **See your profit on every quote:** add “Your cost per unit” to any line (optional, private). The quote or invoice shows your costs, profit and margin — and warns when some lines have no cost yet. It is never printed on the PDF or sent to the customer, and it carries over when you duplicate a quote or turn it into an invoice.
+- **Job price calculator** in Business tools: hours × cost of an hour + materials + other costs, your margin and tax → the price to quote.
+- **Free calculators on operopro.app/tools/:** profit margin & markup, job price, freelance hourly rate, break-even and VAT/sales tax, with the same maths as the app. Nothing you type leaves your browser.
+### Changed (build v7)
+- **New look — “Opero Blue”:** a bright white-and-blue design with navy summary cards and an orange accent for Pro, new gradient buttons, a new blue app icon and splash, and a reorganised More tab grouped into Get paid, Money & insights, Work, Your business, App, Plan & data and Support. The website matches.
+- Negative percentages now keep their minus sign (e.g. “−0.5%”).
+
 ### Added (build v6)
 - **Send invoice / Send quote:** one button on an issued document opens a menu with each app's logo — WhatsApp, WhatsApp Business, Email (Gmail, Outlook…), Telegram, Text message and Slack & more apps. WhatsApp, Telegram and email get the PDF attached plus a ready message with the amount, due date and payment link (WhatsApp opens the customer's chat when their number has a country code). You press Send in your own app; back in Opero, “Did you send it?” marks it as sent. Opero never sends anything itself.
 - **Business tools** (More → Business tools): profit margin & markup (or the price for a target margin), hourly rate for a yearly income, break-even jobs per month, and add/remove tax. Exact integer maths, offline, nothing saved.

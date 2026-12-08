@@ -7,15 +7,15 @@ import { Segmented } from '@/components/segmented';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
 import {
-  addTax, breakEven, hourlyRate, marginFromCostAndPrice, parsePercentInput, priceForMargin, priceForMarkup, removeTax,
+  addTax, breakEven, hourlyRate, jobPrice, marginFromCostAndPrice, parsePercentInput, priceForMargin, priceForMarkup, removeTax,
 } from '@/features/tools/calculators';
 import { formatCode, formatQuantity, formatRateBp, parseMoneyInput, parseQuantityInput } from '@/lib/money';
 import { useWorkspace } from '@/providers/workspace-provider';
 import { space } from '@/theme/tokens';
 
-type Tool = 'margin' | 'rate' | 'breakeven' | 'tax';
+type Tool = 'margin' | 'job' | 'rate' | 'breakeven' | 'tax';
 
-/** Business tools: price a job, set an hourly rate, find break-even, add or remove tax. Offline. */
+/** Business tools: check a margin, price a job, set an hourly rate, find break-even, add or remove tax. Offline. */
 export default function Tools() {
   const [tool, setTool] = useState<Tool>('margin');
   return (
@@ -26,12 +26,13 @@ export default function Tools() {
         onChange={setTool}
         options={[
           { value: 'margin', label: 'Margin' },
+          { value: 'job', label: 'Job' },
           { value: 'rate', label: 'Rate' },
           { value: 'breakeven', label: 'Break-even' },
           { value: 'tax', label: 'Tax' },
         ]}
       />
-      {tool === 'margin' ? <MarginTool /> : tool === 'rate' ? <RateTool /> : tool === 'breakeven' ? <BreakEvenTool /> : <TaxTool />}
+      {tool === 'margin' ? <MarginTool /> : tool === 'job' ? <JobTool /> : tool === 'rate' ? <RateTool /> : tool === 'breakeven' ? <BreakEvenTool /> : <TaxTool />}
     </Screen>
   );
 }
@@ -153,6 +154,52 @@ function BreakEvenTool() {
         </>
       ) : never ? (
         <InfoNote icon="alert-circle-outline">Each job costs as much as you charge, so more jobs won’t cover your fixed costs. Raise the price or lower the cost per job.</InfoNote>
+      ) : null}
+    </View>
+  );
+}
+
+function JobTool() {
+  const { currency, parse, show } = useMoney();
+  const [hours, setHours] = useState('');
+  const [rate, setRate] = useState('');
+  const [materials, setMaterials] = useState('');
+  const [other, setOther] = useState('');
+  const [margin, setMargin] = useState('');
+  const [tax, setTax] = useState('');
+  const h = hours.trim() ? parseQuantityInput(hours) : 0;
+  const m = margin.trim() ? parsePercentInput(margin, 9999) : 0;
+  const t = tax.trim() ? parsePercentInput(tax, 10000) : 0;
+  const money = [parse(rate) ?? 0, parse(materials) ?? 0, parse(other) ?? 0] as const;
+  const anything = Boolean(hours.trim() || materials.trim() || other.trim());
+  const r = anything && h !== null && m !== null && t !== null
+    ? jobPrice({ hoursMilli: h, hourlyCostMinor: money[0], materialsMinor: money[1], otherCostsMinor: money[2], marginBp: m, taxBp: t })
+    : null;
+
+  return (
+    <View style={{ gap: space.md }}>
+      <View style={{ flexDirection: 'row', gap: space.md }}>
+        <View style={{ flex: 1 }}><TextField label="Hours" value={hours} onChangeText={setHours} keyboardType="decimal-pad" error={h === null ? 'Up to 3 decimals' : undefined} /></View>
+        <View style={{ flex: 1.4 }}><TextField label={`Cost of an hour (${currency})`} value={rate} onChangeText={setRate} keyboardType="decimal-pad" /></View>
+      </View>
+      <TextField label={`Materials & parts (${currency})`} value={materials} onChangeText={setMaterials} keyboardType="decimal-pad" />
+      <TextField label={`Other costs (${currency})`} hint="Travel, equipment hire, subcontractors" value={other} onChangeText={setOther} keyboardType="decimal-pad" />
+      <View style={{ flexDirection: 'row', gap: space.md }}>
+        <View style={{ flex: 1 }}><TextField label="Margin (%)" value={margin} onChangeText={setMargin} keyboardType="decimal-pad" error={m === null ? 'Below 100%' : undefined} /></View>
+        <View style={{ flex: 1 }}><TextField label="Tax (%)" optional value={tax} onChangeText={setTax} keyboardType="decimal-pad" error={t === null ? '0–100' : undefined} /></View>
+      </View>
+      {r ? (
+        <>
+          <HeroCard overline="Quote (before tax)" title={show(r.priceMinor)} meta={`Profit ${show(r.profitMinor)} on ${show(r.costMinor)} of costs`} />
+          <View>
+            <SummaryRow label="Labour" value={show(r.labourMinor)} />
+            <SummaryRow label="Total cost" value={show(r.costMinor)} />
+            <SummaryRow label="Profit" value={show(r.profitMinor)} color="success" />
+            {t ? <SummaryRow label={`Tax at ${formatRateBp(t)}`} value={show(r.taxMinor)} /> : null}
+            <SummaryRow label="Customer pays" value={show(r.totalMinor)} strong />
+          </View>
+          <InfoNote>Tip: on a quote, add your cost to each line and Opero shows this profit for you.</InfoNote>
+        </>
       ) : null}
     </View>
   );

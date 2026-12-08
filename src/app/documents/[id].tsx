@@ -13,10 +13,12 @@ import { Banner, EmptyState, LoadingState } from '@/components/states';
 import { StatusPill } from '@/components/status-pill';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
+import { ProfitSummary } from '@/components/profit-summary';
 import { ProLockedRow } from '@/components/pro-lock';
 import { checkLimit, getUsage } from '@/features/billing/plans';
 import { listCustomers } from '@/features/customers/repo';
 import { sharePdf } from '@/features/documents/pdf';
+import { documentProfit } from '@/features/documents/profit';
 import { useProFeature } from '@/features/billing/use-pro-feature';
 import {
   businessSnapshot,
@@ -100,6 +102,7 @@ function DraftEditor({ doc, today }: { doc: DocumentDetail; today: string }) {
     discountValue: doc.discount_value,
   });
   const amt = (m: number) => formatAmount(m, doc.currency, ws.locale);
+  const profit = documentProfit(doc.items, totals.discount);
 
   const saveDiscount = (type: DiscountType, text: string) => {
     setErrors((e) => ({ ...e, discount: undefined }));
@@ -231,6 +234,12 @@ function DraftEditor({ doc, today }: { doc: DocumentDetail; today: string }) {
         ) : null}
       </View>
 
+      {profit ? (
+        <ProfitSummary profit={profit} format={(m) => formatCode(m, doc.currency, ws.locale)} />
+      ) : doc.items.length ? (
+        <Text variant="caption" color="textMuted">Tip: add what a line costs you to see your profit on this {noun.toLowerCase()}. Only you see it.</Text>
+      ) : null}
+
       <View style={{ gap: space.sm }}>
         <SectionTitle title="Deposit" />
         {!depositsPro.allowed && doc.deposit_type === 'none' ? <ProLockedRow feature="deposits" /> : <Segmented value={doc.deposit_type} onChange={(t) => { setDepositText(''); saveDeposit(t, ''); }} options={[{ value: 'none', label: 'None' }, { value: 'percent', label: '%' }, { value: 'amount', label: doc.currency }]} />}
@@ -268,6 +277,7 @@ function IssuedView({ doc, today }: { doc: DocumentDetail; today: string }) {
   const customer = parseSnapshot<CustomerSnapshot>(doc.customer_snapshot);
   const code = (m: number) => formatCode(m, doc.currency, ws.locale);
   const amt = (m: number) => formatAmount(m, doc.currency, ws.locale);
+  const profit = documentProfit(doc.items, doc.discount_minor);
   const noun = typeLabel(doc.type);
   const isInvoice = doc.type === 'invoice';
   const live = doc.status === 'issued' || doc.status === 'sent';
@@ -362,6 +372,8 @@ function IssuedView({ doc, today }: { doc: DocumentDetail; today: string }) {
         <SummaryRow label={`${noun} total`} value={code(doc.total_minor)} />
         {isInvoice ? <SummaryRow label="Payments received" value={code(s.paid)} /> : null}
       </View>
+
+      {profit ? <ProfitSummary profit={profit} format={code} /> : null}
 
       {isInvoice && doc.payments.length ? (
         <View>

@@ -22,6 +22,7 @@ import Remind from '@/app/remind';
 import Reports from '@/app/reports';
 import SendDocument from '@/app/send';
 import Tools from '@/app/tools';
+import ItemEditor from '@/app/documents/item';
 import { createExpense } from '@/features/expenses/repo';
 import { todayLocal } from '@/lib/dates';
 import { createCustomer } from '@/features/customers/repo';
@@ -261,6 +262,44 @@ describe('money screens', () => {
     await fireEvent.changeText(screen.getByLabelText(/Margin you want/), '40');
     expect((await screen.findAllByText('USD 100.00')).length).toBeGreaterThan(0);
     expect(screen.getByText('Margin 40% · Markup 66.67%')).toBeTruthy();
+  });
+
+  it('a quote shows private profit from line costs and the line editor previews it', async () => {
+    const { db, ws } = await money();
+    const q = await docs.createDraft(db, ws, { type: 'quote', items: [
+      { description: 'Kitchen fit', quantity_milli: 1000, unit_price_minor: 200000, cost_minor: 120000 },
+      { description: 'Callout', quantity_milli: 1000, unit_price_minor: 5000 },
+    ] }, { today: '2026-12-08' });
+    mockParams = { id: q };
+    await renderWithApp(<DocumentScreen />, db);
+    expect(await screen.findByText('Your profit')).toBeTruthy();
+    expect(screen.getByLabelText('Profit: USD 850.00')).toBeTruthy();
+    expect(screen.getByText('41.46% margin')).toBeTruthy();
+    expect(screen.getByText('1 line has no cost yet, so profit may be lower.')).toBeTruthy();
+    screen.unmount();
+
+    const line = (await docs.getDocument(db, q))!.items[1]!;
+    mockParams = { documentId: q, itemId: line.id };
+    await renderWithApp(<ItemEditor />, db);
+    await waitFor(() => expect(screen.getByDisplayValue('Callout')).toBeTruthy());
+    await fireEvent.changeText(screen.getByLabelText(/Your cost per unit/), '20');
+    expect(await screen.findByLabelText('Profit on this line: $30.00')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Save line'));
+    await waitFor(async () => expect((await docs.getDocument(db, q))!.items[1]!.cost_minor).toBe(2000));
+  });
+
+  it('business tools price a job from hours, materials and a margin', async () => {
+    const { db } = await money();
+    await renderWithApp(<Tools />, db);
+    await fireEvent.press(await screen.findByText('Job'));
+    await fireEvent.changeText(screen.getByLabelText(/^Hours/), '7.5');
+    await fireEvent.changeText(screen.getByLabelText(/Cost of an hour/), '40');
+    await fireEvent.changeText(screen.getByLabelText(/Materials/), '150');
+    await fireEvent.changeText(screen.getByLabelText(/Other costs/), '50');
+    await fireEvent.changeText(screen.getByLabelText(/Margin/), '37.5');
+    await fireEvent.changeText(screen.getByLabelText(/Tax/), '20');
+    expect(await screen.findByText('USD 800.00')).toBeTruthy();
+    expect(screen.getByLabelText('Customer pays: USD 960.00')).toBeTruthy();
   });
 
   it('pay screen shows the QR code and balance', async () => {

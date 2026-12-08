@@ -136,7 +136,7 @@ export async function runDueRecurring(db: Db, ws: Workspace, today: LocalDate, o
               currency: template.currency,
               title: template.title,
               issueDate: runOn,
-              items: template.items.map((i) => ({ description: i.description, quantity_milli: i.quantity_milli, unit_price_minor: i.unit_price_minor, tax_rate_bp: i.tax_rate_bp })),
+              items: template.items.map((i) => ({ description: i.description, quantity_milli: i.quantity_milli, unit_price_minor: i.unit_price_minor, tax_rate_bp: i.tax_rate_bp, cost_minor: i.cost_minor })),
             }, { today });
             await updateDraft(tx, ws.id, docId, { discount_type: template.discount_type, discount_value: template.discount_value, notes: template.notes });
             await tx.run('UPDATE documents SET recurring_id = ?, recurring_run_on = ? WHERE id = ?', [fresh.id, runOn, docId]);

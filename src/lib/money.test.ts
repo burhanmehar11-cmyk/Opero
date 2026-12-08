@@ -4,6 +4,7 @@ import {
   currencyDigits,
   formatMoney,
   formatQuantity,
+  formatRateBp,
   lineAmount,
   minorToMajorString,
   parseMoneyInput,
@@ -131,5 +132,14 @@ describe('code display', () => {
     expect(formatCode(120000, 'USD')).toBe('USD 1,200.00');
     expect(formatCode(1234, 'JPY')).toBe('JPY 1,234');
     expect(formatAmount(75000, 'USD')).toBe('750.00');
+  });
+});
+
+describe('formatRateBp', () => {
+  it('keeps the sign on small negative rates', () => {
+    expect(formatRateBp(2000)).toBe('20%');
+    expect(formatRateBp(750)).toBe('7.5%');
+    expect(formatRateBp(-50)).toBe('−0.5%');
+    expect(formatRateBp(-4444)).toBe('−44.44%');
   });
 });

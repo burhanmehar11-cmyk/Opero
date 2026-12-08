@@ -1,4 +1,4 @@
-import { addTax, breakEven, hourlyRate, marginFromCostAndPrice, parsePercentInput, priceForMargin, priceForMarkup, removeTax } from './calculators';
+import { addTax, breakEven, hourlyRate, jobPrice, marginFromCostAndPrice, parsePercentInput, priceForMargin, priceForMarkup, removeTax } from './calculators';
 
 describe('margin and markup', () => {
   it('cost 60, price 100 → profit 40, margin 40%, markup 66.67%', () => {
@@ -39,6 +39,19 @@ describe('break-even', () => {
   });
   it('never breaks even when a job loses money', () => {
     expect(breakEven(1000, 500, 500)).toBeNull();
+  });
+});
+
+describe('job price', () => {
+  it('prices labour, materials and costs for a target margin, then adds tax', () => {
+    // 7.5 h × 40.00 = 300.00 labour; + 150.00 materials + 50.00 travel = 500.00 cost.
+    const r = jobPrice({ hoursMilli: 7500, hourlyCostMinor: 4000, materialsMinor: 15000, otherCostsMinor: 5000, marginBp: 3750, taxBp: 2000 })!;
+    expect(r).toEqual({ labourMinor: 30000, costMinor: 50000, priceMinor: 80000, profitMinor: 30000, taxMinor: 16000, totalMinor: 96000 });
+  });
+
+  it('refuses a 100% margin and negative inputs', () => {
+    expect(jobPrice({ hoursMilli: 1000, hourlyCostMinor: 100, materialsMinor: 0, otherCostsMinor: 0, marginBp: 10000, taxBp: 0 })).toBeNull();
+    expect(jobPrice({ hoursMilli: 1000, hourlyCostMinor: -1, materialsMinor: 0, otherCostsMinor: 0, marginBp: 0, taxBp: 0 })).toBeNull();
   });
 });
 

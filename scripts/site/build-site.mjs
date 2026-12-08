@@ -7,12 +7,19 @@
  *
  * Business details live in SITE below — keep them accurate; Paddle reviews these pages.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { toolLinks, toolPages, toolsScript } from './tools-pages.mjs';
+
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const out = (f, html) => writeFileSync(join(root, 'site', f), html);
+const out = (f, html) => {
+  mkdirSync(dirname(join(root, 'site', f)), { recursive: true });
+  writeFileSync(join(root, 'site', f), html);
+};
+/** Public URL path for a built file: index pages end in a slash. */
+const urlPath = (file) => file.replace(/(^|\/)index\.html$/, '$1');
 
 const SITE = {
   domain: 'operopro.app',
@@ -69,20 +76,20 @@ function qrSvg() {
   return `<svg class="qr" viewBox="0 0 21 21" shape-rendering="crispEdges" fill="#0E2A23" aria-hidden="true">${cells.join('')}${f(0, 0)}${f(14, 0)}${f(0, 14)}</svg>`;
 }
 
-const page = ({ file, title, description, body, current, checkout = false, noindex = false }) => `<!doctype html>
+const page = ({ file, title, description, body, current, nav, checkout = false, noindex = false }) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
 <meta name="description" content="${description}">${noindex ? '\n<meta name="robots" content="noindex, nofollow">' : ''}
-<link rel="canonical" href="https://${SITE.domain}/${file === 'index.html' ? '' : file}">
+<link rel="canonical" href="https://${SITE.domain}/${urlPath(file)}">
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
 <meta property="og:image" content="https://${SITE.domain}/assets/img/og.png">
 <meta property="og:type" content="website">
-<meta name="theme-color" content="#F7F5F0" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0A1110" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F5F7FB" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#080D1A" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/assets/img/favicon.png">
 <link rel="apple-touch-icon" href="/assets/img/app-icon.png">
 <script>
@@ -105,8 +112,8 @@ const page = ({ file, title, description, body, current, checkout = false, noind
 <header class="site"><div class="wrap">
   <a class="brand" href="/" aria-label="Opero home"><img src="/assets/img/opero-symbol.svg" alt=""><span class="wordmark">opero</span></a>
   <nav class="top" aria-label="Main">
-    ${[['/#features', 'Features', ''], ['/#how', 'How it works', ''], ['/#privacy', 'Privacy', ''], ['/pricing.html', 'Pricing', 'pricing.html'], ['/#faq', 'FAQ', ''], ['/support.html', 'Support', 'support.html']]
-      .map(([href, label, f]) => `<a href="${href}"${f && current === f ? ' aria-current="page"' : ''}>${label}</a>`)
+    ${[['/#features', 'Features', ''], ['/#how', 'How it works', ''], ['/tools/', 'Free tools', 'tools'], ['/pricing.html', 'Pricing', 'pricing.html'], ['/#faq', 'FAQ', ''], ['/support.html', 'Support', 'support.html']]
+      .map(([href, label, f]) => `<a href="${href}"${f && (current === f || nav === f) ? ' aria-current="page"' : ''}>${label}</a>`)
       .join('')}
   </nav>
   <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch between light and dark theme">${icon.sun}${icon.moon}</button>
@@ -118,7 +125,7 @@ ${body}
 <footer class="site"><div class="wrap">
   <div><span class="wordmark">opero</span><p class="small">${SITE.tagline}<br>© 2026 ${SITE.name}. All rights reserved.</p></div>
   <nav aria-label="Legal and support">
-    <a href="/pricing.html">Pricing</a><a href="/support.html">Contact &amp; Support</a><a href="/privacy.html">Privacy Policy</a><a href="/terms.html">Terms of Service</a><a href="/refunds.html">Refund Policy</a>
+    <a href="/tools/">Free business tools</a><a href="/pricing.html">Pricing</a><a href="/support.html">Contact &amp; Support</a><a href="/privacy.html">Privacy Policy</a><a href="/terms.html">Terms of Service</a><a href="/refunds.html">Refund Policy</a>
   </nav>
   <div>
     <p class="small" id="theme-label" style="margin:0 0 8px">Theme</p>
@@ -416,6 +423,13 @@ const home = `
   </div>
 </section>
 
+<section id="tools">
+  <div class="wrap">
+    <div class="section-head reveal"><div><p class="eyebrow">Free tools</p><h2 class="display">Price the job before you quote it.</h2></div><p>Free calculators for margin, job price, hourly rate, break-even and VAT — the same maths that runs inside Opero. No sign-up.</p></div>
+    <div class="tool-hub compact reveal">${toolLinks.map((t) => `<a class="tool-card" href="${t.href}"><strong>${t.name}</strong><span>${t.blurb}</span></a>`).join('')}</div>
+  </div>
+</section>
+
 <section id="faq"><div class="wrap reveal">${faqBlock()}</div></section>
 
 <section class="band cta" id="get">
@@ -599,5 +613,16 @@ const pages = [
   // The unlisted test page only exists while web sales are on (D-038: Google Play only for now).
   ...(checkoutOn ? [{ file: 'checkout-test.html', title: 'Checkout test — Opero', description: 'Internal checkout test.', body: checkoutTest, checkout: true, noindex: true }] : []),
 ];
+pages.push(...toolPages);
 for (const p of pages) out(p.file, page({ ...p, current: p.file }));
-console.log(`Built ${pages.length} pages into site/`);
+out('assets/tools.js', toolsScript(root));
+
+// Search engines: every public page except the 404 and noindex pages.
+const listed = pages.filter((p) => !p.noindex && p.file !== '404.html');
+out('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${listed.map((p) => `  <url><loc>https://${SITE.domain}/${urlPath(p.file)}</loc></url>`).join('\n')}
+</urlset>
+`);
+out('robots.txt', `User-agent: *\nAllow: /\nDisallow: /thanks.html\n\nSitemap: https://${SITE.domain}/sitemap.xml\n`);
+console.log(`Built ${pages.length} pages, sitemap and tools script into site/`);

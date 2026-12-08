@@ -121,6 +121,27 @@ describe('documents', () => {
     expect((await getDocument(db, copy))!.source_quote_id).toBeNull();
   });
 
+  it('keeps the private line cost through edits, duplicates and conversion', async () => {
+    const { db, ws, john } = await setup();
+    const q = await createDraft(db, ws, { type: 'quote', customerId: john.id, items: [{ ...item('Install', 2, 30000), cost_minor: 12000 }] }, { today: TODAY });
+    const line = (await getDocument(db, q))!.items[0]!;
+    expect(line.cost_minor).toBe(12000);
+    // An edit that doesn't mention cost keeps it; null clears it.
+    await updateItem(db, ws.id, line.id, item('Install', 3, 30000));
+    expect((await getDocument(db, q))!.items[0]!.cost_minor).toBe(12000);
+    const b = await addItem(db, ws.id, q, item('Parts', 1, 5000));
+    expect((await getDocument(db, q))!.items[1]!.cost_minor).toBeNull();
+    await updateItem(db, ws.id, b, { ...item('Parts', 1, 5000), cost_minor: 4000 });
+    await expect(updateItem(db, ws.id, b, { ...item('Parts', 1, 5000), cost_minor: -1 })).rejects.toThrow(/negative/);
+    await issueDocument(db, ws, q);
+    const inv = (await getDocument(db, await convertQuoteToInvoice(db, ws, q, { today: TODAY })))!;
+    expect(inv.items.map((i) => i.cost_minor)).toEqual([12000, 4000]);
+    const copy = (await getDocument(db, await duplicateDocument(db, ws, q, { today: TODAY })))!;
+    expect(copy.items.map((i) => i.cost_minor)).toEqual([12000, 4000]);
+    await updateItem(db, ws.id, copy.items[0]!.id, { ...item('Install', 3, 30000), cost_minor: null });
+    expect((await getDocument(db, copy.id))!.items[0]!.cost_minor).toBeNull();
+  });
+
   it('tracks manual payments, rejects overpayment and derives paid state', async () => {
     const { db, ws, john } = await setup();
     const id = await createDraft(db, ws, { type: 'invoice', customerId: john.id, items: [item('X', 1, 10000)] }, { today: TODAY });
