@@ -9,6 +9,7 @@ import { Screen } from '@/components/screen';
 import { Segmented } from '@/components/segmented';
 import { EmptyState, LoadingState } from '@/components/states';
 import { Text } from '@/components/text';
+import { ProGate } from '@/components/pro-lock';
 import { getDocument } from '@/features/documents/repo';
 import { createRecurring, FREQUENCY_LABEL, occurrence, runDueRecurring, type Frequency } from '@/features/recurring/repo';
 import { useAction } from '@/hooks/use-action';
@@ -25,6 +26,10 @@ const FREQUENCIES: Frequency[] = ['weekly', 'monthly', 'quarterly', 'yearly'];
 
 /** Sets an issued invoice to repeat. Each occurrence becomes a draft for the owner to check and issue. */
 export default function RepeatInvoice() {
+  return <ProGate feature="recurring"><RepeatInvoiceScreen /></ProGate>;
+}
+
+function RepeatInvoiceScreen() {
   const { documentId } = useLocalSearchParams<{ documentId: string }>();
   const db = useDb();
   const ws = useWorkspace();

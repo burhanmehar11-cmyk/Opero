@@ -51,6 +51,26 @@ export const PLAN_COMPARISON: { label: string; free: string | boolean; pro: stri
 
 export type PlanId = keyof typeof PLANS;
 
+/**
+ * Pro-only features (D-036). Locked only when ENFORCE_LIMITS is on and the plan is Free.
+ * Locks apply to starting something new — records you already have (issued documents with
+ * a payment link or deposit, running repeat schedules, saved expenses) always stay usable.
+ */
+export type ProFeature = 'payment_link' | 'deposits' | 'recurring' | 'chase' | 'expenses' | 'reports';
+
+export const PRO_FEATURES: Record<ProFeature, { title: string; message: string }> = {
+  payment_link: { title: 'Payment links and QR codes', message: 'Print your Stripe, PayPal or bank payment link with a QR code on every invoice, so customers pay in one tap.' },
+  deposits: { title: 'Deposits', message: 'Ask for a deposit on quotes and invoices, carried from quote to invoice and tracked until it’s paid.' },
+  recurring: { title: 'Recurring invoices', message: 'Repeat an invoice weekly, monthly, quarterly or yearly — Opero prepares the draft on each date.' },
+  chase: { title: 'Get paid list', message: 'See who owes you, which deposits are due and which quotes are waiting, with a ready reminder for each.' },
+  expenses: { title: 'Expenses', message: 'Record costs with receipt photos and see profit by customer.' },
+  reports: { title: 'Reports and CSV', message: 'Invoiced, received, expenses and profit for any period, with CSV export for your accountant.' },
+};
+
+export function canUseFeature(plan: PlanId, _feature: ProFeature, enforce = ENFORCE_LIMITS): boolean {
+  return !enforce || plan === 'pro';
+}
+
 export interface Usage {
   activeCustomers: number;
   issuedThisMonth: number;

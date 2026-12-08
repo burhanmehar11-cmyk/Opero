@@ -11,6 +11,7 @@ import { SelectField } from '@/components/option-sheet';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
+import { ProGate } from '@/components/pro-lock';
 import { listCustomers } from '@/features/customers/repo';
 import { createExpense, deleteExpense, EXPENSE_CATEGORIES, getExpense, updateExpense, type ExpenseCategory } from '@/features/expenses/repo';
 import { useAction } from '@/hooks/use-action';
@@ -26,6 +27,12 @@ import { useWorkspace } from '@/providers/workspace-provider';
 import { radius, space } from '@/theme/tokens';
 
 export default function ExpenseEditor() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  // Saved expenses stay editable on any plan; adding new ones is Pro (when limits are on).
+  return id ? <ExpenseEditorScreen /> : <ProGate feature="expenses"><ExpenseEditorScreen /></ProGate>;
+}
+
+function ExpenseEditorScreen() {
   const { id, customerId } = useLocalSearchParams<{ id?: string; customerId?: string }>();
   const db = useDb();
   const ws = useWorkspace();

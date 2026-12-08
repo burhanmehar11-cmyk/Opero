@@ -9,7 +9,7 @@ import { InfoNote, PageHeader, RadioOption, TextLink } from '@/components/ledger
 import { Screen } from '@/components/screen';
 import { Banner } from '@/components/states';
 import { Text } from '@/components/text';
-import { getUsage, PLANS } from '@/features/billing/plans';
+import { getUsage, PLANS, PRO_FEATURES, type ProFeature } from '@/features/billing/plans';
 import { getOfferings, purchase, restorePurchases, STORE_NAME, type OfferingsResult, type PlanPeriod } from '@/features/billing/store';
 import { useAction } from '@/hooks/use-action';
 import { useLiveQuery } from '@/hooks/use-live-query';
@@ -24,7 +24,8 @@ import { gutter, space } from '@/theme/tokens';
  * Purchase is enabled only with a real store product and price.
  */
 export default function Paywall() {
-  const { reason } = useLocalSearchParams<{ documentId?: string; reason?: 'issue' | 'customer' }>();
+  const { reason, feature } = useLocalSearchParams<{ documentId?: string; reason?: 'issue' | 'customer'; feature?: ProFeature }>();
+  const featureInfo = feature && feature in PRO_FEATURES ? PRO_FEATURES[feature] : null;
   const db = useDb();
   const ws = useWorkspace();
   const insets = useSafeAreaInsets();
@@ -92,8 +93,8 @@ export default function Paywall() {
           </>
         }
       >
-        <PageHeader overline="Opero Pro" title={reason === 'customer' ? 'Add more customers' : reason === 'issue' ? 'Issue more documents' : 'Upgrade to Opero Pro'} />
-        {u ? (
+        <PageHeader overline="Opero Pro" title={featureInfo ? featureInfo.title : reason === 'customer' ? 'Add more customers' : reason === 'issue' ? 'Issue more documents' : 'Upgrade to Opero Pro'} />
+        {featureInfo ? <InfoNote>{featureInfo.message}</InfoNote> : u ? (
           reason === 'issue' ? (
             <InfoNote>{`${u.issuedThisMonth} of ${limits.issuedDocumentsPerMonth} documents issued in ${month}. Your draft is saved. Your limit resets ${resets}.`}</InfoNote>
           ) : reason === 'customer' ? (

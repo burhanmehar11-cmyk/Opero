@@ -128,6 +128,7 @@ function AppStack({ ready }: { ready: boolean }) {
         <Stack.Screen name="capture" options={{ presentation: 'fullScreenModal', headerShown: false }} />
         <Stack.Screen name="paywall" options={{ ...sheet, headerShown: false }} />
         <Stack.Screen name="customers/[id]" options={{ headerBackTitle: 'Customers' }} />
+        <Stack.Screen name="send" options={sheet} />
         <Stack.Screen name="customers/edit" options={sheet} />
         <Stack.Screen name="customers/note" options={sheet} />
         <Stack.Screen name="tasks/index" options={{ headerBackTitle: 'Back' }} />
@@ -144,6 +145,7 @@ function AppStack({ ready }: { ready: boolean }) {
         <Stack.Screen name="expenses/index" options={{ headerBackTitle: 'Back' }} />
         <Stack.Screen name="expenses/edit" options={sheet} />
         <Stack.Screen name="reports" options={{ headerBackTitle: 'Back' }} />
+        <Stack.Screen name="tools" options={{ headerBackTitle: 'Back' }} />
         <Stack.Screen name="recurring/edit" options={sheet} />
         <Stack.Screen name="remind" options={sheet} />
         <Stack.Screen name="search" options={{ headerBackTitle: 'Back' }} />

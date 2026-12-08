@@ -52,6 +52,7 @@ export default function More() {
         <LedgerRow icon="wallet-outline" tone="warning" title="Expenses" meta="Costs and receipts" onPress={() => router.push('/expenses')} />
         <LedgerRow icon="stats-chart-outline" tone="info" title="Reports" meta="Profit, tax totals and CSV export" onPress={() => router.push('/reports')} />
         <LedgerRow icon="repeat-outline" tone="primary" title="Recurring invoices" onPress={() => router.push('/recurring')} />
+        <LedgerRow icon="calculator-outline" tone="success" title="Business tools" meta="Profit margin, hourly rate, break-even and tax" onPress={() => router.push('/tools')} />
       </View>
 
       <View>

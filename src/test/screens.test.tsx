@@ -20,6 +20,8 @@ import ChaseList from '@/app/chase';
 import PayScreen from '@/app/documents/pay';
 import Remind from '@/app/remind';
 import Reports from '@/app/reports';
+import SendDocument from '@/app/send';
+import Tools from '@/app/tools';
 import { createExpense } from '@/features/expenses/repo';
 import { todayLocal } from '@/lib/dates';
 import { createCustomer } from '@/features/customers/repo';
@@ -234,6 +236,31 @@ describe('money screens', () => {
     await renderWithApp(<Remind />, db);
     expect(await screen.findByText('Open in WhatsApp')).toBeTruthy();
     expect(screen.getByDisplayValue(/Pay online: https:\/\/buy\.stripe\.com\/test_1/)).toBeTruthy();
+  });
+
+  it('send lists apps with logos, fills the message and marks as sent only when asked', async () => {
+    const { db, inv } = await money();
+    mockParams = { documentId: inv };
+    await renderWithApp(<SendDocument />, db);
+    expect(await screen.findByText('Send invoice')).toBeTruthy();
+    expect(await screen.findByLabelText(/Send with WhatsApp\. Message with payment link/)).toBeTruthy();
+    expect(screen.getByLabelText(/Send with Email/)).toBeTruthy();
+    expect(screen.getByLabelText(/Send with Text message\. Message with link · to \+44 7700 900123/)).toBeTruthy();
+    expect(screen.getByLabelText(/Send with Slack & more apps/)).toBeTruthy();
+    expect(screen.getByDisplayValue(/Hi Sarah,[\s\S]*USD 500\.00 left to pay[\s\S]*Pay online: https:\/\/buy\.stripe\.com\/test_1/)).toBeTruthy();
+    expect((await docs.getDocument(db, inv))!.status).toBe('issued');
+    await fireEvent.press(screen.getByText('Already sent it another way? Mark as sent'));
+    await waitFor(async () => expect((await docs.getDocument(db, inv))!.status).toBe('sent'));
+  });
+
+  it('business tools price a job from a target margin', async () => {
+    const { db } = await money();
+    await renderWithApp(<Tools />, db);
+    await fireEvent.press(await screen.findByText('Target margin'));
+    await fireEvent.changeText(screen.getByLabelText(/Your cost/), '60');
+    await fireEvent.changeText(screen.getByLabelText(/Margin you want/), '40');
+    expect((await screen.findAllByText('USD 100.00')).length).toBeGreaterThan(0);
+    expect(screen.getByText('Margin 40% · Markup 66.67%')).toBeTruthy();
   });
 
   it('pay screen shows the QR code and balance', async () => {

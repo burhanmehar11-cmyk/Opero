@@ -13,9 +13,11 @@ import { Banner, EmptyState, LoadingState } from '@/components/states';
 import { StatusPill } from '@/components/status-pill';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
+import { ProLockedRow } from '@/components/pro-lock';
 import { checkLimit, getUsage } from '@/features/billing/plans';
 import { listCustomers } from '@/features/customers/repo';
 import { sharePdf } from '@/features/documents/pdf';
+import { useProFeature } from '@/features/billing/use-pro-feature';
 import {
   businessSnapshot,
   convertQuoteToInvoice,
@@ -80,6 +82,8 @@ function DraftEditor({ doc, today }: { doc: DocumentDetail; today: string }) {
   );
   const [showDiscount, setShowDiscount] = useState(doc.discount_type !== 'none');
   const [payLink, setPayLink] = useState(doc.payment_link ?? '');
+  const depositsPro = useProFeature('deposits');
+  const linkPro = useProFeature('payment_link');
   const [depositText, setDepositText] = useState(
     doc.deposit_type === 'percent' ? formatRateBp(doc.deposit_value).replace('%', '') : doc.deposit_type === 'amount' ? minorToMajorString(doc.deposit_value, doc.currency) : '',
   );
@@ -229,7 +233,7 @@ function DraftEditor({ doc, today }: { doc: DocumentDetail; today: string }) {
 
       <View style={{ gap: space.sm }}>
         <SectionTitle title="Deposit" />
-        <Segmented value={doc.deposit_type} onChange={(t) => { setDepositText(''); saveDeposit(t, ''); }} options={[{ value: 'none', label: 'None' }, { value: 'percent', label: '%' }, { value: 'amount', label: doc.currency }]} />
+        {!depositsPro.allowed && doc.deposit_type === 'none' ? <ProLockedRow feature="deposits" /> : <Segmented value={doc.deposit_type} onChange={(t) => { setDepositText(''); saveDeposit(t, ''); }} options={[{ value: 'none', label: 'None' }, { value: 'percent', label: '%' }, { value: 'amount', label: doc.currency }]} />}
         {doc.deposit_type !== 'none' ? (
           <>
             <TextField label={doc.deposit_type === 'percent' ? 'Deposit %' : `Deposit · ${doc.currency}`} value={depositText} onChangeText={setDepositText} onBlur={() => saveDeposit(doc.deposit_type, depositText)} keyboardType="decimal-pad" error={errors.deposit} hint={doc.type === 'quote' ? 'Asked for when the customer accepts. Carried to the invoice.' : 'Shown as “Deposit due now” until it’s paid.'} />
@@ -245,7 +249,7 @@ function DraftEditor({ doc, today }: { doc: DocumentDetail; today: string }) {
       {doc.type === 'invoice' ? (
         <TextField label="Payment instructions" optional value={instructions} onChangeText={setInstructions} onBlur={() => instructions !== (doc.payment_instructions ?? '') && patch({ payment_instructions: instructions })} multiline placeholder="Bank details or how to pay" />
       ) : null}
-      <TextField label="Payment link" optional value={payLink} onChangeText={setPayLink} onBlur={savePayLink} keyboardType="url" autoCapitalize="none" autoCorrect={false} error={errors.payLink} placeholder="https://…" hint={doc.type === 'invoice' ? 'Printed with a QR code so the customer can pay online.' : 'Printed when a deposit is requested.'} />
+      {!linkPro.allowed && !doc.payment_link ? <ProLockedRow feature="payment_link" /> : <TextField label="Payment link" optional value={payLink} onChangeText={setPayLink} onBlur={savePayLink} keyboardType="url" autoCapitalize="none" autoCorrect={false} error={errors.payLink} placeholder="https://…" hint={doc.type === 'invoice' ? 'Printed with a QR code so the customer can pay online.' : 'Printed when a deposit is requested.'} />}
       <TextField label="Note to customer" optional value={notes} onChangeText={setNotes} onBlur={() => notes !== (doc.notes ?? '') && patch({ notes })} multiline placeholder="Shown on the document" />
       <Button title="Delete draft" variant="link" fullWidth onPress={remove} />
     </Screen>
@@ -270,6 +274,7 @@ function IssuedView({ doc, today }: { doc: DocumentDetail; today: string }) {
   const reversed = new Set(doc.payments.filter((p) => p.kind === 'reversal').map((p) => p.reverses_id));
 
   const [share, sharing] = useAction(() => sharePdf({ doc, business: businessSnapshot(ws), customer, locale: ws.locale, today, paper: settings.paper }), `Couldn't share PDF`);
+  const openSend = () => router.push({ pathname: '/send', params: { documentId: doc.id } });
   const [sent] = useAction(async () => {
     if (await confirm({ title: 'Mark as sent?', message: 'Records that you sent it yourself. Opero never sends anything, and sharing alone doesn’t count as sent.', confirmLabel: 'Mark as sent' })) await markSent(db, ws.id, doc.id);
   });
@@ -306,13 +311,16 @@ function IssuedView({ doc, today }: { doc: DocumentDetail; today: string }) {
     isInvoice && s.isOpen ? { title: doc.payments.length ? 'Record another payment' : 'Record payment', onPress: () => router.push({ pathname: '/documents/payment', params: { documentId: doc.id } }) }
     : !isInvoice && doc.status === 'sent' ? { title: 'Mark accepted', onPress: accept }
     : !isInvoice && doc.status === 'accepted' ? (doc.invoice_id ? { title: 'Open invoice', onPress: () => router.push(`/documents/${doc.invoice_id}`) } : { title: 'Create invoice', onPress: convert, loading: converting })
+    : live ? { title: `Send ${noun.toLowerCase()}`, onPress: openSend }
     : { title: 'Share PDF', onPress: share, loading: sharing };
 
   return (
     <Screen footer={
       <>
         <Button title={primary.title} size="lg" fullWidth loading={primary.loading} onPress={primary.onPress} />
-        {doc.status === 'issued' ? <Button title="Mark as sent" variant="link" fullWidth onPress={sent} /> : primary.title !== 'Share PDF' ? <Button title="Share PDF" variant="link" fullWidth loading={sharing} onPress={share} /> : null}
+        {live && primary.onPress !== openSend ? <Button title={`Send ${noun.toLowerCase()}`} variant="link" fullWidth onPress={openSend} />
+          : doc.status === 'issued' ? <Button title="Mark as sent" variant="link" fullWidth onPress={sent} />
+          : primary.title !== 'Share PDF' ? <Button title="Share PDF" variant="link" fullWidth loading={sharing} onPress={share} /> : null}
       </>
     }>
       <Stack.Screen options={{ headerRight: () => <HeaderAction label="Preview" onPress={() => router.push({ pathname: '/documents/preview', params: { id: doc.id } })} /> }} />

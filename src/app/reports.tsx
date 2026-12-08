@@ -8,6 +8,7 @@ import { SelectField } from '@/components/option-sheet';
 import { Screen } from '@/components/screen';
 import { EmptyState, LoadingState } from '@/components/states';
 import { Text } from '@/components/text';
+import { ProGate } from '@/components/pro-lock';
 import { expensesCsv, invoicesCsv, paymentsCsv } from '@/features/reports/csv';
 import { expensesByCategory, PERIOD_LABEL, periodRange, profitByCustomer, summarize, type PeriodKind } from '@/features/reports/repo';
 import { useAction } from '@/hooks/use-action';
@@ -22,6 +23,10 @@ import { space } from '@/theme/tokens';
 const PERIODS = Object.keys(PERIOD_LABEL) as PeriodKind[];
 
 export default function Reports() {
+  return <ProGate feature="reports"><ReportsScreen /></ProGate>;
+}
+
+function ReportsScreen() {
   const db = useDb();
   const ws = useWorkspace();
   const today = useToday();

@@ -3,6 +3,10 @@
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/); versioning: SemVer.
 
 ## [Unreleased] — 2026-12-08
+### Added (build v6)
+- **Send invoice / Send quote:** one button on an issued document opens a menu with each app's logo — WhatsApp, WhatsApp Business, Email (Gmail, Outlook…), Telegram, Text message and Slack & more apps. WhatsApp, Telegram and email get the PDF attached plus a ready message with the amount, due date and payment link (WhatsApp opens the customer's chat when their number has a country code). You press Send in your own app; back in Opero, “Did you send it?” marks it as sent. Opero never sends anything itself.
+- **Business tools** (More → Business tools): profit margin & markup (or the price for a target margin), hourly rate for a yearly income, break-even jobs per month, and add/remove tax. Exact integer maths, offline, nothing saved.
+- Pro feature locks are built (payment links, deposits, recurring, Get paid, new expenses, reports) but **off** until paid plans start; records you already have always stay usable.
 ### Changed
 - **Opero Pro is sold through Google Play only for now.** The website no longer offers web checkout and points to the Android app; the app hides “Have an Opero Pro code?” (people who already redeemed a code still see it).
 ### Added

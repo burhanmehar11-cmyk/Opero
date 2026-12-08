@@ -80,7 +80,8 @@
           ]
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "./plugins/with-share-targets"
     ],
     "experiments": {
       "typedRoutes": true

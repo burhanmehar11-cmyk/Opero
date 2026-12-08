@@ -5,6 +5,7 @@ import { LedgerRow, PageHeader, SectionTitle } from '@/components/ledger';
 import { Screen } from '@/components/screen';
 import { EmptyState, LoadingState } from '@/components/states';
 import { Text } from '@/components/text';
+import { ProGate } from '@/components/pro-lock';
 import { CHASE_LABEL, listChase, type ChaseItem, type ChaseReason } from '@/features/chase/repo';
 import { useLiveQuery } from '@/hooks/use-live-query';
 import { useToday } from '@/hooks/use-today';
@@ -15,6 +16,10 @@ import { useWorkspace } from '@/providers/workspace-provider';
 import { space } from '@/theme/tokens';
 
 export default function ChaseList() {
+  return <ProGate feature="chase"><ChaseListScreen /></ProGate>;
+}
+
+function ChaseListScreen() {
   const db = useDb();
   const ws = useWorkspace();
   const today = useToday();

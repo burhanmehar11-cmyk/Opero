@@ -8,8 +8,10 @@ import { Screen } from '@/components/screen';
 import { Segmented } from '@/components/segmented';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
+import { ProLockedRow } from '@/components/pro-lock';
 import { setSetting } from '@/features/settings/repo';
 import { getCounterPrefixes, setCounterPrefix, updateWorkspace } from '@/features/workspace/repo';
+import { useProFeature } from '@/features/billing/use-pro-feature';
 import { useAction } from '@/hooks/use-action';
 import { isAppError } from '@/lib/errors';
 import { isHttpsUrl } from '@/lib/validation';
@@ -28,6 +30,7 @@ export default function DocumentSettings() {
   const [tax, setTax] = useState(ws.default_tax_rate_bp ? formatRateBp(ws.default_tax_rate_bp).replace('%', '') : '');
   const [instructions, setInstructions] = useState(ws.payment_instructions ?? '');
   const [payLink, setPayLink] = useState(ws.payment_link ?? '');
+  const linkPro = useProFeature('payment_link');
   const [footer, setFooter] = useState(ws.document_footer ?? '');
   const [prefixes, setPrefixes] = useState({ quote: 'Q-', invoice: 'INV-' });
   const [next, setNext] = useState({ quote: 1, invoice: 1 });
@@ -73,7 +76,7 @@ export default function DocumentSettings() {
       </View>
       <TextField label="Default tax rate %" optional value={tax} onChangeText={setTax} keyboardType="decimal-pad" error={errors.tax} hint="Applied to new line items. Opero never infers tax — check what applies to you." />
       <TextField label="Payment instructions" optional value={instructions} onChangeText={setInstructions} multiline hint="Added to new invoices (e.g. bank details)" />
-      <TextField label="Payment link" optional value={payLink} onChangeText={setPayLink} keyboardType="url" autoCapitalize="none" autoCorrect={false} error={errors.payLink} placeholder="https://buy.stripe.com/…" hint="Your own Stripe, PayPal, Wise or bank payment page. Printed on new invoices with a QR code. Opero never handles the money." />
+      {!linkPro.allowed && !ws.payment_link ? <ProLockedRow feature="payment_link" /> : <TextField label="Payment link" optional value={payLink} onChangeText={setPayLink} keyboardType="url" autoCapitalize="none" autoCorrect={false} error={errors.payLink} placeholder="https://buy.stripe.com/…" hint="Your own Stripe, PayPal, Wise or bank payment page. Printed on new invoices with a QR code. Opero never handles the money." />}
       <TextField label="Document footer" optional value={footer} onChangeText={setFooter} multiline hint="e.g. registered company details" />
       <SectionTitle title="Numbering" />
       <View style={{ flexDirection: 'row', gap: space.md }}>

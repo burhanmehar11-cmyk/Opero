@@ -1,4 +1,4 @@
-import { checkLimit } from './plans';
+import { canUseFeature, checkLimit } from './plans';
 
 describe('plan limits', () => {
   it('does not block anything while enforcement is off', () => {
@@ -10,5 +10,15 @@ describe('plan limits', () => {
     expect(checkLimit('free', { activeCustomers: 0, issuedThisMonth: 10, period: '2026-12', resetsOn: '2027-01-01' }, 'issue_document', true).allowed).toBe(false);
     expect(checkLimit('free', { activeCustomers: 0, issuedThisMonth: 9, period: '2026-12', resetsOn: '2027-01-01' }, 'issue_document', true).allowed).toBe(true);
     expect(checkLimit('pro', { activeCustomers: 500, issuedThisMonth: 500, period: '2026-12', resetsOn: '2027-01-01' }, 'issue_document', true).allowed).toBe(true);
+  });
+});
+
+describe('Pro feature locks', () => {
+  it('everything is open while limits are off', () => {
+    expect(canUseFeature('free', 'reports')).toBe(true);
+  });
+  it('Free is locked out of Pro features only when enforced', () => {
+    expect(canUseFeature('free', 'chase', true)).toBe(false);
+    expect(canUseFeature('pro', 'chase', true)).toBe(true);
   });
 });

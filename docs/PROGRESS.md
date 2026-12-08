@@ -1,6 +1,6 @@
 # Progress & requirements traceability
 
-_Last updated: 8 Dec 2026 — Google Play subscriptions (build v5), license server in production, Opero AI off in production._
+_Last updated: 8 Dec 2026 — build v6: Send menu (WhatsApp/email/Telegram with PDF), business tools, Pro locks (off); Google Play subscriptions live in closed testing._
 
 ## Checkpoint
 - **Phase:** 0–3 complete for the local workflow; 4A (commercial) blocked on store/RevenueCat approval; 4B partially done; 5 not started.
@@ -90,3 +90,9 @@ Device checks pending: QR scanning from a printed PDF, WhatsApp/SMS hand-off, re
 1. Device pass on the published preview (founder), then fix findings.
 2. With approval: development build → voice + notification deep-link checks; Maestro flows for the first demo.
 3. With approval: RevenueCat sandbox integration behind the existing store adapter; enable limits.
+
+## Build v6 (8 Dec 2026)
+- **Send menu** (D-039): issued documents → Send → WhatsApp / WhatsApp Business / Email / Telegram / Text / Slack & more, with logos. PDF attached where the app supports it. Untested on a device until v6 is installed; Expo Go shows link-only fallbacks.
+- **Business tools** (D-040): margin/markup, hourly rate, break-even, tax. Unit + screen tested.
+- **Pro locks** (D-041): built and tested with `ENFORCE_LIMITS=false`; turn on at production launch (with an in-app notice first).
+
