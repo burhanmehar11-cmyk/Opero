@@ -95,3 +95,17 @@ The Send screen and the website show the logos of the apps a document is handed 
 - App: `src/components/brand-logo.tsx` (colours in `src/theme/brands.ts`).
 - Website: `scripts/site/app-logos.mjs` — the same glyphs, extracted from the app's icon fonts into `app-logos.json`.
 - Sources and licences: Font Awesome Free brand icons (CC BY 4.0, https://fontawesome.com/license/free) for WhatsApp, Telegram and Slack; Material Design Icons (Apache 2.0) for Gmail, Outlook and the message bubble.
+
+## Website screenshots (D-044)
+The landing page shows real Opero screens, not drawings. They live in `site/assets/screens/<name>-light.webp` and `-dark.webp` (780×1688, 2×), and the page shows the one that matches the site theme.
+
+How they were made (9 Dec 2026), so they can be redone after a visible UI change:
+1. Temporary web build of the app (not committed): `npm install --no-save react-native-web @expo/metro-runtime`, add `"web"` to `platforms` in app.json, a `metro.config.js` that treats `.wasm` as an asset and stubs native-only modules (notifications, IAP, share, speech, mail) on web, then `npx expo export --platform web`. Restore app.json and delete the extra files afterwards.
+2. Serve it with `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` (expo-sqlite needs them) and drive it with Playwright at 390×797, scale 2, light and dark.
+3. Create the data through the app itself (Capture, line costs, issue, Send). Use example names, `example.com` emails and +44 7700 900xxx numbers (reserved for fiction). For the Send screen, report every chat app as installed so the list matches an Android phone that has them.
+4. Add a 47 pt Android-style status bar (9:41, punch-hole camera, signal, wi-fi, battery) and save as WebP.
+
+Don't edit screenshots by hand or show features the app doesn't have. The page footnote says they're example data.
+
+## Website type
+Headings: **Bricolage Grotesque** (SIL Open Font License, self-hosted at `site/assets/fonts/BricolageGrotesque-latin.woff2`). Body: Instrument Sans, the app's font. Accent words in headings are cobalt (`.serif` class, kept for compatibility).

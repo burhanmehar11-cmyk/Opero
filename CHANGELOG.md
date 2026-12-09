@@ -2,6 +2,10 @@
 
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/); versioning: SemVer.
 
+## [Unreleased] — 2026-12-09
+### Changed (website)
+- **operopro.app landing page:** real Opero screens (light and dark) replace the hand-drawn phones — hero, four feature cards and a seven-screen tour. Headings now use Bricolage Grotesque, the page sits on a soft tinted background with white cards, and the privacy section is a dark band.
+
 ## [Unreleased] — 2026-12-08
 ### Added (build v7)
 - **See your profit on every quote:** add “Your cost per unit” to any line (optional, private). The quote or invoice shows your costs, profit and margin — and warns when some lines have no cost yet. It is never printed on the PDF or sent to the customer, and it carries over when you duplicate a quote or turn it into an invoice.

@@ -293,6 +293,12 @@ const faqBlock = (heading = 'Questions people ask first.') => `
 
 const betaMail = `mailto:${SITE.supportEmail}?subject=${encodeURIComponent('Join the Opero Android beta')}&body=${encodeURIComponent('Hi, I’d like to try Opero. The Google account I use on my Android phone is: ')}`;
 
+// Real app screens (site/assets/screens/*-light|dark.webp, 780×1688). Captured from the Opero app's own
+// screens with example data — see docs/BRAND.md "Website screenshots" for how they're made.
+const shot = (name, alt, eager = false) => ['light', 'dark'].map((t) => `<img class="only-${t}" src="/assets/screens/${name}-${t}.webp" width="780" height="1688" alt="${alt}"${eager && t === 'light' ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async">`).join('');
+const device = (name, alt, cls = '', eager = false) => `<div class="device ${cls}">${shot(name, alt, eager)}</div>`;
+const crop = (name, alt, y = 0) => `<div class="crop" style="--y:${y}%">${shot(name, alt)}</div>`;
+
 const home = `
 <section class="hero" style="padding-top:72px">
   <div class="wrap">
@@ -308,192 +314,93 @@ const home = `
         <li>No account needed</li><li>Works offline</li><li>You approve every action</li>
       </ul>
     </div>
-    <div class="stage" aria-label="Illustration: a spoken sentence becomes a quote and a follow-up in the Opero app">
-      <div class="float a"><span class="p-pill">Paid</span><b style="margin-top:6px">INV-0042 · $1,250.00</b><span class="small">Recorded today</span></div>
-      <div class="float c">${icon.mic}</div>
-      <div class="phone">
-        <div class="island"></div>
-        <div class="screen">
-          <div class="status"><span>9:41</span><span>●●● ▮</span></div>
-          <h4>Capture</h4>
-          <div class="p-card"><div class="p-quote">“Quote Sarah Malik $750 for a logo refresh and remind me Friday at 10 to follow up.”</div></div>
-          <p class="p-label">Opero will</p>
-          <div class="p-card">
-            <div class="p-row"><div><b>Quote for Sarah Malik</b><span>Logo refresh</span></div><span class="p-num">$750.00</span></div>
-            <div class="p-row"><div><b>Follow up on the quote</b><span>Fri 11 Dec · 10:00</span></div><span class="p-pill">Task</span></div>
-            <div class="p-row"><div><b>Payment link</b><span>QR code on the PDF</span></div><span class="p-pill">Ready</span></div>
-          </div>
-          <div class="p-btn">Confirm 3 actions</div>
-          <p class="p-label">Get paid</p>
-          <div class="p-hero"><small>Outstanding</small><div class="big">$3,480.00</div><span style="color:#C3CFF0;font-size:12px">2 overdue · chase list ready</span></div>
-        </div>
-      </div>
-      <div class="float b"><b>Reminder</b><span class="small">Follow up with Sarah · Fri 10:00</span></div>
+    <div class="stage">
+      <span class="tile t1" aria-hidden="true"></span><span class="tile t2" aria-hidden="true"></span>
+      ${device('send', 'Opero’s Send screen: WhatsApp, WhatsApp Business, email, Telegram, text message and more, each with the PDF and message ready', 'back')}
+      ${device('review', 'Opero’s Review actions screen: a spoken sentence becomes a quote draft for USD 2,050 and a follow-up task for Friday at 10:00', 'front', true)}
+      <div class="float c" aria-hidden="true">${icon.mic}</div>
     </div>
   </div>
 </section>
 
-<div class="wrap">
-  <div class="stats reveal">
-    <div><strong>1 sentence</strong><span>to draft a quote, a client and a follow-up</span></div>
-    <div><strong>0 accounts</strong><span>needed to start — records stay on your phone</span></div>
-    <div><strong>100% offline</strong><span>capture, documents, payments and reminders</span></div>
-    <div><strong>Any currency</strong><span>exact to the cent, never mixed up</span></div>
+<section class="proof" aria-label="Opero in numbers">
+  <div class="wrap">
+    <div class="stats reveal">
+      <div><strong>1 sentence</strong><span>to draft a quote, a client and a follow-up</span></div>
+      <div><strong>0 accounts</strong><span>needed to start — records stay on your phone</span></div>
+      <div><strong>100% offline</strong><span>capture, documents, payments and reminders</span></div>
+      <div><strong>Any currency</strong><span>exact to the cent, never mixed up</span></div>
+    </div>
   </div>
-</div>
+</section>
 
 <section id="features">
   <div class="wrap">
     <div class="section-head reveal">
-      <div><p class="eyebrow">Why Opero</p><h2 class="display">Less admin. More paid invoices.</h2></div>
+      <div><p class="eyebrow">Why Opero</p><h2 class="display">Less admin. <span class="serif">More paid invoices.</span></h2></div>
       <p>The paperwork after a client call takes longer than the call. Opero turns it into one confirm tap, and keeps track of who still owes you.</p>
     </div>
-    <div class="features">
-      <article class="feature reveal">
+    <div class="features big">
+      <article class="feature shot reveal">
         <span class="num">01</span><h3>Speak it once. Opero drafts the rest.</h3>
-        <p>Type or say what you agreed. Opero proposes the customer, quote or invoice, task and reminder it heard — and shows what's missing instead of guessing.</p>
-        <div class="demo"><div class="p-card"><div class="p-row"><div><b>Invoice Ali Traders</b><span>2 × site visit · PKR 15,000 each</span></div><span class="p-num">PKR 30,000</span></div><div class="p-row"><div><b>Email</b><span>Not given — add it if you like</span></div><span class="p-pill warn">Missing</span></div></div></div>
+        <p>Type or say what you agreed. Opero proposes the customer, quote, task and reminder it heard — each with its own Edit — and shows what's missing instead of guessing. Nothing is saved until you confirm.</p>
+        ${crop('review', 'Review actions: quote draft for Omar Haddad, Kitchen fit, USD 2,050.00, and a follow-up task on Friday at 10:00')}
       </article>
-      <article class="feature reveal">
-        <span class="num">02</span><h3>Payment links and QR on every invoice.</h3>
-        <p>Paste your Stripe, PayPal, Wise or bank payment page once. Every invoice PDF carries the link and a QR code, so clients can pay in seconds.</p>
-        <div class="demo"><div class="p-card"><div class="p-row">${qrSvg()}<div style="flex:1"><b>Scan to pay INV-0042</b><span>pay.example.com/your-business</span><div style="margin-top:6px"><span class="p-pill">Deposit due $375.00</span></div></div></div></div></div>
-      </article>
-      <article class="feature reveal">
-        <span class="num">03</span><h3>A chase list that keeps cash moving.</h3>
-        <p>See who owes you, sorted by how late they are. One tap opens a polite reminder in your own email or WhatsApp — you choose when to send it.</p>
-        <div class="demo"><div class="p-card"><div class="p-row"><div><b>Northwind Studio</b><span>INV-0038 · 12 days overdue</span></div><span class="p-num">$1,800.00</span></div><div class="p-row"><div><b>Sarah Malik</b><span>Deposit · due tomorrow</span></div><span class="p-num">$375.00</span></div></div></div>
-      </article>
-      <article class="feature reveal">
-        <span class="num">04</span><h3>Your brand on every document.</h3>
-        <p>Add your logo, business details, tax ID, payment terms and footer. Quotes and invoices are numbered in order, totals are exact, and issued documents are locked.</p>
-        <div class="demo"><div class="p-card"><div class="p-row"><div style="display:flex;gap:12px;align-items:center"><span class="logo-swatch">M</span><div><b>Malik Design Co.</b><span>Quote Q-0017 · valid 30 days</span></div></div><span class="p-num">$750.00</span></div></div></div>
-      </article>
-      <article class="feature reveal">
-        <span class="num">05</span><h3>Deposits and recurring work, handled.</h3>
-        <p>Ask for 50% upfront, then invoice the balance. Set retainers to draft themselves each month, ready for you to check and issue.</p>
-        <div class="demo"><div class="chips"><span class="chip">50% deposit</span><span class="chip">Balance on delivery</span><span class="chip">Monthly retainer · 1st</span><span class="chip">Net 14</span></div></div>
-      </article>
-      <article class="feature reveal">
-        <span class="num">06</span><h3>Know what you actually earned.</h3>
-        <p>Log expenses against a job or client, see profit by customer, and export income, outstanding and tax collected as CSV for your accountant.</p>
-        <div class="demo"><div class="p-card"><div class="p-row"><div><b>December</b><span>Paid in</span></div><span class="p-num">$6,240.00</span></div><div class="p-row"><div><b>Expenses</b><span>Software, travel</span></div><span class="p-num">−$410.00</span></div><div class="p-row"><div><b>Profit</b><span>Export CSV</span></div><span class="p-num">$5,830.00</span></div></div></div>
-      </article>
-      <article class="feature reveal">
-        <span class="num">07</span><h3>Send it on WhatsApp, email or Telegram.</h3>
-        <p>Tap Send on a quote or invoice and pick the app. Opero attaches the PDF and writes the message — amount, due date and payment link — and opens your client's chat. You press send in your own app; Opero never sends anything by itself.</p>
-        <div class="demo"><div class="send-list">
-          <div class="send-app">${appLogo('whatsapp', 38)}<div><b>WhatsApp</b><span>PDF + message · to +44 7700 900123</span></div></div>
-          <div class="send-app">${appLogoPair('gmail', 'outlook', 38)}<div><b>Email</b><span>PDF attached · Gmail, Outlook…</span></div></div>
-          <div class="send-app">${appLogo('telegram', 38)}<div><b>Telegram</b><span>PDF + message</span></div></div>
-          <div class="send-more">${appLogo('whatsappBusiness', 22)}${appLogo('sms', 22)}${appLogo('slack', 22)}<span>Also WhatsApp Business, text message, Slack and more</span></div>
-        </div></div>
-      </article>
-      <article class="feature reveal">
-        <span class="num">08</span><h3>See your profit before you send the quote.</h3>
+      <article class="feature shot reveal">
+        <span class="num">02</span><h3>See your profit before you send the quote.</h3>
         <p>Add what each line costs you and Opero shows your profit and margin as you quote — so you never win a job that loses money. Your costs stay private: they're never on the PDF.</p>
-        <div class="demo"><div class="p-card"><div class="p-row"><div><b>Kitchen fit · Q-0021</b><span>Price before tax</span></div><span class="p-num">$2,050.00</span></div><div class="p-row"><div><b>Your costs</b><span>Only you see this</span></div><span class="p-num">−$1,200.00</span></div><div class="p-row"><div><b>Profit</b><span>41.46% margin</span></div><span class="p-num" style="color:var(--success)">$850.00</span></div></div></div>
+        ${crop('quote', 'Issued quote Q-0001 for USD 2,050.00 with a private profit section: costs USD 1,200.00, profit USD 850.00 at a 41.46% margin', -26)}
+      </article>
+      <article class="feature shot reveal">
+        <span class="num">03</span><h3>Send it on WhatsApp, email or Telegram.</h3>
+        <p>Tap Send and pick the app. Opero attaches the PDF, writes the message — amount, due date and payment link — and opens your client's chat. You press send in your own app; Opero never sends anything by itself.</p>
+        ${crop('send', 'Send quote: WhatsApp, WhatsApp Business, Email with the PDF attached, Telegram, text message, and Slack and more apps', -8)}
+      </article>
+      <article class="feature shot reveal">
+        <span class="num">04</span><h3>A chase list that keeps cash moving.</h3>
+        <p>See who owes you, sorted by how late they are, and quotes still waiting for an answer. One tap drafts a polite reminder in your own WhatsApp or email — you choose when to send it.</p>
+        ${crop('chase', 'Get paid: Northwind Studio, invoice 13 days overdue, USD 1,800.00; Ali Traders, quote sent 9 days ago, USD 950.00')}
       </article>
     </div>
-    <p class="small" style="margin-top:16px">Screens and figures are illustrative.</p>
+    <div class="features minor">
+      <article class="feature reveal">
+        <span class="num">05</span><h3>Payment links and QR on every invoice.</h3>
+        <p>Paste your Stripe, PayPal, Wise or bank payment page once. Every invoice PDF carries the link and a QR code.</p>
+        <div class="demo"><div class="p-card"><div class="p-row">${qrSvg()}<div style="flex:1"><b>Scan to pay INV-0042</b><span>pay.example.com/your-business</span></div></div></div></div>
+      </article>
+      <article class="feature reveal">
+        <span class="num">06</span><h3>Your brand on every document.</h3>
+        <p>Logo, business details, tax ID, payment terms and footer. Numbered in order, exact totals, locked once issued.</p>
+        <div class="demo"><div class="p-card"><div class="p-row"><div style="display:flex;gap:12px;align-items:center"><span class="logo-swatch">H</span><div><b>Harbor &amp; Pine Studio</b><span>Quote Q-0017 · valid 30 days</span></div></div></div></div></div>
+      </article>
+      <article class="feature reveal">
+        <span class="num">07</span><h3>Deposits and recurring work.</h3>
+        <p>Ask for 50% upfront, then invoice the balance. Retainers draft themselves each month for you to check.</p>
+        <div class="demo"><div class="chips"><span class="chip">50% deposit</span><span class="chip">Balance on delivery</span><span class="chip">Monthly · 1st</span><span class="chip">Net 14</span></div></div>
+      </article>
+      <article class="feature reveal">
+        <span class="num">08</span><h3>Know what you actually earned.</h3>
+        <p>Log expenses against a job or client, see profit by customer, and export CSV for your accountant.</p>
+        <div class="demo"><div class="p-card"><div class="p-row"><div><b>Paid in</b><span>December</span></div><span class="p-num">$6,240.00</span></div><div class="p-row"><div><b>Expenses</b><span>Software, travel</span></div><span class="p-num">−$410.00</span></div></div></div>
+      </article>
+    </div>
   </div>
 </section>
 
 <section class="tour" id="tour" aria-labelledby="tour-title">
   <div class="wrap">
-    <div class="section-head reveal"><div><p class="eyebrow">Inside the app</p><h2 class="display" id="tour-title">From quote to sent, in four taps.</h2></div><p>Follow one job: see who owes you, price the quote with your profit in view, issue it, then send it on whichever app your client uses.</p></div>
+    <div class="section-head reveal"><div><p class="eyebrow">Inside the app</p><h2 class="display" id="tour-title">From one sentence <span class="serif">to sent.</span></h2></div><p>Follow one job through Opero: say it, check it, price it with your profit in view, then send it on whichever app your client uses.</p></div>
   </div>
   <div class="tour-rail" tabindex="0" aria-label="App screens, scroll sideways">
-    <figure class="tour-item reveal"><span class="tour-step" aria-hidden="true">1</span>
-      <div class="phone mini"><div class="island"></div><div class="screen">
-        <div class="status"><span>9:41</span><span>●●● ▮</span></div>
-        <h4>Today</h4>
-        <p class="p-label">Get paid</p>
-        <div class="p-hero"><small>Outstanding</small><div class="big">$3,480.00</div><span class="p-hero-meta">2 overdue · 1 deposit due</span></div>
-        <div class="p-card" style="margin-top:8px">
-          <div class="p-row"><div><b>Northwind Studio</b><span>INV-0038 · 12 days overdue</span></div><span class="p-num">$1,800.00</span></div>
-          <div class="p-row"><div><b>Sarah Malik</b><span>Deposit · due tomorrow</span></div><span class="p-num">$375.00</span></div>
-          <div class="p-row"><div><b>Ali Traders</b><span>Quote · waiting 5 days</span></div><span class="p-num">PKR 30,000</span></div>
-        </div>
-        <p class="p-label">Upcoming</p>
-        <div class="p-card"><div class="p-row"><div><b>Follow up with Omar</b><span>Fri 11 Dec · 10:00</span></div><span class="p-pill">Task</span></div></div>
-      </div></div>
-      <figcaption><b>Today</b> Who owes you, sorted by how late — and what to do next.</figcaption>
-    </figure>
-    <figure class="tour-item reveal"><span class="tour-step" aria-hidden="true">2</span>
-      <div class="phone mini"><div class="island"></div><div class="screen">
-        <div class="status"><span>9:41</span><span>●●● ▮</span></div>
-        <h4>Quote</h4>
-        <p class="p-sub">Draft · Kitchen fit · Omar Haddad</p>
-        <p class="p-label">Line items</p>
-        <div class="p-card">
-          <div class="p-row"><div><b>Kitchen fit</b><span>1 × $2,000.00</span></div><span class="p-num">$2,000.00</span></div>
-          <div class="p-row"><div><b>Callout</b><span>1 × $50.00</span></div><span class="p-num">$50.00</span></div>
-        </div>
-        <p class="p-label">Your profit</p>
-        <div class="p-card">
-          <div class="p-row"><div><span>Price before tax</span></div><span class="p-num">$2,050.00</span></div>
-          <div class="p-row"><div><span>Your costs</span></div><span class="p-num">−$1,200.00</span></div>
-          <div class="p-row"><div><b style="font-size:15px">Profit</b><span>41.46% margin</span></div><span class="p-num p-good">$850.00</span></div>
-        </div>
-        <p class="p-note">Only you see this. It isn't on the PDF.</p>
-        <div class="p-btn">Issue quote</div>
-      </div></div>
-      <figcaption><b>Price it</b> Your profit and margin as you quote. Costs stay private.</figcaption>
-    </figure>
-    <figure class="tour-item reveal"><span class="tour-step" aria-hidden="true">3</span>
-      <div class="phone mini"><div class="island"></div><div class="screen">
-        <div class="status"><span>9:41</span><span>●●● ▮</span></div>
-        <h4>Q-0021</h4>
-        <p class="p-sub">Quote · Omar Haddad · <span class="p-pill">Issued</span></p>
-        <div class="p-hero"><small>Quote total</small><div class="big">$2,050.00</div><span class="p-hero-meta">Valid until 7 January 2027</span></div>
-        <p class="p-label">Breakdown</p>
-        <div class="p-card">
-          <div class="p-row"><div><span>Kitchen fit · 1 × 2,000.00</span></div><span class="p-num">2,000.00</span></div>
-          <div class="p-row"><div><span>Callout · 1 × 50.00</span></div><span class="p-num">50.00</span></div>
-          <div class="p-row"><div><b>Quote total</b></div><span class="p-num">USD 2,050.00</span></div>
-        </div>
-        <div class="p-btn p-send">Send quote <span aria-hidden="true">↗</span></div>
-        <p class="p-link">Mark as sent</p>
-      </div></div>
-      <figcaption><b>Issue and send</b> One blue button: Send quote.</figcaption>
-    </figure>
-    <figure class="tour-item reveal"><span class="tour-step" aria-hidden="true">4</span>
-      <div class="phone mini"><div class="island"></div><div class="screen">
-        <div class="status"><span>9:41</span><span>●●● ▮</span></div>
-        <h4>Send quote</h4>
-        <p class="p-sub">Quote Q-0021 · Omar Haddad</p>
-        <p class="p-label">Send with</p>
-        <div class="p-card p-apps">
-          <div class="p-app">${appLogo('whatsapp', 28)}<div><b>WhatsApp</b><span>PDF + message · to +1 415 555 0142</span></div><span class="p-chev" aria-hidden="true">›</span></div>
-          <div class="p-app">${appLogo('whatsappBusiness', 28)}<div><b>WhatsApp Business</b><span>PDF + message</span></div><span class="p-chev" aria-hidden="true">›</span></div>
-          <div class="p-app">${appLogoPair('gmail', 'outlook', 28)}<div><b>Email</b><span>PDF attached · Gmail, Outlook…</span></div><span class="p-chev" aria-hidden="true">›</span></div>
-          <div class="p-app">${appLogo('telegram', 28)}<div><b>Telegram</b><span>PDF + message</span></div><span class="p-chev" aria-hidden="true">›</span></div>
-          <div class="p-app">${appLogo('sms', 28)}<div><b>Text message</b><span>Message with link</span></div><span class="p-chev" aria-hidden="true">›</span></div>
-          <div class="p-app">${appLogo('slack', 28)}<div><b>Slack &amp; more apps</b><span>Share menu</span></div><span class="p-chev" aria-hidden="true">›</span></div>
-        </div>
-        <p class="p-label">Message</p>
-        <div class="p-card p-msg">Hi Omar, here's quote Q-0021 for Kitchen fit: USD 2,050.00, valid until 7 Jan 2027. The PDF is attached. Just reply to go ahead…</div>
-      </div></div>
-      <figcaption><b>Pick any app</b> WhatsApp, email, Telegram, SMS, Slack — PDF and message ready.</figcaption>
-    </figure>
-    <figure class="tour-item reveal">
-      <div class="phone mini"><div class="island"></div><div class="screen">
-        <div class="status"><span>9:41</span><span>●●● ▮</span></div>
-        <h4>Business tools</h4>
-        <div class="p-seg"><span>Margin</span><span class="on">Job</span><span>Rate</span><span>Tax</span></div>
-        <div class="p-fields">
-          <div><small>Hours</small><b>7.5</b></div><div><small>Cost of an hour</small><b>40.00</b></div>
-          <div><small>Materials</small><b>150.00</b></div><div><small>Other costs</small><b>50.00</b></div>
-          <div><small>Margin %</small><b>37.5</b></div><div><small>Tax %</small><b>20</b></div>
-        </div>
-        <div class="p-hero" style="margin-top:10px"><small>Quote (before tax)</small><div class="big">$800.00</div><span class="p-hero-meta">Profit $300.00 on $500.00 of costs</span></div>
-        <div class="p-card" style="margin-top:8px"><div class="p-row"><div><b>Customer pays</b></div><span class="p-num">$960.00</span></div></div>
-      </div></div>
-      <figcaption><b>Business tools</b> Price a job, set your rate, find break-even.</figcaption>
-    </figure>
+    <figure class="tour-item reveal">${device('capture', 'Capture: type or say what you agreed, for example a quote for Omar Haddad and a follow-up on Friday')}<figcaption><b>1 · Say it</b>Type or tap the mic. Works offline, no AI needed.</figcaption></figure>
+    <figure class="tour-item reveal">${device('review', 'Review actions: a quote draft and a follow-up task, each with Edit')}<figcaption><b>2 · Check it</b>Every action listed with its own Edit. Cancel creates nothing.</figcaption></figure>
+    <figure class="tour-item reveal">${device('quote', 'Issued quote with the total, breakdown and private profit')}<figcaption><b>3 · Price it</b>Profit and margin as you quote. Costs never reach the PDF.</figcaption></figure>
+    <figure class="tour-item reveal">${device('send', 'Send quote with WhatsApp, WhatsApp Business, Email, Telegram, text message and Slack')}<figcaption><b>4 · Send it</b>PDF and message ready in the app your client uses.</figcaption></figure>
+    <figure class="tour-item reveal">${device('today', 'Today: the next follow-up, quick actions, who to remind and outstanding invoices')}<figcaption><b>Today</b>Your next follow-up, who to remind and what's outstanding.</figcaption></figure>
+    <figure class="tour-item reveal">${device('chase', 'Get paid: overdue invoices and quotes waiting for an answer')}<figcaption><b>Get paid</b>Overdue invoices and quiet quotes, oldest first.</figcaption></figure>
+    <figure class="tour-item reveal">${device('tools', 'Business tools, Job tab: 7.5 hours at 40, materials 150, other costs 50, 37.5% margin gives a USD 800.00 quote')}<figcaption><b>Business tools</b>Price a job, set your rate, find break-even.</figcaption></figure>
   </div>
-  <div class="wrap"><p class="small">Screens are drawn from the app's design; names and figures are illustrative. Opero opens your own app — you press send.</p></div>
+  <div class="wrap"><p class="small">Screens from the Opero app with example names and numbers. The Send list shows the apps installed on your phone; Opero opens your app — you press send.</p></div>
 </section>
 
 <section class="band" id="how">
@@ -507,7 +414,7 @@ const home = `
   </div>
 </section>
 
-<section id="privacy">
+<section class="ink" id="privacy">
   <div class="wrap">
     <div class="section-head reveal"><div><p class="eyebrow">Private by design</p><h2 class="display">Your records stay on your phone.</h2></div><p>Opero is local-first. There is no Opero account and no server holding your customer list.</p></div>
     <div class="split">
