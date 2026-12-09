@@ -4,7 +4,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 
 ## [Unreleased] — 2026-12-09
 ### Changed (website)
-- **operopro.app landing page:** real Opero screens (light and dark) replace the hand-drawn phones — hero, four feature cards and a seven-screen tour. Headings now use Bricolage Grotesque, the page sits on a soft tinted background with white cards, and the privacy section is a dark band.
+- **operopro.app landing page:** real Opero screens (light and dark) replace the hand-drawn phones — in the hero and four feature cards; the separate screenshot tour is gone. Headings now use Bricolage Grotesque, the page sits on a soft tinted background with white cards, and the privacy section is a dark band.
 
 ## [Unreleased] — 2026-12-08
 ### Added (build v7)

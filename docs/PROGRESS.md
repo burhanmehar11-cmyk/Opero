@@ -92,7 +92,7 @@ Device checks pending: QR scanning from a printed PDF, WhatsApp/SMS hand-off, re
 3. With approval: RevenueCat sandbox integration behind the existing store adapter; enable limits.
 
 ## Website v3 (9 Dec 2026, D-044)
-- Landing page uses **real app screens** (`site/assets/screens/*-light|dark.webp`, 780×1688, follow the site theme) in a slim phone frame: hero, 4 feature cards with cropped screens, 7-screen tour. How they're made: docs/BRAND.md → "Website screenshots".
+- Landing page uses **real app screens** (`site/assets/screens/*-light|dark.webp`, 780×1688, follow the site theme) in a slim phone frame: hero and 4 feature cards with cropped screens (the sideways tour was removed at the founder's request). How they're made: docs/BRAND.md → "Website screenshots".
 - Bricolage Grotesque (OFL, self-hosted) for headings; tinted canvas `#F3F5F9`, white cards, dark privacy band. Checked in Chromium at 1440 px, 390 px and dark mode (no horizontal scroll).
 
 ## Build v7 (shipped to Play internal testing, 8 Dec 2026)

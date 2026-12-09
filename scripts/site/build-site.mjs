@@ -387,22 +387,6 @@ const home = `
   </div>
 </section>
 
-<section class="tour" id="tour" aria-labelledby="tour-title">
-  <div class="wrap">
-    <div class="section-head reveal"><div><p class="eyebrow">Inside the app</p><h2 class="display" id="tour-title">From one sentence <span class="serif">to sent.</span></h2></div><p>Follow one job through Opero: say it, check it, price it with your profit in view, then send it on whichever app your client uses.</p></div>
-  </div>
-  <div class="tour-rail" tabindex="0" aria-label="App screens, scroll sideways">
-    <figure class="tour-item reveal">${device('capture', 'Capture: type or say what you agreed, for example a quote for Omar Haddad and a follow-up on Friday')}<figcaption><b>1 · Say it</b>Type or tap the mic. Works offline, no AI needed.</figcaption></figure>
-    <figure class="tour-item reveal">${device('review', 'Review actions: a quote draft and a follow-up task, each with Edit')}<figcaption><b>2 · Check it</b>Every action listed with its own Edit. Cancel creates nothing.</figcaption></figure>
-    <figure class="tour-item reveal">${device('quote', 'Issued quote with the total, breakdown and private profit')}<figcaption><b>3 · Price it</b>Profit and margin as you quote. Costs never reach the PDF.</figcaption></figure>
-    <figure class="tour-item reveal">${device('send', 'Send quote with WhatsApp, WhatsApp Business, Email, Telegram, text message and Slack')}<figcaption><b>4 · Send it</b>PDF and message ready in the app your client uses.</figcaption></figure>
-    <figure class="tour-item reveal">${device('today', 'Today: the next follow-up, quick actions, who to remind and outstanding invoices')}<figcaption><b>Today</b>Your next follow-up, who to remind and what's outstanding.</figcaption></figure>
-    <figure class="tour-item reveal">${device('chase', 'Get paid: overdue invoices and quotes waiting for an answer')}<figcaption><b>Get paid</b>Overdue invoices and quiet quotes, oldest first.</figcaption></figure>
-    <figure class="tour-item reveal">${device('tools', 'Business tools, Job tab: 7.5 hours at 40, materials 150, other costs 50, 37.5% margin gives a USD 800.00 quote')}<figcaption><b>Business tools</b>Price a job, set your rate, find break-even.</figcaption></figure>
-  </div>
-  <div class="wrap"><p class="small">Screens from the Opero app with example names and numbers. The Send list shows the apps installed on your phone; Opero opens your app — you press send.</p></div>
-</section>
-
 <section class="band" id="how">
   <div class="wrap">
     <div class="section-head reveal"><div><p class="eyebrow">How it works</p><h2 class="display">Done in three steps.</h2></div><p>No setup wizard to finish first. Add your business details when you're ready.</p></div>
