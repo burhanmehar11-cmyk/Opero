@@ -74,7 +74,7 @@ Opero helps you prepare and track quotes and invoices. It does not provide tax, 
 
 **Graphics:**
 - App icon 512×512: `assets/brand/png/play-store-icon-512.png`
-- Feature graphic 1024×500: `assets/brand/png/play-feature-graphic-1024x500.png`
+- Feature graphic 1024×500 PNG: `assets/brand/png/play-feature-graphic-screens-1024x500.png` (headline + real app screens; source `scripts/brand/feature-graphic/`, re-render with `node scripts/brand/feature-graphic/render.cjs`). The logo-only version `play-feature-graphic-1024x500.png` is kept for the site preview image.
 - Phone screenshots (2–8, 16:9 or 9:16, min 320 px): take from the app with **Explore with sample data** (records are labelled “Sample”). Suggested set: Today · Capture review · Quote editor · Invoice with balance due · Customer page · PDF preview.
 
 ## Policy forms (answers for the current build)
