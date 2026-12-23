@@ -47,5 +47,5 @@ Allowlisted actions: `create_customer`, `create_task`, `create_quote_draft`, `cr
 ## Voice
 `expo-speech-recognition` (native; dev/production builds only). Requests on-device recognition when supported; otherwise discloses that the OS speech service may process audio. Falls back to typing in Expo Go or on unsupported devices.
 
-## Future cloud (not implemented; requires approval)
+## Future cloud (not implemented; requires approval; plan in docs/ACCOUNTS_SYNC_PLAN.md)
 Supabase Auth + Postgres with RLS on every tenant table, private Storage, Edge Functions for assistant parsing (server-held keys, quotas, kill switch), RevenueCat webhooks, and a durable local `sync_operations` queue with pending/synced/conflict states. The client-generated UUIDs and `workspace_id` columns are already in place for this. See `docs/API.md`.

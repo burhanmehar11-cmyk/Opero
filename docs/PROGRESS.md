@@ -91,6 +91,9 @@ Device checks pending: QR scanning from a printed PDF, WhatsApp/SMS hand-off, re
 2. With approval: development build → voice + notification deep-link checks; Maestro flows for the first demo.
 3. With approval: RevenueCat sandbox integration behind the existing store adapter; enable limits.
 
+## Next after launch (planned, D-045)
+- Optional Google/email account with encrypted cloud backup (v8), then two-phone sync. Plan and open questions: `docs/ACCOUNTS_SYNC_PLAN.md`. Not started; needs founder approvals listed there.
+
 ## Website v3 (9 Dec 2026, D-044)
 - Google Play launch switch: `play` in `scripts/site/build-site.mjs` (or `OPERO_PLAY=off|preregister|live`): "preregister" turns the "Join the Android beta" buttons into "Pre-register on Google Play"; "live" makes them "Get it on Google Play" and drops the beta wording. Match it to Play Console; the Terms' "during the beta" line is legal text and changes separately.
 - Landing page uses **real app screens** (`site/assets/screens/*-light|dark.webp`, 780×1688, follow the site theme) in a slim phone frame: hero and 4 feature cards with cropped screens (the sideways tour was removed at the founder's request). How they're made: docs/BRAND.md → "Website screenshots".
