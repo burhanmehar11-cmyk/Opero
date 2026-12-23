@@ -11,7 +11,7 @@ import { Banner, EmptyState, LoadingState } from '@/components/states';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
 import { getCustomer } from '@/features/customers/repo';
-import { createPdf } from '@/features/documents/pdf';
+import { createPdf, pdfExtras } from '@/features/documents/pdf';
 import { businessSnapshot, deriveState, getDocument, markSent, parseSnapshot, typeLabel, type CustomerSnapshot } from '@/features/documents/repo';
 import { logSendOpened } from '@/features/send/activity';
 import { buildSendMessage, internationalDigits, sendSubject } from '@/features/send/message';
@@ -78,7 +78,7 @@ export default function SendDocument() {
     if (!data) return;
     const { doc } = data;
     const outcome = await sendVia(target, {
-      makePdf: () => createPdf({ doc, business: businessSnapshot(ws), customer: data.snap, locale: ws.locale, today, paper: settings.paper }),
+      makePdf: async () => createPdf({ doc, business: businessSnapshot(ws), customer: data.snap, locale: ws.locale, today, paper: settings.paper, ...(await pdfExtras(db, doc, settings)) }),
       message,
       subject: sendSubject(doc, ws.name),
       phone: data.contact.phone,

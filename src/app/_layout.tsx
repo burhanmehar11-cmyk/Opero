@@ -151,6 +151,12 @@ function AppStack({ ready }: { ready: boolean }) {
         <Stack.Screen name="search" options={{ headerBackTitle: 'Back' }} />
         <Stack.Screen name="history" options={{ headerBackTitle: 'Back' }} />
         <Stack.Screen name="plans" options={{ headerBackTitle: 'Back' }} />
+        <Stack.Screen name="templates" options={{ headerBackTitle: 'Back', title: '' }} />
+        <Stack.Screen name="signatures/index" options={{ headerBackTitle: 'Back', title: '' }} />
+        <Stack.Screen name="signatures/draw" options={sheet} />
+        <Stack.Screen name="documents/sign" options={sheet} />
+        <Stack.Screen name="items/index" options={{ headerBackTitle: 'Back', title: '' }} />
+        <Stack.Screen name="items/edit" options={sheet} />
         <Stack.Screen name="redeem" options={sheet} />
         {SETTINGS_ROUTES.map((name) => (
           <Stack.Screen key={name} name={name} options={{ headerBackTitle: 'More' }} />

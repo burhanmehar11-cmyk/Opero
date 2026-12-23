@@ -31,6 +31,17 @@ export interface StoreOffer {
   unit: string;
   /** Play offer token for this base plan (needed to buy it). */
   offerToken: string;
+  /** Store price in micros (1/1,000,000 of the currency unit), when the store gives it. */
+  priceMicros?: number | null;
+}
+
+/** Whole-percent saving of the yearly plan over twelve monthly payments, from store prices. */
+export function yearlySavingPercent(offers: StoreOffer[]): number | null {
+  const m = offers.find((o) => o.period === 'monthly')?.priceMicros;
+  const y = offers.find((o) => o.period === 'annual')?.priceMicros;
+  if (!m || !y || m <= 0) return null;
+  const pct = Math.floor(((12 * m - y) * 100) / (12 * m));
+  return pct >= 5 && pct < 100 ? pct : null;
 }
 
 export type OfferingsResult =
@@ -94,7 +105,9 @@ export async function getOfferings(): Promise<OfferingsResult> {
         .filter((o) => o.basePlanIdAndroid === BASE_PLAN[period] && o.offerTokenAndroid)
         .sort((a, b) => (a.pricingPhasesAndroid?.pricingPhaseList?.length ?? 1) - (b.pricingPhasesAndroid?.pricingPhaseList?.length ?? 1));
       const o = candidates[0];
-      if (o?.offerTokenAndroid) out.push({ period, price: o.displayPrice, unit: period === 'monthly' ? 'month' : 'year', offerToken: o.offerTokenAndroid });
+      const phases = o?.pricingPhasesAndroid?.pricingPhaseList ?? [];
+      const micros = Number(phases[phases.length - 1]?.priceAmountMicros);
+      if (o?.offerTokenAndroid) out.push({ period, price: o.displayPrice, unit: period === 'monthly' ? 'month' : 'year', offerToken: o.offerTokenAndroid, priceMicros: Number.isSafeInteger(micros) && micros > 0 ? micros : null });
     }
     if (!out.length) return { status: 'unavailable', reason: `Opero Pro isn’t available in ${STORE_NAME} yet. Everything stays unlocked during the beta.` };
     return { status: 'available', offers: out };

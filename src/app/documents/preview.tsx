@@ -8,7 +8,7 @@ import { PageHeader } from '@/components/ledger';
 import { Screen } from '@/components/screen';
 import { EmptyState } from '@/components/states';
 import { getCustomer, type Customer } from '@/features/customers/repo';
-import { previewHtml, sharePdf } from '@/features/documents/pdf';
+import { pdfExtras, previewHtml, sharePdf } from '@/features/documents/pdf';
 import { businessSnapshot, customerSnapshot, getDocument, markSent, parseSnapshot, typeLabel, type CustomerSnapshot } from '@/features/documents/repo';
 import { useAction } from '@/hooks/use-action';
 import { useLiveQuery } from '@/hooks/use-live-query';
@@ -37,15 +37,18 @@ export default function PdfPreview() {
     if (!doc || doc.workspace_id !== ws.id) return null;
     const c: Customer | null = doc.customer_id ? await getCustomer(db, doc.customer_id) : null;
     return { doc, customer: parseSnapshot<CustomerSnapshot>(doc.customer_snapshot) ?? (c ? customerSnapshot(c) : null) };
-  }, ['documents', 'document_items', 'payment_records', 'customers', 'workspaces'], [db, id, ws.id]);
+  }, ['documents', 'document_items', 'payment_records', 'customers', 'workspaces', 'signatures'], [db, id, ws.id]);
 
   useEffect(() => {
     if (!q.data) return;
-    previewHtml({ doc: q.data.doc, business: businessSnapshot(ws), customer: q.data.customer, locale: ws.locale, today, paper: settings.paper }).then(setHtml);
-  }, [q.data, ws, today, settings.paper]);
+    const data = q.data;
+    pdfExtras(db, data.doc, settings)
+      .then((extras) => previewHtml({ doc: data.doc, business: businessSnapshot(ws), customer: data.customer, locale: ws.locale, today, paper: settings.paper, ...extras }))
+      .then(setHtml);
+  }, [db, q.data, ws, today, settings]);
 
   const ctx = q.data ? { doc: q.data.doc, business: businessSnapshot(ws), customer: q.data.customer, locale: ws.locale, today, paper: settings.paper } : null;
-  const [share, sharing] = useAction(async () => ctx && sharePdf(ctx), `Couldn't share PDF`);
+  const [share, sharing] = useAction(async () => ctx && sharePdf({ ...ctx, ...(await pdfExtras(db, ctx.doc, settings)) }), `Couldn't share PDF`);
   const [sent] = useAction(async () => {
     if (!q.data) return;
     if (await confirm({ title: 'Mark as sent?', message: 'Records that you sent it yourself. Sharing alone doesn’t count as sent.', confirmLabel: 'Mark as sent' })) await markSent(db, ws.id, q.data.doc.id);

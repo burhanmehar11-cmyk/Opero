@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { DocumentRow } from '@/components/document-row';
 import { Icon } from '@/components/icon';
@@ -9,6 +9,8 @@ import { Screen } from '@/components/screen';
 import { FilterChips, Segmented } from '@/components/segmented';
 import { EmptyState, LoadingState } from '@/components/states';
 import { Text } from '@/components/text';
+import { inPeriod, invoiceOverview, PERIOD_LABEL, type Period } from '@/features/documents/overview';
+import { formatCode } from '@/lib/money';
 import { listDocuments, matchesFilter, type DocumentFilter, type DocumentType } from '@/features/documents/repo';
 import { useCreateDocument } from '@/hooks/use-create-document';
 import { useLiveQuery } from '@/hooks/use-live-query';
@@ -32,6 +34,7 @@ export default function Documents() {
   const [filter, setFilter] = useState<DocumentFilter>(params.filter ?? 'all');
   const [currency, setCurrency] = useState<string>(params.currency ?? 'all');
   const [query, setQuery] = useState('');
+  const [period, setPeriod] = useState<Period>('all');
   const [createDoc, creating] = useCreateDocument();
 
   // Deep links (e.g. tapping a total on Today) set tab, filter and currency.
@@ -49,8 +52,10 @@ export default function Documents() {
   const currencies = useMemo(() => [...new Set(all.map((d) => d.currency))].sort(), [all]);
   const searched = useMemo(() => {
     const s = query.trim().toLowerCase();
-    return all.filter((d) => (currency === 'all' || d.currency === currency) && (!s || [d.number, d.customer_name, d.title].some((v) => v?.toLowerCase().includes(s))));
-  }, [all, query, currency]);
+    return all.filter((d) => (currency === 'all' || d.currency === currency) && inPeriod(d.issue_date, period, today) && (!s || [d.number, d.customer_name, d.title].some((v) => v?.toLowerCase().includes(s))));
+  }, [all, query, currency, period, today]);
+  const overviewCurrency = currency !== 'all' ? currency : currencies.length === 1 ? currencies[0]! : null;
+  const overview = tab === 'invoice' && overviewCurrency ? invoiceOverview(searched, overviewCurrency, today) : null;
   const shown = searched.filter((d) => matchesFilter(d, filter, today));
   const filters = tab === 'quote' ? QUOTE_FILTERS : INVOICE_FILTERS;
   const noun = tab === 'quote' ? 'quote' : 'invoice';
@@ -63,6 +68,14 @@ export default function Documents() {
         <Icon name="search" size={18} color="textMuted" />
         <TextInput value={query} onChangeText={setQuery} placeholder="Customer, number or description" placeholderTextColor={colors.textMuted} style={[styles.input, { color: colors.text }]} accessibilityLabel={`Search ${noun}s`} autoCorrect={false} clearButtonMode="while-editing" />
       </View>
+      {overview && overview.count ? (
+        <View style={styles.overview} accessibilityRole="summary">
+          <Stat label="Paid" value={formatCode(overview.paid, overviewCurrency!, ws.locale)} tone="success" onPress={() => setFilter('paid')} />
+          <Stat label="Unpaid" value={formatCode(overview.unpaid, overviewCurrency!, ws.locale)} tone="info" onPress={() => setFilter('open')} />
+          <Stat label="Overdue" value={formatCode(overview.overdue, overviewCurrency!, ws.locale)} tone="danger" onPress={() => setFilter('overdue')} />
+        </View>
+      ) : null}
+      <FilterChips value={period} onChange={setPeriod} options={PERIODS.map((p) => ({ value: p, label: PERIOD_LABEL[p] }))} />
       <FilterChips value={filter} onChange={setFilter} options={filters.map((f) => ({ value: f, label: LABEL[f], count: q.data ? searched.filter((d) => matchesFilter(d, f, today)).length : undefined }))} />
       {currencies.length > 1 ? (
         <FilterChips value={currency} onChange={setCurrency} options={[{ value: 'all', label: 'All currencies' }, ...currencies.map((c) => ({ value: c, label: c }))]} />
@@ -83,7 +96,22 @@ export default function Documents() {
   );
 }
 
+const PERIODS: Period[] = ['all', 'this_month', 'last_month', 'this_year', 'last_year'];
+
+function Stat({ label, value, tone, onPress }: { label: string; value: string; tone: 'success' | 'info' | 'danger'; onPress: () => void }) {
+  const { colors } = useTheme();
+  const soft = { success: colors.successSoft, info: colors.infoSoft, danger: colors.dangerSoft }[tone];
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label} ${value}. Show ${label.toLowerCase()} invoices`} onPress={onPress} style={({ pressed }) => [styles.stat, { backgroundColor: soft, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
+      <Text variant="caption" color="textMuted">{label}</Text>
+      <Text variant="subheading" color={tone} numberOfLines={1} adjustsFontSizeToFit tabular>{value}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  overview: { flexDirection: 'row', gap: space.sm },
+  stat: { flex: 1, borderRadius: radius.md, paddingVertical: space.md, paddingHorizontal: space.sm, alignItems: 'center', gap: 2 },
   search: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, borderRadius: radius.md, borderWidth: 1, minHeight: 50 },
   input: { flex: 1, fontFamily: fonts.regular, fontSize: 17, paddingVertical: space.sm },
 });

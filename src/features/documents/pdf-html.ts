@@ -1,15 +1,23 @@
 import { formatLocalDate } from '@/lib/dates';
 import { calculateTotals, depositAmount, formatMoney, formatQuantity, formatRateBp, lineAmount } from '@/lib/money';
+import { qrSvg } from '@/lib/qr';
+import { parseStrokes, strokesToSvg } from '@/features/signatures/art';
+import { DOCUMENT_INK, DOCUMENT_SECONDS, tint } from '@/theme/document-colors';
 
 import type { BusinessSnapshot, CustomerSnapshot, DocumentDetail } from './repo';
 import { deriveState, parseSnapshot, typeLabel } from './repo';
-import { qrSvg } from '@/lib/qr';
-import { brandColors } from '@/theme/palette';
+import { FILLED_HEADERS, resolveLook, type DocTemplate } from './templates';
 
 export const escapeHtml = (s: string | null | undefined): string =>
   (s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 const nl2br = (s: string | null | undefined) => escapeHtml(s).replace(/\n/g, '<br/>');
+
+/** Your signature as stored: drawn strokes (JSON) or an image as a data URI. */
+export interface SignatureArtwork {
+  strokes?: string | null;
+  imageDataUri?: string | null;
+}
 
 export interface PdfContext {
   doc: DocumentDetail;
@@ -23,16 +31,134 @@ export interface PdfContext {
   paper?: 'A4' | 'Letter';
   /** In-app paper preview (adds page padding; print output is unchanged). */
   screen?: boolean;
+  /** Workspace defaults for drafts without their own template. */
+  defaults?: { templateId?: string | null; accent?: string | null };
+  /** Overrides the document's look (template gallery previews). */
+  look?: { templateId: string; accent?: string | null };
+  signature?: SignatureArtwork | null;
+  /** Photo attachments as data URIs, printed after the totals. */
+  attachments?: string[];
+}
+
+export interface CustomField {
+  label: string;
+  value: string;
+}
+
+export function parseCustomFields(json: string | null | undefined): CustomField[] {
+  if (!json) return [];
+  try {
+    const v: unknown = JSON.parse(json);
+    if (!Array.isArray(v)) return [];
+    return v
+      .filter((f): f is CustomField => !!f && typeof f.label === 'string' && typeof f.value === 'string')
+      .map((f) => ({ label: f.label.trim().slice(0, 40), value: f.value.trim().slice(0, 200) }))
+      .filter((f) => f.label && f.value)
+      .slice(0, 10);
+  } catch {
+    return [];
+  }
+}
+
+const SAFE_IMAGE = /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/;
+
+function signatureMarkup(sig: SignatureArtwork | null | undefined): string | null {
+  if (!sig) return null;
+  const strokes = parseStrokes(sig.strokes);
+  if (strokes) return strokesToSvg(strokes, DOCUMENT_INK.text, 54);
+  if (sig.imageDataUri && SAFE_IMAGE.test(sig.imageDataUri)) return `<img class="sig-img" src="${sig.imageDataUri}" alt=""/>`;
+  return null;
+}
+
+/** Decorative shapes behind or beside the header. Pure SVG, no user data. */
+function decor(t: DocTemplate, accent: string): string {
+  const second = t.second ? DOCUMENT_SECONDS[t.second] : tint(accent, 0.45);
+  const svg = (body: string, cls = 'decor') => `<svg class="${cls}" viewBox="0 0 600 160" preserveAspectRatio="none" aria-hidden="true">${body}</svg>`;
+  switch (t.header) {
+    case 'diagonal':
+      return svg(`<polygon points="380,0 600,0 600,160 300,160" fill="${second}" opacity="0.9"/><polygon points="455,0 600,0 600,160 395,160" fill="#FFFFFF" opacity="0.14"/>`);
+    case 'wave':
+      return svg(`<path d="M0,120 C120,90 220,150 340,118 C450,90 520,104 600,92 L600,160 L0,160 Z" fill="${second}" opacity="0.55"/><path d="M0,138 C140,112 250,160 380,136 C480,118 540,128 600,120 L600,160 L0,160 Z" fill="#FFFFFF" opacity="0.18"/>`);
+    case 'blocks':
+      return svg(`<rect x="470" y="-20" width="90" height="90" fill="${second}" opacity="0.5" transform="rotate(18 515 25)"/><rect x="530" y="70" width="70" height="70" fill="#FFFFFF" opacity="0.14" transform="rotate(-12 565 105)"/><rect x="410" y="96" width="44" height="44" fill="${second}" opacity="0.35"/>`);
+    case 'corners':
+      return svg(`<polygon points="470,0 600,0 600,130" fill="${accent}"/><polygon points="530,0 600,0 600,70" fill="${second}"/><polygon points="0,160 0,120 40,160" fill="${second}" opacity="0.7"/>`, 'decor decor-light');
+    case 'circles':
+      return svg(`<circle cx="560" cy="10" r="90" fill="${tint(accent, 0.8)}"/><circle cx="490" cy="-10" r="46" fill="${second}" opacity="0.55"/><circle cx="600" cy="120" r="34" fill="${accent}" opacity="0.25"/>`, 'decor decor-light');
+    default:
+      return '';
+  }
+}
+
+function templateCss(t: DocTemplate, accent: string): string {
+  const filled = FILLED_HEADERS.has(t.header);
+  const soft = tint(accent, 0.94);
+  const tinted = tint(accent, 0.86);
+  const titleFont =
+    t.font === 'serif'
+      ? `font-family: Georgia, 'Times New Roman', serif; font-weight: 600; font-size: 25pt; letter-spacing: -0.3px;`
+      : t.font === 'caps'
+        ? 'font-weight: 800; font-size: 21pt; letter-spacing: 4px; text-transform: uppercase;'
+        : 'font-weight: 800; font-size: 23pt; letter-spacing: 0.5px; text-transform: uppercase;';
+  const head: Record<DocTemplate['table'], string> = {
+    line: `th { border-bottom: 1.5px solid ${DOCUMENT_INK.text}; color: ${DOCUMENT_INK.muted}; }`,
+    fill: `th { background: ${accent}; color: #FFFFFF; } th:first-child { border-radius: 6px 0 0 6px; } th:last-child { border-radius: 0 6px 6px 0; }`,
+    dark: `th { background: ${DOCUMENT_INK.text}; color: #FFFFFF; }`,
+    tint: `th { background: ${tinted}; color: ${accent}; } th:first-child { border-radius: 6px 0 0 6px; } th:last-child { border-radius: 0 6px 6px 0; }`,
+  };
+  const rows: Record<DocTemplate['rows'], string> = {
+    lines: '',
+    zebra: `tbody tr:nth-child(even) td { background: ${soft}; }`,
+    grid: `td { border: 1px solid ${DOCUMENT_INK.rule}; } th { border: 1px solid ${DOCUMENT_INK.rule}; }`,
+  };
+  const totals: Record<DocTemplate['totals'], string> = {
+    plain: '',
+    bar: `.totals .grand { background: ${accent}; color: #FFFFFF; border-top: 0; border-radius: 6px; padding: 9px 10px; } .totals .due { background: ${DOCUMENT_INK.text}; color: #FFFFFF; }`,
+    box: `.totals { background: ${soft}; border-radius: 10px; padding: 8px 6px; } .totals .grand { border-top-color: ${accent}; color: ${accent}; }`,
+  };
+  const header: Partial<Record<DocTemplate['header'], string>> = {
+    plain: `.hd h1 { color: ${accent}; }`,
+    letterhead: `.hd-row { flex-direction: column; align-items: center; text-align: center; gap: 14px; } .hd .who { align-items: center; } .hd .ttl { text-align: center; width: 100%; border-top: 2px solid ${accent}; padding-top: 12px; } .hd h1 { color: ${accent}; }`,
+    stripe: `.hd { border-top: 10px solid ${accent}; padding-top: 18px; } .hd h1 { color: ${accent}; }`,
+    sidebar: `.hd { border-left: 10px solid ${accent}; padding: 6px 0 6px 18px; } .hd h1 { color: ${accent}; } .parties { border-left: 10px solid ${tinted}; padding-left: 18px; }`,
+    ruled: `.hd { border-bottom: 4px double ${accent}; padding-bottom: 16px; } .hd h1 { color: ${accent}; }`,
+    band: `.hd { background: ${accent}; }${t.second ? ` .hd { border-bottom: 5px solid ${DOCUMENT_SECONDS[t.second]}; }` : ''}`,
+    split: `.hd { background: linear-gradient(90deg, #FFFFFF 0 52%, ${accent} 52% 100%); border: 1px solid ${DOCUMENT_INK.rule}; } .hd .who, .hd .who .brand { color: ${DOCUMENT_INK.text}; }`,
+    diagonal: `.hd { background: ${accent}; }`,
+    wave: `.hd { background: ${accent}; padding-bottom: 40px; }`,
+    blocks: `.hd { background: ${accent}; }`,
+    dots: `.hd { background-color: ${accent}; background-image: radial-gradient(rgba(255,255,255,0.22) 1.5px, transparent 1.6px); background-size: 14px 14px; }`,
+    gradient: `.hd { background: linear-gradient(120deg, ${accent} 0%, ${tint(accent, 0.3)} 70%, ${t.second ? DOCUMENT_SECONDS[t.second] : tint(accent, 0.6)} 100%); }`,
+    corners: `.hd h1 { color: ${accent}; } .hd { padding-right: 120px; }`,
+    arrow: `.hd h1 { display: inline-block; background: ${accent}; color: #FFFFFF; padding: 8px 34px 8px 16px; clip-path: polygon(0 0, 88% 0, 100% 50%, 88% 100%, 0 100%); } .hd-row { flex-direction: row-reverse; } .hd .ttl { text-align: left; }`,
+    circles: `.hd h1 { color: ${accent}; } .hd { padding-right: 110px; }`,
+    ribbon: `.hd h1 { display: inline-block; background: ${accent}; color: #FFFFFF; padding: 8px 18px 8px 26px; margin-left: -26px; border-radius: 0 40px 40px 0; } .hd-row { flex-direction: row-reverse; } .hd .ttl { text-align: left; }`,
+  };
+  return `
+  .hd h1 { ${titleFont} margin: 0; }
+  ${filled ? `.hd { color: #FFFFFF; border-radius: 10px; padding: 22px 24px; } .hd .no, .hd .brand-sub { color: rgba(255,255,255,0.82); } .hd .logo-wrap { background: #FFFFFF; border-radius: 8px; padding: 6px 8px; }` : ''}
+  ${header[t.header] ?? ''}
+  ${head[t.table]}
+  ${rows[t.rows]}
+  ${totals[t.totals]}
+  .label { color: ${t.header === 'plain' || t.header === 'stripe' ? DOCUMENT_INK.muted : accent}; }
+  .accent-rule { background: ${accent}; }
+  `;
 }
 
 /**
  * Self-contained HTML for expo-print. Table headers repeat on every page and rows never
  * split across pages, so long documents paginate cleanly. Totals come from the same
- * deterministic calculation used everywhere else.
+ * deterministic calculation used everywhere else. Private notes and line costs are never
+ * part of this output.
  */
-export function renderDocumentHtml({ doc, business: liveBusiness, customer: liveCustomer, locale, today, logoDataUri, paper = 'A4', screen = false }: PdfContext): string {
+export function renderDocumentHtml(ctx: PdfContext): string {
+  const { doc, business: liveBusiness, customer: liveCustomer, locale, today, logoDataUri, paper = 'A4', screen = false } = ctx;
   const business = parseSnapshot<BusinessSnapshot>(doc.business_snapshot) ?? liveBusiness;
   const customer = parseSnapshot<CustomerSnapshot>(doc.customer_snapshot) ?? liveCustomer;
+  const { template, accent } = ctx.look
+    ? resolveLook({ status: 'draft', template_id: ctx.look.templateId, accent_color: ctx.look.accent ?? null })
+    : resolveLook(doc, ctx.defaults);
   const money = (m: number) => formatMoney(m, doc.currency, locale);
   const date = (d: string | null) => (d ? formatLocalDate(d, locale) : '—');
   const totals = calculateTotals({
@@ -49,6 +175,12 @@ export function renderDocumentHtml({ doc, business: liveBusiness, customer: live
   const deposit = doc.status === 'draft' ? depositAmount(t.total, doc.deposit_type, doc.deposit_value) : doc.deposit_minor;
   // Pay-online block: invoices still owing money, or quotes that ask for a deposit.
   const showPayLink = !!doc.payment_link && doc.status !== 'void' && (doc.type === 'invoice' ? state.balance > 0 || doc.status === 'draft' : deposit > 0);
+  // PAID only from recorded payments that cover the whole total.
+  const paidStamp = doc.type === 'invoice' && doc.show_paid_stamp !== 0 && state.displayStatus === 'paid' && state.paid > 0;
+  const fields = parseCustomFields(doc.custom_fields);
+  const signature = signatureMarkup(ctx.signature);
+  const clientStrokes = parseStrokes(doc.client_signature);
+  const filled = FILLED_HEADERS.has(template.header);
 
   const rows = doc.items
     .map(
@@ -72,88 +204,130 @@ export function renderDocumentHtml({ doc, business: liveBusiness, customer: live
          ${p.tax_id ? `<div>Tax ID: ${escapeHtml(p.tax_id)}</div>` : ''}`
       : '<div class="muted">No customer selected</div>';
 
+  const details = [
+    [`${title} no.`, doc.number ?? 'Draft'],
+    ['Date', date(doc.issue_date)],
+    ...(doc.due_date ? [[doc.type === 'invoice' ? 'Due date' : 'Valid until', date(doc.due_date)]] : []),
+    ...(doc.source_quote_number ? [['Ref. quote', doc.source_quote_number]] : []),
+    ...fields.map((f) => [f.label, f.value]),
+  ]
+    .map(([k, v]) => `<div class="kv"><span>${escapeHtml(k)}</span><b>${escapeHtml(v)}</b></div>`)
+    .join('');
+
+  const logo = logoDataUri ? `<div class="logo-wrap"><img class="logo" src="${escapeHtml(logoDataUri)}" alt=""/></div>` : '';
+
   return `<!DOCTYPE html>
 <html><head><meta charset="utf-8"/><meta name="viewport" content="${screen ? 'width=640' : 'width=device-width, initial-scale=1'}"/>
 <title>${escapeHtml(title)} ${escapeHtml(doc.number ?? 'Draft')}</title>
 <style>
-  @page { size: ${paper === 'Letter' ? 'letter' : 'A4'}; margin: 18mm 16mm 20mm; }
-  ${screen ? 'html { background: #ffffff; } body { padding: 28px 24px 40px; }' : ''}
-  * { box-sizing: border-box; }
-  body { font-family: -apple-system, 'Helvetica Neue', Roboto, Arial, sans-serif; color: #14201C; font-size: 10.5pt; line-height: 1.45; margin: 0; }
-  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 28px; }
-  .brand { font-size: 16pt; font-weight: 700; }
-  .logo { max-height: 56px; max-width: 180px; margin-bottom: 8px; }
-  .doc-title { text-align: right; }
-  .doc-title h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; font-size: 24pt; margin: 0; color: ${brandColors.cobalt}; letter-spacing: -0.3px; }
-  .meta { margin-top: 6px; color: #5A6762; }
-  .meta b { color: #14201C; font-weight: 600; }
-  .parties { display: flex; gap: 32px; margin-bottom: 24px; }
-  .party { flex: 1; }
-  .label { text-transform: uppercase; font-size: 8pt; letter-spacing: 1px; color: #5A6762; margin-bottom: 4px; font-weight: 600; }
+  @page { size: ${paper === 'Letter' ? 'letter' : 'A4'}; margin: 16mm 14mm 18mm; }
+  ${screen ? `html { background: ${DOCUMENT_INK.paper}; } body { padding: 28px 24px 40px; }` : ''}
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: -apple-system, 'Helvetica Neue', Roboto, Arial, sans-serif; color: ${DOCUMENT_INK.text}; font-size: 10.5pt; line-height: 1.45; margin: 0; }
+  .hd { position: relative; overflow: hidden; margin-bottom: 22px; }
+  .hd-row { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+  .decor { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+  .decor-light { left: auto; width: 60%; }
+  .who { display: flex; flex-direction: column; gap: 6px; }
+  .brand { font-size: 15pt; font-weight: 700; }
+  .brand-sub { color: ${DOCUMENT_INK.muted}; font-size: 9.5pt; }
+  .logo { max-height: 52px; max-width: 170px; display: block; }
+  .logo-wrap { align-self: flex-start; }
+  .ttl { text-align: right; }
+  .no { margin-top: 4px; color: ${DOCUMENT_INK.muted}; font-weight: 600; }
+  .project { font-weight: 600; font-size: 11.5pt; margin-bottom: 14px; }
+  .parties { display: flex; gap: 24px; margin-bottom: 22px; }
+  .party { flex: 1; min-width: 0; }
+  .details { flex: 0 0 34%; }
+  .kv { display: flex; justify-content: space-between; gap: 10px; padding: 1px 0; }
+  .kv span { color: ${DOCUMENT_INK.muted}; }
+  .kv b { font-weight: 600; text-align: right; }
+  .label { text-transform: uppercase; font-size: 8pt; letter-spacing: 1px; margin-bottom: 4px; font-weight: 700; }
   .party-name { font-weight: 600; font-size: 11.5pt; }
-  .muted { color: #5A6762; }
+  .muted { color: ${DOCUMENT_INK.muted}; }
+  .note { margin: 0 0 18px; }
   table { width: 100%; border-collapse: collapse; }
   thead { display: table-header-group; }
   tr { page-break-inside: avoid; break-inside: avoid; }
-  th { text-align: left; font-size: 8pt; text-transform: uppercase; letter-spacing: 0.8px; color: #5A6762; border-bottom: 1.5px solid #14201C; padding: 8px 6px; }
-  td { padding: 9px 6px; border-bottom: 1px solid #E3DFD5; vertical-align: top; }
+  th { text-align: left; font-size: 8pt; text-transform: uppercase; letter-spacing: 0.8px; padding: 8px 8px; font-weight: 700; }
+  td { padding: 9px 8px; border-bottom: 1px solid ${DOCUMENT_INK.rule}; vertical-align: top; }
   th.num, td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   td.desc { word-break: break-word; }
   .strong { font-weight: 600; }
-  .totals { margin-top: 16px; margin-left: auto; width: 46%; min-width: 240px; page-break-inside: avoid; break-inside: avoid; }
-  .totals div { display: flex; justify-content: space-between; padding: 5px 6px; font-variant-numeric: tabular-nums; }
-  .totals .grand { border-top: 1.5px solid #14201C; margin-top: 4px; padding-top: 9px; font-size: 13pt; font-weight: 700; }
-  .totals .due { background: #E1EEE9; color: #164A3D; border-radius: 6px; font-weight: 700; }
-  .notes { margin-top: 28px; page-break-inside: avoid; break-inside: avoid; }
-  .notes p { margin: 0 0 12px; white-space: normal; }
-  .footer { margin-top: 32px; padding-top: 10px; border-top: 1px solid #E3DFD5; color: #5A6762; font-size: 8.5pt; text-align: center; }
-  .deposit { color: #164A3D; font-weight: 600; }
-  .pay { display: flex; gap: 16px; align-items: center; margin-top: 24px; padding: 12px 14px; border: 1px solid #E3DFD5; border-radius: 8px; page-break-inside: avoid; break-inside: avoid; }
-  .pay a { color: ${brandColors.cobalt}; word-break: break-all; }
+  .sum { position: relative; display: flex; justify-content: flex-end; margin-top: 16px; page-break-inside: avoid; break-inside: avoid; }
+  .totals { width: 46%; min-width: 240px; }
+  .totals div { display: flex; justify-content: space-between; padding: 5px 8px; font-variant-numeric: tabular-nums; }
+  .totals .grand { border-top: 1.5px solid ${DOCUMENT_INK.text}; margin-top: 4px; padding-top: 9px; font-size: 13pt; font-weight: 700; }
+  .totals .due { background: ${DOCUMENT_INK.paidBg}; color: ${DOCUMENT_INK.paidText}; border-radius: 6px; font-weight: 700; margin-top: 4px; }
+  .stamp { position: absolute; left: 6%; top: 18px; transform: rotate(-14deg); border: 3.5px solid ${DOCUMENT_INK.stamp}; color: ${DOCUMENT_INK.stamp}; border-radius: 10px; padding: 6px 20px; font-size: 26pt; font-weight: 900; letter-spacing: 6px; opacity: 0.85; }
+  .stamp small { display: block; font-size: 8pt; letter-spacing: 1px; font-weight: 700; text-align: center; }
+  .notes { margin-top: 26px; page-break-inside: avoid; break-inside: avoid; }
+  .notes p { margin: 0 0 12px; }
+  .signs { display: flex; justify-content: space-between; gap: 32px; margin-top: 30px; page-break-inside: avoid; break-inside: avoid; }
+  .sign { min-width: 200px; }
+  .sign.me { margin-left: auto; text-align: right; }
+  .sign .art { height: 58px; display: flex; align-items: flex-end; }
+  .sign.me .art { justify-content: flex-end; }
+  .sign .line { border-top: 1px solid ${DOCUMENT_INK.text}; margin-top: 4px; padding-top: 4px; font-size: 9pt; color: ${DOCUMENT_INK.muted}; }
+  .sig-img { max-height: 56px; max-width: 220px; }
+  .attach { margin-top: 26px; }
+  .attach-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+  .attach-grid img { width: calc(50% - 5px); max-height: 300px; object-fit: contain; border: 1px solid ${DOCUMENT_INK.rule}; border-radius: 8px; page-break-inside: avoid; break-inside: avoid; }
+  .footer { margin-top: 30px; padding-top: 10px; border-top: 1px solid ${DOCUMENT_INK.rule}; color: ${DOCUMENT_INK.muted}; font-size: 8.5pt; text-align: center; }
+  .accent-rule { height: 4px; border-radius: 2px; margin-top: 18px; }
+  .deposit { color: ${DOCUMENT_INK.paidText}; font-weight: 600; }
+  .pay { display: flex; gap: 16px; align-items: center; margin-top: 22px; padding: 12px 14px; border: 1px solid ${DOCUMENT_INK.rule}; border-radius: 8px; page-break-inside: avoid; break-inside: avoid; }
+  .pay a { color: ${accent}; word-break: break-all; }
   .pay svg { flex-shrink: 0; }
-  .watermark { position: fixed; top: 38%; left: 0; right: 0; text-align: center; font-size: 96pt; font-weight: 800; color: rgba(176, 67, 43, 0.08); transform: rotate(-24deg); z-index: -1; }
+  .watermark { position: fixed; top: 38%; left: 0; right: 0; text-align: center; font-size: 96pt; font-weight: 800; color: ${DOCUMENT_INK.draft}; transform: rotate(-24deg); z-index: -1; }
+  ${templateCss(template, accent)}
 </style></head>
-<body>
+<body class="tpl-${template.id}">
   ${watermark ? `<div class="watermark">${watermark}</div>` : ''}
-  <div class="top">
-    <div>
-      ${logoDataUri ? `<img class="logo" src="${escapeHtml(logoDataUri)}" alt=""/>` : ''}
-      <div class="brand">${escapeHtml(business.name)}</div>
+  <header class="hd">
+    ${decor(template, accent)}
+    <div class="hd-row">
+      <div class="who">${logo}<div class="brand">${escapeHtml(business.name)}</div>${business.owner_name && business.owner_name !== business.name ? `<div class="brand-sub">${escapeHtml(business.owner_name)}</div>` : ''}</div>
+      <div class="ttl"><h1>${escapeHtml(title)}</h1>${filled || template.header === 'arrow' || template.header === 'ribbon' ? `<div class="no">${escapeHtml(doc.number ?? 'Draft')}</div>` : ''}</div>
     </div>
-    <div class="doc-title">
-      <h1>${escapeHtml(title)}</h1>
-      <div class="meta"><b>${escapeHtml(doc.number ?? 'Draft')}</b></div>
-      <div class="meta">Issued <b>${escapeHtml(date(doc.issue_date))}</b></div>
-      ${doc.due_date ? `<div class="meta">${doc.type === 'invoice' ? 'Due' : 'Valid until'} <b>${escapeHtml(date(doc.due_date))}</b></div>` : ''}
-      ${doc.source_quote_number ? `<div class="meta">Ref. quote <b>${escapeHtml(doc.source_quote_number)}</b></div>` : ''}
-    </div>
-  </div>
-  ${doc.title ? `<div class="party-name" style="margin-bottom:16px">${escapeHtml(doc.title)}</div>` : ''}
+  </header>
+  ${doc.title ? `<div class="project">${escapeHtml(doc.title)}</div>` : ''}
   <div class="parties">
-    <div class="party"><div class="label">From</div>${party({ ...business, name: business.owner_name ? `${business.name}` : business.name })}</div>
+    <div class="party"><div class="label">From</div>${party(business)}</div>
     <div class="party"><div class="label">${doc.type === 'invoice' ? 'Bill to' : 'Prepared for'}</div>${party(customer)}</div>
+    <div class="party details"><div class="label">Details</div>${details}</div>
   </div>
+  ${doc.head_note ? `<p class="note">${nl2br(doc.head_note)}</p>` : ''}
   <table>
     <thead><tr>
       <th>Description</th><th class="num">Qty</th><th class="num">Unit price</th>${showTax ? '<th class="num">Tax</th>' : ''}<th class="num">Amount</th>
     </tr></thead>
     <tbody>${rows || `<tr><td colspan="${showTax ? 5 : 4}" class="muted">No line items</td></tr>`}</tbody>
   </table>
-  <div class="totals">
-    <div><span>Subtotal</span><span>${escapeHtml(money(t.subtotal))}</span></div>
-    ${t.discount ? `<div><span>Discount${doc.discount_type === 'percent' ? ` (${escapeHtml(formatRateBp(doc.discount_value))})` : ''}</span><span>−${escapeHtml(money(t.discount))}</span></div>` : ''}
-    ${showTax || t.tax ? `<div><span>Tax</span><span>${escapeHtml(money(t.tax))}</span></div>` : ''}
-    <div class="grand"><span>Total ${escapeHtml(doc.currency)}</span><span>${escapeHtml(money(t.total))}</span></div>
-    ${doc.type === 'invoice' && state.paid > 0 ? `<div><span>Paid</span><span>−${escapeHtml(money(state.paid))}</span></div>
-    <div class="due"><span>Balance due</span><span>${escapeHtml(money(state.balance))}</span></div>` : ''}
-    ${deposit > 0 && doc.type === 'quote' ? `<div class="deposit"><span>Deposit to confirm${doc.deposit_type === 'percent' ? ` (${escapeHtml(formatRateBp(doc.deposit_value))})` : ''}</span><span>${escapeHtml(money(deposit))}</span></div>` : ''}
-    ${deposit > 0 && doc.type === 'invoice' && (doc.status === 'draft' || state.depositDue > 0) ? `<div class="due"><span>Deposit due now</span><span>${escapeHtml(money(doc.status === 'draft' ? deposit : state.depositDue))}</span></div>` : ''}
+  <div class="sum">
+    ${paidStamp ? `<div class="stamp">PAID${state.paid ? `<small>${escapeHtml(money(state.paid))}</small>` : ''}</div>` : ''}
+    <div class="totals">
+      <div><span>Subtotal</span><span>${escapeHtml(money(t.subtotal))}</span></div>
+      ${t.discount ? `<div><span>Discount${doc.discount_type === 'percent' ? ` (${escapeHtml(formatRateBp(doc.discount_value))})` : ''}</span><span>−${escapeHtml(money(t.discount))}</span></div>` : ''}
+      ${showTax || t.tax ? `<div><span>Tax</span><span>${escapeHtml(money(t.tax))}</span></div>` : ''}
+      <div class="grand"><span>Total ${escapeHtml(doc.currency)}</span><span>${escapeHtml(money(t.total))}</span></div>
+      ${doc.type === 'invoice' && state.paid > 0 ? `<div><span>Paid</span><span>−${escapeHtml(money(state.paid))}</span></div>
+      <div class="due"><span>Balance due</span><span>${escapeHtml(money(state.balance))}</span></div>` : ''}
+      ${deposit > 0 && doc.type === 'quote' ? `<div class="deposit"><span>Deposit to confirm${doc.deposit_type === 'percent' ? ` (${escapeHtml(formatRateBp(doc.deposit_value))})` : ''}</span><span>${escapeHtml(money(deposit))}</span></div>` : ''}
+      ${deposit > 0 && doc.type === 'invoice' && (doc.status === 'draft' || state.depositDue > 0) ? `<div class="due"><span>Deposit due now</span><span>${escapeHtml(money(doc.status === 'draft' ? deposit : state.depositDue))}</span></div>` : ''}
+    </div>
   </div>
   ${showPayLink ? `<div class="pay">${qrSvg(doc.payment_link!, 96)}<div><div class="label">Pay online</div><div>Scan the code or open <a href="${escapeHtml(doc.payment_link)}">${escapeHtml(doc.payment_link)}</a></div>${doc.number ? `<div class="muted">Please include ${escapeHtml(doc.number)} as the reference.</div>` : ''}</div></div>` : ''}
-  ${doc.payment_instructions || doc.notes ? `<div class="notes">
+  ${(doc.payment_instructions && doc.type === 'invoice') || doc.notes ? `<div class="notes">
     ${doc.payment_instructions && doc.type === 'invoice' ? `<div class="label">Payment details</div><p>${nl2br(doc.payment_instructions)}</p>` : ''}
-    ${doc.notes ? `<div class="label">Notes</div><p>${nl2br(doc.notes)}</p>` : ''}
+    ${doc.notes ? `<div class="label">Terms &amp; notes</div><p>${nl2br(doc.notes)}</p>` : ''}
   </div>` : ''}
+  ${signature || clientStrokes ? `<div class="signs">
+    ${clientStrokes ? `<div class="sign"><div class="art">${strokesToSvg(clientStrokes, DOCUMENT_INK.text, 54)}</div><div class="line">Client signature${doc.client_signed_name ? ` · ${escapeHtml(doc.client_signed_name)}` : ''}${doc.client_signed_at ? ` · ${escapeHtml(date(doc.client_signed_at.slice(0, 10)))}` : ''}</div></div>` : ''}
+    ${signature ? `<div class="sign me"><div class="art">${signature}</div><div class="line">${escapeHtml(business.owner_name || business.name)}</div></div>` : ''}
+  </div>` : ''}
+  ${(ctx.attachments ?? []).filter((a) => SAFE_IMAGE.test(a)).length ? `<div class="attach"><div class="label">Attachments</div><div class="attach-grid">${(ctx.attachments ?? []).filter((a) => SAFE_IMAGE.test(a)).map((a) => `<img src="${a}" alt=""/>`).join('')}</div></div>` : ''}
+  ${doc.foot_note ? `<p class="note" style="margin-top:22px">${nl2br(doc.foot_note)}</p>` : ''}
   ${business.footer ? `<div class="footer">${nl2br(business.footer)}</div>` : ''}
 </body></html>`;
 }

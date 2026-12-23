@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Switch, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
@@ -10,6 +10,10 @@ import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
 import { addItem, removeItem, updateItem, type DocumentItem } from '@/features/documents/repo';
 import { marginFromCostAndPrice } from '@/features/tools/calculators';
+import { FREE_CATALOG_LIMIT } from '@/features/billing/plans';
+import { useProFeature } from '@/features/billing/use-pro-feature';
+import { countCatalog, saveCatalogItem } from '@/features/catalog/repo';
+import { useTheme } from '@/theme/theme-provider';
 import { useAction } from '@/hooks/use-action';
 import { confirm } from '@/lib/confirm';
 import { formatMoney, formatQuantity, formatRateBp, lineAmount, minorToMajorString, parseMoneyInput, parseQuantityInput, parseRateInput } from '@/lib/money';
@@ -21,6 +25,7 @@ export default function ItemEditor() {
   const { documentId, itemId } = useLocalSearchParams<{ documentId: string; itemId?: string }>();
   const db = useDb();
   const ws = useWorkspace();
+  const { colors } = useTheme();
   const [currency, setCurrency] = useState(ws.currency);
   const [description, setDescription] = useState('');
   const [qty, setQty] = useState('1');
@@ -28,6 +33,8 @@ export default function ItemEditor() {
   const [cost, setCost] = useState('');
   const [tax, setTax] = useState(ws.default_tax_rate_bp ? formatRateBp(ws.default_tax_rate_bp).replace('%', '') : '');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [remember, setRemember] = useState(false);
+  const catalogPro = useProFeature('catalog');
 
   useEffect(() => {
     db.get<{ currency: string }>('SELECT currency FROM documents WHERE id = ?', [documentId]).then((d) => d && setCurrency(d.currency));
@@ -65,6 +72,11 @@ export default function ItemEditor() {
     const input = { description, quantity_milli: q!, unit_price_minor: p!, tax_rate_bp: t!, cost_minor: cost.trim() ? c : null };
     if (itemId) await updateItem(db, ws.id, itemId, input);
     else await addItem(db, ws.id, documentId, input, ws.default_tax_rate_bp);
+    if (remember) {
+      if (!catalogPro.allowed && (await countCatalog(db, ws.id)) >= FREE_CATALOG_LIMIT) return catalogPro.upgrade();
+      const [name, ...rest] = description.trim().split('\n');
+      await saveCatalogItem(db, ws.id, { name: name!, details: rest.join('\n'), currency, unit_price_minor: p!, tax_rate_bp: t!, cost_minor: cost.trim() ? c : null });
+    }
     router.back();
   });
 
@@ -100,6 +112,13 @@ export default function ItemEditor() {
         placeholder="0.00"
         hint="Private — never shown to the customer. Used to show your profit."
       />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+        <View style={{ flex: 1 }}>
+          <Text variant="bodyStrong">Save to my items</Text>
+          <Text variant="caption" color="textMuted">Reuse this line and price on other documents.</Text>
+        </View>
+        <Switch value={remember} onValueChange={setRemember} trackColor={{ true: colors.primary, false: colors.borderStrong }} accessibilityLabel="Save to my items" />
+      </View>
       <Card style={{ gap: space.sm }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <Text variant="callout" color="textMuted">Line amount (before tax)</Text>

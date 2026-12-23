@@ -10,6 +10,10 @@ import { AppError } from '@/lib/errors';
 import { newId } from '@/lib/ids';
 import { calculateTotals, depositAmount, formatMoney, isCurrencyCode, type DiscountType } from '@/lib/money';
 import { optionalHttpsUrl, optionalText, parseInput } from '@/lib/validation';
+import { parseStrokes } from '@/features/signatures/art';
+import { isHexColor } from '@/theme/document-colors';
+
+import { DEFAULT_TEMPLATE_ID, isTemplateId } from './templates';
 
 export type DocumentType = 'quote' | 'invoice';
 export type DocumentStatus = 'draft' | 'issued' | 'sent' | 'accepted' | 'declined' | 'void';
@@ -51,6 +55,21 @@ export interface DocumentRow {
   version: number;
   created_at: string;
   updated_at: string;
+  /** Presentation (migration 5, D-047). Null template/accent = the workspace default. */
+  template_id: string | null;
+  accent_color: string | null;
+  show_paid_stamp: 0 | 1;
+  signature_id: string | null;
+  /** Client's drawn signature (JSON strokes), who signed and when (UTC ISO). */
+  client_signature: string | null;
+  client_signed_name: string | null;
+  client_signed_at: string | null;
+  head_note: string | null;
+  foot_note: string | null;
+  /** Never printed, sent or exported. */
+  private_note: string | null;
+  /** JSON array of {label, value}, printed on the PDF. */
+  custom_fields: string | null;
 }
 
 export interface DocumentItem {
@@ -287,10 +306,12 @@ export async function createDraft(db: Db, ws: Workspace, input: CreateDraftInput
       const c = await tx.get('SELECT id FROM customers WHERE id = ? AND workspace_id = ?', [input.customerId, ws.id]);
       if (!c) throw new AppError('validation', 'Customer not found');
     }
+    // New drafts are signed with the default signature, if one is saved.
+    const sig = await tx.get<{ id: string }>('SELECT id FROM signatures WHERE workspace_id = ? AND is_default = 1 LIMIT 1', [ws.id]);
     await tx.run(
-      `INSERT INTO documents (id, workspace_id, type, status, customer_id, currency, title, issue_date, due_date, payment_instructions, payment_link, created_at, updated_at)
-       VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, ws.id, input.type, input.customerId ?? null, currency, input.title?.trim() || null, issueDate, dueDate, input.type === 'invoice' ? ws.payment_instructions : null, ws.payment_link ?? null, now, now],
+      `INSERT INTO documents (id, workspace_id, type, status, customer_id, currency, title, issue_date, due_date, payment_instructions, payment_link, signature_id, created_at, updated_at)
+       VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, ws.id, input.type, input.customerId ?? null, currency, input.title?.trim() || null, issueDate, dueDate, input.type === 'invoice' ? ws.payment_instructions : null, ws.payment_link ?? null, sig?.id ?? null, now, now],
     );
     let pos = 0;
     for (const it of items) {
@@ -476,10 +497,13 @@ export async function issueDocument(db: Db, ws: Workspace, id: string): Promise<
     }
     await tx.run('UPDATE document_counters SET next_number = ? WHERE workspace_id = ? AND type = ?', [n + 1, ws.id, d.type]);
     const now = nowIso();
+    // The look freezes at issue: a later change of default template never restyles it.
+    const look = await defaultLook(tx);
     await tx.run(
       `UPDATE documents SET status = 'issued', number = ?, business_snapshot = ?, customer_snapshot = ?, issued_at = ?,
+         template_id = COALESCE(template_id, ?), accent_color = CASE WHEN template_id IS NULL THEN COALESCE(accent_color, ?) ELSE accent_color END,
          version = version + 1, updated_at = ? WHERE id = ? AND status = 'draft'`,
-      [number, JSON.stringify(businessSnapshot(freshWs)), JSON.stringify(customerSnapshot(customer)), now, now, id],
+      [number, JSON.stringify(businessSnapshot(freshWs)), JSON.stringify(customerSnapshot(customer)), now, look.templateId, look.accent, now, id],
     );
     const total = await tx.get<{ total_minor: number }>('SELECT total_minor FROM documents WHERE id = ?', [id]);
     // Usage ledger: counted once per document, in the business time zone's calendar month.
@@ -563,7 +587,101 @@ export async function duplicateDocument(db: Db, ws: Workspace, id: string, opts:
     items: src.items.map((i) => ({ description: i.description, quantity_milli: i.quantity_milli, unit_price_minor: i.unit_price_minor, tax_rate_bp: i.tax_rate_bp, cost_minor: i.cost_minor })),
   }, { today: opts.today });
   await updateDraft(db, ws.id, newDoc, { discount_type: src.discount_type, discount_value: src.discount_value, notes: src.notes, deposit_type: src.deposit_type, deposit_value: src.deposit_value });
+  await copyLook(db, src.id, newDoc);
   return newDoc;
+}
+
+/** Carries template, colour, notes and custom fields to a copy (never the client signature or private note). */
+async function copyLook(db: Db, fromId: string, toId: string): Promise<void> {
+  await db.run(
+    `UPDATE documents SET (template_id, accent_color, show_paid_stamp, head_note, foot_note, custom_fields) =
+       (SELECT template_id, accent_color, show_paid_stamp, head_note, foot_note, custom_fields FROM documents WHERE id = ?)
+     WHERE id = ? AND status = 'draft'`,
+    [fromId, toId],
+  );
+}
+
+async function defaultLook(db: Db): Promise<{ templateId: string; accent: string | null }> {
+  const rows = await db.all<{ key: string; value: string }>("SELECT key, value FROM app_settings WHERE key IN ('documentTemplate', 'documentAccent')");
+  const read = (k: string) => {
+    try {
+      const v: unknown = JSON.parse(rows.find((r) => r.key === k)?.value ?? 'null');
+      return typeof v === 'string' ? v : null;
+    } catch {
+      return null;
+    }
+  };
+  const t = read('documentTemplate');
+  const a = read('documentAccent');
+  return { templateId: isTemplateId(t) ? t! : DEFAULT_TEMPLATE_ID, accent: isHexColor(a) ? a : null };
+}
+
+export const documentLookSchema = z
+  .object({
+    template_id: z.string().refine(isTemplateId, 'Unknown template').nullable().optional(),
+    accent_color: z.string().refine((v) => isHexColor(v), 'Invalid colour').nullable().optional(),
+    show_paid_stamp: z.union([z.literal(0), z.literal(1)]).optional(),
+    signature_id: z.string().nullable().optional(),
+    head_note: z.string().max(2000).nullable().optional(),
+    foot_note: z.string().max(2000).nullable().optional(),
+    private_note: z.string().max(4000).nullable().optional(),
+    custom_fields: z.array(z.object({ label: z.string().trim().min(1).max(40), value: z.string().trim().min(1).max(200) })).max(10).nullable().optional(),
+  })
+  .strict();
+export type DocumentLookPatch = z.input<typeof documentLookSchema>;
+
+/** Fields that may still change after issue: they don't alter what was agreed or owed. */
+const AFTER_ISSUE: ReadonlySet<string> = new Set(['show_paid_stamp', 'private_note']);
+
+/**
+ * Template, colour, signature, notes and custom fields. Drafts only, except the PAID stamp
+ * toggle and the private note, which never change amounts or terms.
+ */
+export async function updateDocumentLook(db: Db, workspaceId: string, id: string, patch: DocumentLookPatch): Promise<void> {
+  const v = parseInput(documentLookSchema, patch);
+  const keys = Object.keys(v).filter((k) => v[k as keyof typeof v] !== undefined);
+  if (!keys.length) return;
+  await db.transaction(async (tx) => {
+    const d = await tx.get<DocumentRow>('SELECT * FROM documents WHERE id = ? AND workspace_id = ?', [id, workspaceId]);
+    if (!d) throw new AppError('not_found', 'Document not found');
+    if (d.status !== 'draft' && keys.some((k) => !AFTER_ISSUE.has(k))) throw new AppError('conflict', 'Issued documents can’t be changed. Duplicate it to make a new version.');
+    if (v.signature_id) {
+      const s = await tx.get('SELECT id FROM signatures WHERE id = ? AND workspace_id = ?', [v.signature_id, workspaceId]);
+      if (!s) throw new AppError('validation', 'Signature not found');
+    }
+    const text = (t: string | null | undefined) => (t == null ? null : t.trim() || null);
+    const cols: Record<string, unknown> = {
+      template_id: v.template_id,
+      accent_color: v.accent_color === undefined ? undefined : v.accent_color?.toUpperCase() ?? null,
+      show_paid_stamp: v.show_paid_stamp,
+      signature_id: v.signature_id,
+      head_note: v.head_note === undefined ? undefined : text(v.head_note),
+      foot_note: v.foot_note === undefined ? undefined : text(v.foot_note),
+      private_note: v.private_note === undefined ? undefined : text(v.private_note),
+      custom_fields: v.custom_fields === undefined ? undefined : v.custom_fields?.length ? JSON.stringify(v.custom_fields) : null,
+    };
+    const set = keys.map((k) => `${k} = ?`).join(', ');
+    await tx.run(`UPDATE documents SET ${set}, updated_at = ? WHERE id = ?`, [...keys.map((k) => cols[k] as SqlValue), nowIso(), id]);
+  });
+  emitChange('documents');
+}
+
+/**
+ * The client's signature, drawn on this phone. Allowed on drafts and on issued quotes and
+ * invoices (a client signs what was agreed); never on void documents.
+ */
+export async function signByClient(db: Db, workspaceId: string, id: string, input: { strokes: string; name: string | null } | null): Promise<void> {
+  await db.transaction(async (tx) => {
+    const d = await tx.get<DocumentRow>('SELECT * FROM documents WHERE id = ? AND workspace_id = ?', [id, workspaceId]);
+    if (!d) throw new AppError('not_found', 'Document not found');
+    if (d.status === 'void') throw new AppError('conflict', 'Void documents can’t be signed.');
+    if (input && !parseStrokes(input.strokes)) throw new AppError('validation', 'Ask your client to sign first');
+    await tx.run('UPDATE documents SET client_signature = ?, client_signed_name = ?, client_signed_at = ?, updated_at = ? WHERE id = ?', [
+      input?.strokes ?? null, input?.name?.trim() || null, input ? nowIso() : null, nowIso(), id,
+    ]);
+    await logActivity(tx, { workspaceId, entityType: 'document', entityId: id, customerId: d.customer_id, kind: input ? 'document.client_signed' : 'document.client_signature_removed', summary: input ? `Signed by ${input.name?.trim() || 'client'}` : 'Client signature removed' });
+  });
+  emitChange('documents', 'activity_events');
 }
 
 /**
@@ -595,6 +713,7 @@ export async function convertQuoteToInvoice(db: Db, ws: Workspace, quoteId: stri
       'UPDATE documents SET source_quote_id = ?, discount_type = ?, discount_value = ?, notes = ?, deposit_type = ?, deposit_value = ? WHERE id = ?',
       [quoteId, q.discount_type, q.discount_value, q.notes, q.deposit_type, q.deposit_value, invoiceId],
     );
+    await copyLook(tx, quoteId, invoiceId);
     await recalc(tx, invoiceId);
     if (q.status !== 'accepted') {
       await tx.run("UPDATE documents SET status = 'accepted', decided_at = ?, version = version + 1, updated_at = ? WHERE id = ?", [nowIso(), nowIso(), quoteId]);
@@ -742,4 +861,46 @@ export function parseSnapshot<T>(json: string | null): T | null {
   } catch {
     return null;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Attachments (photos printed after the totals)
+// ---------------------------------------------------------------------------
+
+export interface DocumentAttachment {
+  id: string;
+  workspace_id: string;
+  document_id: string;
+  uri: string;
+  position: number;
+  created_at: string;
+}
+
+export const MAX_ATTACHMENTS = 6;
+
+export function listAttachments(db: Db, documentId: string): Promise<DocumentAttachment[]> {
+  return db.all<DocumentAttachment>('SELECT * FROM document_attachments WHERE document_id = ? ORDER BY position, created_at', [documentId]);
+}
+
+/** Drafts only: what was issued stays as it was. */
+export async function addAttachment(db: Db, workspaceId: string, documentId: string, uri: string): Promise<string> {
+  const id = newId();
+  await db.transaction(async (tx) => {
+    await requireDraft(tx, workspaceId, documentId);
+    const n = await tx.get<{ n: number; m: number | null }>('SELECT COUNT(*) AS n, MAX(position) AS m FROM document_attachments WHERE document_id = ?', [documentId]);
+    if ((n?.n ?? 0) >= MAX_ATTACHMENTS) throw new AppError('validation', `Up to ${MAX_ATTACHMENTS} photos per document`);
+    await tx.run('INSERT INTO document_attachments (id, workspace_id, document_id, uri, position, created_at) VALUES (?, ?, ?, ?, ?, ?)', [id, workspaceId, documentId, uri, (n?.m ?? -1) + 1, nowIso()]);
+  });
+  emitChange('document_attachments');
+  return id;
+}
+
+export async function removeAttachment(db: Db, workspaceId: string, id: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const a = await tx.get<DocumentAttachment>('SELECT * FROM document_attachments WHERE id = ? AND workspace_id = ?', [id, workspaceId]);
+    if (!a) return;
+    await requireDraft(tx, workspaceId, a.document_id);
+    await tx.run('DELETE FROM document_attachments WHERE id = ?', [id]);
+  });
+  emitChange('document_attachments');
 }

@@ -86,8 +86,10 @@ describe('screens render with real data', () => {
   it('Documents shows invoices with derived statuses', async () => {
     const db = await demoDb();
     await renderWithApp(<Documents />, db);
-    expect(await screen.findByText('Overdue')).toBeTruthy();
+    // Status pill on the row, plus the Paid / Unpaid / Overdue overview and filter chip.
+    expect((await screen.findAllByText('Overdue')).length).toBeGreaterThanOrEqual(2);
     expect(await screen.findByText('Part paid')).toBeTruthy();
+    expect(screen.getByLabelText(/^Unpaid .+ Show unpaid invoices$/)).toBeTruthy();
   });
 
   it('Capture: typed instruction → preview → confirm creates records', async () => {

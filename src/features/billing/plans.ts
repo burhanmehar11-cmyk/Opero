@@ -31,7 +31,7 @@ export const PLANS = {
     // Planned list prices (D-036). Store/Paddle prices replace these at purchase time.
     price: { monthly: '$9.99', annual: '$79.99', annualPerMonth: '$6.67' },
     limits: { activeCustomers: null, issuedDocumentsPerMonth: null } as PlanLimits,
-    features: ['Unlimited customers and issued documents', 'Payment links and QR codes on invoices', 'Deposits and recurring invoice drafts', 'Chase list with ready reminders', 'Expenses, profit by customer and CSV reports', 'Opero AI: 300 captures a month'],
+    features: ['Unlimited customers and issued documents', 'All 24 templates in your brand colour', 'Signature photos and client signatures', 'Payment links and QR codes on invoices', 'Deposits and recurring invoice drafts', 'Chase list with ready reminders', 'Expenses, profit by customer and CSV reports', 'Opero AI: 300 captures a month'],
   },
 } as const;
 
@@ -42,6 +42,11 @@ export const PLAN_COMPARISON: { label: string; free: string | boolean; pro: stri
   { label: 'Issued quotes and invoices', free: '10 a month', pro: 'Unlimited' },
   { label: 'Drafts, tasks, reminders, notes', free: 'Unlimited', pro: 'Unlimited' },
   { label: 'Branded PDFs with your logo', free: true, pro: true },
+  { label: 'Invoice templates', free: '6', pro: 'All 24 + your colours' },
+  { label: 'Draw your signature, PAID stamp', free: true, pro: true },
+  { label: 'Signature from a photo, client signature', free: false, pro: true },
+  { label: 'Saved items and services', free: '20', pro: 'Unlimited' },
+  { label: 'Photo attachments and custom fields', free: false, pro: true },
   { label: 'Payment link and QR on invoices', free: false, pro: true },
   { label: 'Deposits and recurring drafts', free: false, pro: true },
   { label: 'Expenses, profit and CSV reports', free: false, pro: true },
@@ -56,7 +61,7 @@ export type PlanId = keyof typeof PLANS;
  * Locks apply to starting something new — records you already have (issued documents with
  * a payment link or deposit, running repeat schedules, saved expenses) always stay usable.
  */
-export type ProFeature = 'payment_link' | 'deposits' | 'recurring' | 'chase' | 'expenses' | 'reports';
+export type ProFeature = 'payment_link' | 'deposits' | 'recurring' | 'chase' | 'expenses' | 'reports' | 'templates' | 'signature_photo' | 'client_signature' | 'attachments' | 'custom_fields' | 'catalog';
 
 export const PRO_FEATURES: Record<ProFeature, { title: string; message: string }> = {
   payment_link: { title: 'Payment links and QR codes', message: 'Print your Stripe, PayPal or bank payment link with a QR code on every invoice, so customers pay in one tap.' },
@@ -65,7 +70,16 @@ export const PRO_FEATURES: Record<ProFeature, { title: string; message: string }
   chase: { title: 'Get paid list', message: 'See who owes you, which deposits are due and which quotes are waiting, with a ready reminder for each.' },
   expenses: { title: 'Expenses', message: 'Record costs with receipt photos and see profit by customer.' },
   reports: { title: 'Reports and CSV', message: 'Invoiced, received, expenses and profit for any period, with CSV export for your accountant.' },
+  templates: { title: 'All 24 templates', message: 'Every template in every style, in your own brand colour. Free includes one template from each style.' },
+  signature_photo: { title: 'Signature from a photo', message: 'Use a photo of your signature or company stamp, and keep several saved signatures.' },
+  client_signature: { title: 'Client signature', message: 'Let your client sign the quote or invoice on your phone. Their signature prints on the PDF.' },
+  attachments: { title: 'Photo attachments', message: 'Add photos of the work, receipts or plans to a quote or invoice. They print after the totals.' },
+  custom_fields: { title: 'Custom fields', message: 'Add your own fields such as PO number, vehicle or project code. They print with the document details.' },
+  catalog: { title: 'Unlimited saved items', message: 'Free keeps up to 20 saved items and services. Pro keeps as many as you need.' },
 };
+
+/** Saved items and services on Free. */
+export const FREE_CATALOG_LIMIT = 20;
 
 export function canUseFeature(plan: PlanId, _feature: ProFeature, enforce = ENFORCE_LIMITS): boolean {
   return !enforce || plan === 'pro';

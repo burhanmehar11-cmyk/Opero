@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { AppState, View } from 'react-native';
 
 import { HeroCard, LedgerRow, ListGroup, PageHeader } from '@/components/ledger';
+import { getTemplate } from '@/features/documents/templates';
+import { canRate, inviteFriend, openStoreListing, sendFeedback } from '@/features/feedback/rate';
 import { Wordmark } from '@/components/logo';
 import { Screen } from '@/components/screen';
 import { Segmented } from '@/components/segmented';
@@ -71,6 +73,9 @@ export default function More() {
 
       <ListGroup title="Your business">
         <LedgerRow icon="briefcase-outline" tone="primary" title="Business profile" meta={ws.logo_uri ? `${ws.name} · logo added` : `${ws.name} · add your logo`} onPress={() => router.push('/settings/business')} />
+        <LedgerRow icon="color-palette-outline" tone="primary" title="Templates" meta={`${getTemplate(settings.documentTemplate).name} · 24 templates in 6 styles`} onPress={() => router.push('/templates')} />
+        <LedgerRow icon="pricetags-outline" tone="success" title="Items & services" meta="Saved prices, added in one tap" onPress={() => router.push('/items')} />
+        <LedgerRow icon="create-outline" tone="info" title="Signature" meta="Draw once, printed on every PDF" onPress={() => router.push('/signatures')} />
         <LedgerRow icon="document-text-outline" tone="info" title="Documents & numbering" meta={`Payment terms ${ws.payment_terms_days} days · quotes valid ${ws.quote_validity_days} days`} onPress={() => router.push('/settings/documents')} />
         <LedgerRow icon="globe-outline" tone="neutral" title="Currency & time zone" meta={`${currencyLabel(ws.currency)} · ${timeZoneLabel(ws.timezone)}`} onPress={() => router.push('/settings/region')} divider={false} />
       </ListGroup>
@@ -122,6 +127,9 @@ export default function More() {
 
       <ListGroup title="Support">
         <LedgerRow icon="help-circle-outline" tone="neutral" title="Help & support" onPress={() => router.push('/settings/help')} />
+        {canRate ? <LedgerRow icon="star-outline" tone="warning" title="Rate Opero" meta="Leave a review on Google Play" onPress={() => openStoreListing().catch(() => {})} /> : null}
+        <LedgerRow icon="gift-outline" tone="success" title="Invite a friend" meta="Share Opero with another business owner" onPress={() => inviteFriend(ws.name).catch(() => {})} />
+        <LedgerRow icon="chatbubble-ellipses-outline" tone="neutral" title="Send feedback" meta="Ideas, problems, features you need" onPress={() => sendFeedback().catch(() => {})} />
         <LedgerRow icon="reader-outline" tone="neutral" title="Terms & licences" onPress={() => router.push('/settings/legal')} />
         <LedgerRow icon="information-circle-outline" tone="neutral" title="About Opero" onPress={() => router.push('/settings/about')} divider={false} />
       </ListGroup>

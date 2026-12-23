@@ -5,6 +5,10 @@ import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, View } from 're
 import { Button } from '@/components/button';
 import { DateField } from '@/components/date-time-field';
 import { Icon } from '@/components/icon';
+import { DocumentExtras } from '@/components/document-extras';
+import { setSetting } from '@/features/settings/repo';
+import { maybeAskForRating } from '@/features/feedback/rate';
+import { haptic } from '@/lib/haptics';
 import { HeaderAction, HeroCard, LedgerRow, Rule, SectionTitle, SummaryRow, TextLink } from '@/components/ledger';
 import { SelectField } from '@/components/option-sheet';
 import { Screen } from '@/components/screen';
@@ -17,7 +21,7 @@ import { ProfitSummary } from '@/components/profit-summary';
 import { ProLockedRow } from '@/components/pro-lock';
 import { checkLimit, getUsage } from '@/features/billing/plans';
 import { listCustomers } from '@/features/customers/repo';
-import { sharePdf } from '@/features/documents/pdf';
+import { pdfExtras, previewPdf, sharePdf } from '@/features/documents/pdf';
 import { documentProfit } from '@/features/documents/profit';
 import { useProFeature } from '@/features/billing/use-pro-feature';
 import {
@@ -160,6 +164,8 @@ function DraftEditor({ doc, today }: { doc: DocumentDetail; today: string }) {
     });
     if (!ok) return;
     await issueDocument(db, ws, doc.id);
+    haptic('success');
+    setTimeout(() => maybeAskForRating(db, ws.id).catch(() => {}), 1200);
   }, `Couldn't issue`);
 
   const [remove] = useAction(async () => {
@@ -181,6 +187,14 @@ function DraftEditor({ doc, today }: { doc: DocumentDetail; today: string }) {
         <Text variant="hero" accessibilityRole="header">{noun}</Text>
         {doc.source_quote_number ? <Text variant="callout" color="textMuted">From quote {doc.source_quote_number}</Text> : null}
       </View>
+      {!settings.tipsSeen.includes('editor') ? (
+        <View style={[styles.tip, { backgroundColor: colors.primarySoft }]} accessibilityRole="summary">
+          <Text variant="subheading" color="primary">Three steps</Text>
+          <Text variant="callout">1 · Choose your customer{'\n'}2 · Add items — or pick from your saved items{'\n'}3 · Issue, then send it on WhatsApp or email</Text>
+          <Text variant="caption" color="textMuted">Change the template, sign it and add notes under “Look & signature”.</Text>
+          <TextLink label="Got it" onPress={() => setSetting(db, 'tipsSeen', [...settings.tipsSeen, 'editor'])} />
+        </View>
+      ) : null}
 
       <SelectField
         label="Customer"
@@ -214,7 +228,10 @@ function DraftEditor({ doc, today }: { doc: DocumentDetail; today: string }) {
           ))}
           {!doc.items.length ? <Text variant="callout" color={errors.items ? 'danger' : 'textMuted'} style={styles.item}>{errors.items ?? 'No line items yet.'}</Text> : null}
         </View>
-        <TextLink label="+ Add line item" onPress={() => { setErrors((e) => ({ ...e, items: undefined })); router.push({ pathname: '/documents/item', params: { documentId: doc.id } }); }} />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <TextLink label="+ Add line item" onPress={() => { setErrors((e) => ({ ...e, items: undefined })); router.push({ pathname: '/documents/item', params: { documentId: doc.id } }); }} />
+          <TextLink label="From saved items" onPress={() => { setErrors((e) => ({ ...e, items: undefined })); router.push({ pathname: '/items', params: { documentId: doc.id, currency: doc.currency } }); }} />
+        </View>
       </View>
 
       <View style={{ gap: space.sm }}>
@@ -259,7 +276,8 @@ function DraftEditor({ doc, today }: { doc: DocumentDetail; today: string }) {
         <TextField label="Payment instructions" optional value={instructions} onChangeText={setInstructions} onBlur={() => instructions !== (doc.payment_instructions ?? '') && patch({ payment_instructions: instructions })} multiline placeholder="Bank details or how to pay" />
       ) : null}
       {!linkPro.allowed && !doc.payment_link ? <ProLockedRow feature="payment_link" /> : <TextField label="Payment link" optional value={payLink} onChangeText={setPayLink} onBlur={savePayLink} keyboardType="url" autoCapitalize="none" autoCorrect={false} error={errors.payLink} placeholder="https://…" hint={doc.type === 'invoice' ? 'Printed with a QR code so the customer can pay online.' : 'Printed when a deposit is requested.'} />}
-      <TextField label="Note to customer" optional value={notes} onChangeText={setNotes} onBlur={() => notes !== (doc.notes ?? '') && patch({ notes })} multiline placeholder="Shown on the document" />
+      <TextField label="Terms & notes" optional value={notes} onChangeText={setNotes} onBlur={() => notes !== (doc.notes ?? '') && patch({ notes })} multiline placeholder="e.g. Payment within 14 days. Shown on the document" />
+      <DocumentExtras doc={doc} />
       <Button title="Delete draft" variant="link" fullWidth onPress={remove} />
     </Screen>
   );
@@ -283,7 +301,8 @@ function IssuedView({ doc, today }: { doc: DocumentDetail; today: string }) {
   const live = doc.status === 'issued' || doc.status === 'sent';
   const reversed = new Set(doc.payments.filter((p) => p.kind === 'reversal').map((p) => p.reverses_id));
 
-  const [share, sharing] = useAction(() => sharePdf({ doc, business: businessSnapshot(ws), customer, locale: ws.locale, today, paper: settings.paper }), `Couldn't share PDF`);
+  const [print] = useAction(async () => previewPdf({ doc, business: businessSnapshot(ws), customer, locale: ws.locale, today, paper: settings.paper, ...(await pdfExtras(db, doc, settings)) }), `Couldn't print`);
+  const [share, sharing] = useAction(async () => sharePdf({ doc, business: businessSnapshot(ws), customer, locale: ws.locale, today, paper: settings.paper, ...(await pdfExtras(db, doc, settings)) }), `Couldn't share PDF`);
   const openSend = () => router.push({ pathname: '/send', params: { documentId: doc.id } });
   const [sent] = useAction(async () => {
     if (await confirm({ title: 'Mark as sent?', message: 'Records that you sent it yourself. Opero never sends anything, and sharing alone doesn’t count as sent.', confirmLabel: 'Mark as sent' })) await markSent(db, ws.id, doc.id);
@@ -416,12 +435,15 @@ function IssuedView({ doc, today }: { doc: DocumentDetail; today: string }) {
           <LedgerRow icon="mail-outline" title={isInvoice ? (s.isOpen ? 'Draft payment reminder' : 'Draft thank-you') : 'Draft quote email'} onPress={() => router.push({ pathname: '/email', params: { template: isInvoice ? (s.isOpen ? 'invoice_reminder' : 'thank_you') : 'quote_delivery', documentId: doc.id, customerId: doc.customer_id ?? '' } })} />
           <LedgerRow icon="alarm-outline" title="Add follow-up task" onPress={() => router.push({ pathname: '/tasks/edit', params: { documentId: doc.id, customerId: doc.customer_id ?? '' } })} />
           {isInvoice && live ? <LedgerRow icon="repeat-outline" title="Repeat this invoice" meta="Create a draft weekly, monthly, quarterly or yearly" onPress={() => router.push({ pathname: '/recurring/edit', params: { documentId: doc.id } })} /> : null}
+          <LedgerRow icon="print-outline" title="Print" meta="Send the PDF to a printer" onPress={print} />
           <LedgerRow icon="copy-outline" title="Duplicate as new draft" onPress={() => duplicate()} />
           {s.paid === 0 ? <LedgerRow icon="remove-circle-outline" title={`Void ${noun.toLowerCase()}`} valueColor="danger" onPress={voidIt} /> : <LedgerRow icon="information-circle-outline" title="Voiding is blocked" meta="Reverse recorded payments first, then void." />}
         </View>
       ) : (
         <Button title="Duplicate as new draft" variant="secondary" fullWidth onPress={() => duplicate()} />
       )}
+
+      {doc.status !== 'void' ? <DocumentExtras doc={doc} /> : null}
 
       <View style={{ gap: space.xs }}>
         <Text variant="caption" color="textMuted">Issued {doc.issued_at ? formatLocalDate(doc.issue_date, ws.locale) : ''}{doc.sent_at ? ' · marked sent' : ''}. The issued document keeps its original customer and business details.</Text>
@@ -437,6 +459,7 @@ function hostOf(url: string): string {
 }
 
 const styles = StyleSheet.create({
+  tip: { borderRadius: radius.lg, padding: space.lg, gap: space.xs },
   items: { borderWidth: 1, borderRadius: radius.lg, overflow: 'hidden' },
   item: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg },
   spacer: { flexDirection: 'row', alignItems: 'center', gap: space.xs, justifyContent: 'center' },

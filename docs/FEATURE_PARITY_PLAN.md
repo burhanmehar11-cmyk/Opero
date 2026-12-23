@@ -7,6 +7,20 @@ frame by frame (133 distinct screens). This plan lists every feature seen, what 
 **Ships** column: **OTA** = JavaScript only, reaches users through an over-the-air update without a new build;
 **v8** = needs a new native module, so it waits for the v8 build (`docs/ACCOUNTS_SYNC_PLAN.md`, `docs/LARGE_SCREENS_PLAN.md`).
 
+## First-run flow (follows InvoiceBase, 0:00–1:10 of the recording)
+| Step | InvoiceBase | Opero |
+|---|---|---|
+| 1 | Blue splash, logo (0–5 s) | Blue intro: logo springs in, lifts into the wave header (done) |
+| 2 | "Welcome" feature list, Get Started (6–10 s) | Three swipeable wave pages: Say it once / Look like a pro / Get paid (done) |
+| 3 | — (business details are asked inside the first invoice) | Short business setup (name, currency), unchanged |
+| 4 | **Upgrade to PRO** right away, closable X (11–41 s): feature carousel (templates, backgrounds, colours, logo, signature, reports, support), plan cards with Best offer, Free vs Pro table, reviews, FAQ, Restore / Help / Feedback menu, Cancel anytime | **Upgrade screen** once, closable: feature carousel from Opero's real Pro features, plans priced by Google Play (yearly marked Best value), Free vs Pro table, FAQ, Restore. **No ratings, reviews or user counts until real ones exist.** Only shown when Pro limits are on |
+| 5 | **Select a template for your invoices** (42–66 s): large swipeable previews, PRO badges, Continue (crown when Pro → upgrade), "Default template", last card "More templates" → gallery | Same: carousel of real previews rendered from a sample invoice with the user's business name; Pro template → upgrade; "Use the default"; "See all templates" → gallery with tabs |
+| 6 | Gallery tabs Recommend / Simple / Classic / Professional / Colorful / Geometric / Creative (67 s+) | Same tabs |
+| 7 | Create invoice with coach marks ("Add your client", "Create your item or service") | First quote/invoice with one-time tips |
+| 8 | Leaving the invoice: "Special offer, you have won a gift" pop-up and a 5-star rating dialog | Not copied (fake urgency, steered ratings). Official Play review prompt after the third paid invoice (v8) |
+
+Their Free plan (from the comparison table): basic templates, 3 invoices / 3 estimates / 3 quotes a month, 5 items, 3 shares or downloads, no advanced customisation.
+
 ## Feature matrix
 
 ### Welcome, paywall and app feel

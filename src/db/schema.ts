@@ -270,6 +270,64 @@ CREATE INDEX expenses_customer ON expenses (customer_id);
   `
 ALTER TABLE document_items ADD COLUMN cost_minor INTEGER CHECK (cost_minor IS NULL OR cost_minor >= 0);
 `,
+  // 5 — Premium documents (D-047): template and accent, PAID stamp, signatures, notes, custom
+  // fields, attachments and a saved items catalogue. Presentation fields freeze when issued.
+  `
+ALTER TABLE documents ADD COLUMN template_id TEXT;
+ALTER TABLE documents ADD COLUMN accent_color TEXT CHECK (accent_color IS NULL OR (length(accent_color) = 7 AND substr(accent_color, 1, 1) = '#'));
+ALTER TABLE documents ADD COLUMN show_paid_stamp INTEGER NOT NULL DEFAULT 1 CHECK (show_paid_stamp IN (0, 1));
+ALTER TABLE documents ADD COLUMN signature_id TEXT;
+ALTER TABLE documents ADD COLUMN client_signature TEXT;
+ALTER TABLE documents ADD COLUMN client_signed_name TEXT;
+ALTER TABLE documents ADD COLUMN client_signed_at TEXT;
+ALTER TABLE documents ADD COLUMN head_note TEXT;
+ALTER TABLE documents ADD COLUMN foot_note TEXT;
+ALTER TABLE documents ADD COLUMN private_note TEXT;
+ALTER TABLE documents ADD COLUMN custom_fields TEXT;
+
+CREATE TABLE signatures (
+  id TEXT PRIMARY KEY NOT NULL,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('drawn', 'image')),
+  -- Drawn: JSON {w, h, paths: string[]} in pad coordinates. Image: a file in app storage.
+  strokes TEXT,
+  image_uri TEXT,
+  is_default INTEGER NOT NULL DEFAULT 0 CHECK (is_default IN (0, 1)),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  CHECK ((kind = 'drawn' AND strokes IS NOT NULL) OR (kind = 'image' AND image_uri IS NOT NULL)),
+  UNIQUE (workspace_id, id)
+);
+CREATE INDEX signatures_ws ON signatures (workspace_id, created_at);
+
+CREATE TABLE catalog_items (
+  id TEXT PRIMARY KEY NOT NULL,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+  details TEXT,
+  unit TEXT,
+  currency TEXT NOT NULL CHECK (length(currency) = 3),
+  unit_price_minor INTEGER NOT NULL DEFAULT 0 CHECK (unit_price_minor >= 0),
+  tax_rate_bp INTEGER NOT NULL DEFAULT 0 CHECK (tax_rate_bp BETWEEN 0 AND 10000),
+  cost_minor INTEGER CHECK (cost_minor IS NULL OR cost_minor >= 0),
+  archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (workspace_id, id)
+);
+CREATE INDEX catalog_items_ws_name ON catalog_items (workspace_id, archived, name);
+
+CREATE TABLE document_attachments (
+  id TEXT PRIMARY KEY NOT NULL,
+  workspace_id TEXT NOT NULL,
+  document_id TEXT NOT NULL,
+  uri TEXT NOT NULL,
+  position INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  FOREIGN KEY (workspace_id, document_id) REFERENCES documents (workspace_id, id) ON DELETE CASCADE
+);
+CREATE INDEX document_attachments_doc ON document_attachments (document_id, position);
+`,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

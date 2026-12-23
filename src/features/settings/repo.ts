@@ -59,6 +59,13 @@ export interface AppSettings {
   plan: 'free' | 'pro';
   webLicense: WebLicense | null;
   storeSubscription: StoreSubscription | null;
+  /** Template and accent for new documents (D-047). Null accent = the template's own colour. */
+  documentTemplate: string;
+  documentAccent: string | null;
+  /** Rating prompt: how many times asked, and when last. */
+  ratePrompt: { asked: number; lastAskedAt: string | null };
+  /** One-time tips already dismissed. */
+  tipsSeen: string[];
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -75,6 +82,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   plan: 'free',
   webLicense: null,
   storeSubscription: null,
+  documentTemplate: 'classic',
+  documentAccent: null,
+  ratePrompt: { asked: 0, lastAskedAt: null },
+  tipsSeen: [],
 };
 
 export async function getSettings(db: Db): Promise<AppSettings> {
