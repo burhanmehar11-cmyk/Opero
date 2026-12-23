@@ -123,7 +123,8 @@ describe('ledger screens with the guide\'s reference transaction', () => {
     const db = await createTestDb();
     const ws = await createWorkspace(db, { name: 'Fieldwork Studio', currency: 'USD', locale: 'en-US', timezone: 'America/New_York' });
     const sarah = await createCustomer(db, ws.id, { name: 'Sarah Malik', company: 'Acme Studio' });
-    const today = '2026-12-02';
+    // Dated today so the invoice is never past due when the suite runs (it must read "Part paid").
+    const today = new Date().toISOString().slice(0, 10);
     const q = await docs.createDraft(db, ws, { type: 'quote', customerId: sarah.id, items: [{ description: 'Brand identity design', quantity_milli: 1000, unit_price_minor: 75000 }] }, { today });
     await docs.issueDocument(db, ws, q);
     const inv = await docs.convertQuoteToInvoice(db, ws, q, { today });
