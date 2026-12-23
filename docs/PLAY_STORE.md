@@ -13,7 +13,7 @@ _Prepared 2 Dec 2026. Verify current Play Console wording before submitting._
 | Field | Value |
 |---|---|
 | Package name | `app.operopro` (decided 2 Dec 2026) |
-| App name (≤30) | **Opero: Quotes & Invoices** |
+| App name (≤30) | **Opero: Invoice & Quote Maker** (suggested 23 Dec 2026; was “Opero: Quotes & Invoices”) |
 | Default language | English (United States) — add English (UK) later |
 | App or game / Free or paid | App · Free (Pro arrives later as an in-app subscription) |
 | Category | Business |
@@ -23,36 +23,53 @@ _Prepared 2 Dec 2026. Verify current Play Console wording before submitting._
 
 ## Store listing
 **Short description (≤80):**
-Say it, review it, done. Quotes, invoices and follow-up reminders — offline.
+Make quotes and invoices in one sentence. Send on WhatsApp. Get paid faster.
 
-**Full description (≤4000):**
+**Full description (≤4000):** _(updated 23 Dec 2026 for v7)_
 ```
-Opero is the calm business assistant for freelancers, consultants and solo service owners.
+Opero is the invoice and quote maker for freelancers, tradespeople, consultants and small service businesses. Say or type what you agreed with a client, check what Opero prepared, and send it from your own WhatsApp or email.
 
-Finish the quote and remember the follow-up before your next call. Type or say what you agreed — “Quote Sarah Malik USD 750 for brand identity design and remind me Friday at 10 AM to follow up” — and Opero prepares the customer, the quote and the reminder for you to review. Nothing is saved or sent until you confirm.
+ONE SENTENCE TO A READY QUOTE
+Type or say: “Quote Sarah Malik USD 750 for brand identity design and remind me Friday at 10 AM to follow up.” Opero drafts the quote, adds Sarah as a customer and sets the reminder. Nothing is saved until you review it and tap confirm.
 
 QUOTES & INVOICES THAT ADD UP
 • Line items, quantities, discounts and tax calculated to the cent
-• Issue numbered documents that can’t be changed by accident
-• Clean PDF quotes and invoices — share them from any app
+• Your logo and business details on every PDF
 • Turn an accepted quote into an invoice in one tap
+• Numbered documents that can’t be changed by accident once issued
+• Deposits, and recurring invoice drafts you check before sending
 
-KNOW WHO OWES YOU
-• Record payments as they arrive; balances update everywhere instantly
-• Outstanding totals per currency — different currencies are never mixed
-• Overdue invoices and polite payment-reminder drafts you send yourself
+SEE YOUR PROFIT BEFORE YOU QUOTE
+• Add your own cost to any line and see profit and margin on the quote
+• Your costs stay private: they never appear on the PDF or the message to your client
 
-FOLLOW-THROUGH, HANDLED
-• Tasks and reminders linked to the right customer and quote
-• A Today view that leads with your next commitment
+SEND IT YOUR WAY
+• Share the PDF and a ready message on WhatsApp, WhatsApp Business, Telegram, Gmail, Outlook, SMS or any app on your phone
+• Add your payment link and a QR code so clients can pay you the way you already get paid
+• Opero never sends anything by itself. You send it, and mark it sent when you have
+
+GET PAID FASTER
+• A Get paid list of overdue invoices and quotes waiting for an answer
+• Polite reminder messages, ready to send in one tap
+• Record payments as they arrive; balances update everywhere
+• Totals per currency, never mixed
+
+STAY ON TOP OF THE WORK
+• Tasks and reminders linked to the right customer and document
+• A Today view that shows what needs you next
 • Search across customers, notes, tasks and documents
+• Track expenses and see simple reports, with CSV export
 
-YOURS, ON YOUR DEVICE
-• No account needed and works offline
-• Your records stay on your phone; export a full backup any time
-• Opero never sends emails, collects payments or contacts your clients for you
+FREE BUSINESS TOOLS
+• Margin and markup, price for a target margin, hourly rate, break-even and tax calculators
+• A Job calculator that prices a job from your costs and the margin you want
 
-Opero helps you prepare and track documents. It doesn’t provide tax, legal or accounting advice.
+YOURS, ON YOUR PHONE
+• No account needed, and it works offline
+• Your records stay on your device; export a full backup any time
+• Light and dark mode
+
+Opero helps you prepare and track quotes and invoices. It does not provide tax, legal or accounting advice and does not process payments.
 ```
 
 **Graphics:**
