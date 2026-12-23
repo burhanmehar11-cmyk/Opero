@@ -36,12 +36,14 @@ const SITE = {
   annualPerMonth: 'US$6.67',
   free: { customers: 10, documents: 10, ai: 20 },
   proAi: 300,
-  // Set to true only once the Play listing below opens publicly (it returns 404 before launch).
-  // Switches every "Join the Android beta" button and the beta wording to Google Play.
-  playLive: process.env.OPERO_PLAY_LIVE ? process.env.OPERO_PLAY_LIVE === 'true' : false,
+  // Google Play state: 'off' (closed testing; listing returns 404), 'preregister' (listing public with a
+  // Pre-register button, app not installable yet) or 'live' (app installable). Set it to match Play Console.
+  play: process.env.OPERO_PLAY || 'off',
   playUrl: 'https://play.google.com/store/apps/details?id=app.operopro',
 };
-const live = SITE.playLive;
+if (!['off', 'preregister', 'live'].includes(SITE.play)) throw new Error(`SITE.play must be off, preregister or live, not ${SITE.play}`);
+const live = SITE.play === 'live';
+const prereg = SITE.play === 'preregister';
 
 /**
  * Paddle web checkout (scripts/site/paddle.json; env vars override for one-off builds).
@@ -281,7 +283,7 @@ const faqItems = [
   ['Can I add my logo and payment details?', 'Yes. Add your logo, address, tax ID, payment instructions and a payment link (Stripe, PayPal, Wise or your bank’s page) in Business settings. They appear on every PDF, with a QR code for the link.'],
   ['Which currencies and countries work?', 'Any ISO currency, including zero- and three-decimal ones, with dates in your business time zone. Amounts in different currencies are never added together. Opero does not give tax or legal advice.'],
   ['How much does it cost?', `${live ? 'Opero is free right now.' : 'Opero is free while it is in beta.'} After that, the Free plan stays free and Pro costs ${SITE.monthly} a month or ${SITE.annual} a year. Your records and exports are never locked, on any plan.`],
-  ['When can I download it?', live ? 'Opero is on Google Play now. An iPhone version is coming later.' : 'Opero is in testing on Android now and coming to Google Play and the App Store. Email us to join the Android beta.'],
+  ['When can I download it?', live ? 'Opero is on Google Play now. An iPhone version is coming later.' : prereg ? 'Opero is open for pre-registration on Google Play. Pre-register and Google Play will tell you when you can install it. An iPhone version is coming later.' : 'Opero is in testing on Android now and coming to Google Play and the App Store. Email us to join the Android beta.'],
 ];
 
 const faqBlock = (heading = 'Questions people ask first.') => `
@@ -299,7 +301,9 @@ const faqBlock = (heading = 'Questions people ask first.') => `
 const betaMail = `mailto:${SITE.supportEmail}?subject=${encodeURIComponent('Join the Opero Android beta')}&body=${encodeURIComponent('Hi, I’d like to try Opero. The Google account I use on my Android phone is: ')}`;
 const getButton = live
   ? `<a class="button primary" href="${SITE.playUrl}" rel="noopener">Get it on Google Play</a>`
-  : `<a class="button primary" href="${betaMail}">Join the Android beta</a>`;
+  : prereg
+    ? `<a class="button primary" href="${SITE.playUrl}" rel="noopener">Pre-register on Google Play</a>`
+    : `<a class="button primary" href="${betaMail}">Join the Android beta</a>`;
 
 // Real app screens (site/assets/screens/*-light|dark.webp, 780×1688). Captured from the Opero app's own
 // screens with example data — see docs/BRAND.md "Website screenshots" for how they're made.
@@ -451,7 +455,7 @@ const home = `
 <section class="band cta" id="get">
   <div class="wrap reveal">
     <h2>Your business, <span class="serif">handled.</span></h2>
-    <p class="lead" style="margin:0 auto 28px;max-width:34em">${live ? 'Download Opero for Android from Google Play. It works offline and needs no account.' : "Opero is in testing on Android. Send us the Google account you use on your phone and we'll add you to the beta."}</p>
+    <p class="lead" style="margin:0 auto 28px;max-width:34em">${live ? 'Download Opero for Android from Google Play. It works offline and needs no account.' : prereg ? 'Opero is coming to Google Play. Pre-register and Google Play will tell you as soon as you can install it.' : "Opero is in testing on Android. Send us the Google account you use on your phone and we'll add you to the beta."}</p>
     <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:16px;align-items:center">
       ${getButton}
       <span class="availability"><i></i> iPhone coming later</span>
