@@ -17,9 +17,10 @@ export function invoiceOverview(docs: DocumentListItem[], currency: string, toda
     const s = deriveState(d, today);
     out.count++;
     out.paid += s.paid;
+    // Same split as the Report: unpaid is open and not yet overdue.
     if (s.isOpen) {
-      out.unpaid += s.balance;
       if (s.isOverdue) out.overdue += s.balance;
+      else out.unpaid += s.balance;
     }
   }
   return out;

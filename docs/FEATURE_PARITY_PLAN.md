@@ -21,6 +21,22 @@ frame by frame (133 distinct screens). This plan lists every feature seen, what 
 
 Their Free plan (from the comparison table): basic templates, 3 invoices / 3 estimates / 3 quotes a month, 5 items, 3 shares or downloads, no advanced customisation.
 
+## Status (23 Dec 2026, branch `claude/determined-keller-9gtzvd`, not yet on `main`)
+Done (OTA, JS only): welcome flow and press effects; first-run setup → Upgrade (only when limits are on) → template carousel;
+24 templates in 6 styles (6 Free) + accent colours; live-preview **Customize** screen (template, colour, font size S/M/L,
+PAID stamp, signature, logo, language); signatures (draw, gallery, saved, client signature); PAID stamp; attachments (gallery);
+print; saved items (Free 20); saved terms and payment methods; PO number, shipping, unit of measure, discount per line;
+due-term chips; business website / tax-number name / licence; client shipping address and tax number; 8 PDF languages
+(en, de, es, fr, it, pt, nl, id — Pro) with a default in settings; Documents overview (period sheet, Paid/Unpaid/Overdue,
+filters incl. Partially paid and quote Expired, month headers); **Report** (period/client/item/currency filters, total with
+paid/unpaid/overdue %, bar/line trend, clients and items by revenue); local invoice due-date notifications (5/3/1 days
+before, due day, 1 day overdue); rate us (honest), feedback, invite a friend; Android press-back-again-to-exit.
+Deliberately different: Items stays in More and the editor (a 6th bottom slot next to Capture is too cramped).
+Needs build v8 (native): Take photo, Import from contacts, Send as image, Play in-app review.
+Needs founder approval: `ENFORCE_LIMITS`, lifetime product, referral rewards (server), app UI translation.
+Still to build (Invoice Manager): receipts, credit notes, custom fields, CSV import, customer ledger, suppliers/POs,
+inventory, POS, multiple businesses.
+
 ## Feature matrix
 
 ### Welcome, paywall and app feel

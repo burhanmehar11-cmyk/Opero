@@ -2,6 +2,18 @@
 
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/); versioning: SemVer.
 
+## [Unreleased] — 2026-12-23
+### Added
+- **Templates:** 24 invoice and quote designs in six styles (6 free), accent colours, and a **Customize** screen with a live preview of your document — template, colour, font size, PAID stamp, signature, logo and language.
+- **Signatures:** draw or pick from your gallery, save several, and let a client sign on your phone. Optional PAID stamp on fully paid invoices.
+- **Saved items** (price, unit, tax, private cost) added to a quote or invoice in one tap; **saved terms and payment methods**.
+- New fields: PO number, shipping, unit of measure and a discount on each line, due-date shortcuts, your website, tax-number name and licence, client shipping address and tax number. Photos can be attached to a document and print with it. Print from any issued document.
+- **Document languages:** the PDF in English, German, Spanish, French, Italian, Portuguese, Dutch or Indonesian, with a default for new documents.
+- **Overview on Documents:** Paid, Unpaid and Overdue for any period, filters for Partially paid and expired quotes, and month headers.
+- **Report:** total invoiced with paid / unpaid / overdue shares, a trend chart (bars or line), and your top clients and items — filter by period, client, item and currency.
+- **Invoice due reminders:** optional notifications for you 5, 3 or 1 day before an invoice is due, on the day and a day late. Customers are never contacted.
+- A short welcome, a first-run template picker, a new Upgrade screen, Rate Opero, Send feedback and Invite a friend. Android: press Back twice to leave the app.
+
 ## [Unreleased] — 2026-12-09
 ### Changed (website)
 - **operopro.app landing page:** real Opero screens (light and dark) replace the hand-drawn phones — in the hero and four feature cards; the separate screenshot tour is gone. Headings now use Bricolage Grotesque, the page sits on a soft tinted background with white cards, and the privacy section is a dark band.

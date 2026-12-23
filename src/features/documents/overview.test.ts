@@ -11,6 +11,6 @@ describe('invoice overview', () => {
       { ...base, id: 'd', status: 'draft' as const },
       { ...base, id: 'e', currency: 'EUR' },
     ];
-    expect(invoiceOverview(docs, 'USD', '2026-12-23')).toEqual({ paid: 242_000, unpaid: 334_000, overdue: 142_000, count: 3 });
+    expect(invoiceOverview(docs, 'USD', '2026-12-23')).toEqual({ paid: 242_000, unpaid: 192_000, overdue: 142_000, count: 3 });
   });
 });

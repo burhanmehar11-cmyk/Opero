@@ -95,6 +95,12 @@ Device checks pending: QR scanning from a printed PDF, WhatsApp/SMS hand-off, re
 - Optional Google/email account with encrypted cloud backup (v8), then two-phone sync. Plan and open questions: `docs/ACCOUNTS_SYNC_PLAN.md`. Not started; needs founder approvals listed there.
 - Foldable and tablet layouts in the same v8 build (D-046): centred column on medium screens, two panes on wide screens, real foldable screenshots for Play afterwards. Plan: `docs/LARGE_SCREENS_PLAN.md`. Not started.
 
+## InvoiceBase / Invoice Manager parity (23 Dec 2026, D-047)
+On branch `claude/determined-keller-9gtzvd`, not on `main` yet (merging starts an OTA). See docs/FEATURE_PARITY_PLAN.md
+for the done / v8 / approval / to-build lists. `npm run check`: 33 suites, 281 tests. Checked in a web export with sample
+data (Documents overview, Report, editor, Customize). Not tested on a device yet: invoice due notifications, Android
+back-to-exit, print, image picker.
+
 ## Website v3 (9 Dec 2026, D-044)
 - Google Play launch switch: `play` in `scripts/site/build-site.mjs` (or `OPERO_PLAY=off|preregister|live`): "preregister" turns the "Join the Android beta" buttons into "Pre-register on Google Play"; "live" makes them "Get it on Google Play" and drops the beta wording. Match it to Play Console; the Terms' "during the beta" line is legal text and changes separately.
 - Landing page uses **real app screens** (`site/assets/screens/*-light|dark.webp`, 780×1688, follow the site theme) in a slim phone frame: hero and 4 feature cards with cropped screens (the sideways tour was removed at the founder's request). How they're made: docs/BRAND.md → "Website screenshots".

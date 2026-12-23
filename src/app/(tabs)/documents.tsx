@@ -13,7 +13,7 @@ import { invoiceOverview } from '@/features/documents/overview';
 import { ALL_PERIODS, inRange, PERIOD_LABEL, periodRange, type PeriodKind } from '@/features/reports/repo';
 import { SelectPill } from '@/components/select-pill';
 import { formatLocalDate } from '@/lib/dates';
-import { formatCode } from '@/lib/money';
+import { formatAmount } from '@/lib/money';
 import { listDocuments, matchesFilter, type DocumentFilter, type DocumentType } from '@/features/documents/repo';
 import { useCreateDocument } from '@/hooks/use-create-document';
 import { useLiveQuery } from '@/hooks/use-live-query';
@@ -80,9 +80,9 @@ export default function Documents() {
       ) : null}
       {overview ? (
         <View style={styles.overview} accessibilityRole="summary">
-          <Stat label="Paid" value={formatCode(overview.paid, overviewCurrency!, ws.locale)} tone="success" onPress={() => setFilter('paid')} />
-          <Stat label="Unpaid" value={formatCode(overview.unpaid, overviewCurrency!, ws.locale)} tone="info" onPress={() => setFilter('open')} />
-          <Stat label="Overdue" value={formatCode(overview.overdue, overviewCurrency!, ws.locale)} tone="danger" onPress={() => setFilter('overdue')} />
+          <Stat label="Paid" value={formatAmount(overview.paid, overviewCurrency!, ws.locale)} currency={overviewCurrency!} tone="success" onPress={() => setFilter('paid')} />
+          <Stat label="Unpaid" value={formatAmount(overview.unpaid, overviewCurrency!, ws.locale)} currency={overviewCurrency!} tone="info" onPress={() => setFilter('open')} />
+          <Stat label="Overdue" value={formatAmount(overview.overdue, overviewCurrency!, ws.locale)} currency={overviewCurrency!} tone="danger" onPress={() => setFilter('overdue')} />
         </View>
       ) : null}
       {tab === 'quote' && all.length ? <SelectPill title="Period" value={period} options={ALL_PERIODS.map((p) => ({ value: p, label: PERIOD_LABEL[p] }))} onChange={setPeriod} /> : null}
@@ -118,13 +118,13 @@ export default function Documents() {
   );
 }
 
-function Stat({ label, value, tone, onPress }: { label: string; value: string; tone: 'success' | 'info' | 'danger'; onPress: () => void }) {
+function Stat({ label, value, currency, tone, onPress }: { label: string; value: string; currency: string; tone: 'success' | 'info' | 'danger'; onPress: () => void }) {
   const { colors } = useTheme();
   const soft = { success: colors.successSoft, info: colors.infoSoft, danger: colors.dangerSoft }[tone];
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label} ${value}. Show ${label.toLowerCase()} invoices`} onPress={onPress} style={({ pressed }) => [styles.stat, { backgroundColor: soft, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
-      <Text variant="caption" color="textMuted">{label}</Text>
-      <Text variant="subheading" color={tone} numberOfLines={1} adjustsFontSizeToFit tabular>{value}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label} ${currency} ${value}. Show ${label.toLowerCase()} invoices`} onPress={onPress} style={({ pressed }) => [styles.stat, { backgroundColor: soft, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
+      <Text variant="caption" color="textMuted">{label} · {currency}</Text>
+      <Text variant="subheading" color={tone} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} tabular>{value}</Text>
     </Pressable>
   );
 }

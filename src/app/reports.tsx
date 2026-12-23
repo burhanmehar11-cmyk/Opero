@@ -84,7 +84,7 @@ function ReportsScreen() {
   }, `Couldn't export`);
 
   const d = q.data;
-  const range = `${formatLocalDate(period.from, ws.locale, { day: 'numeric', month: 'short' })} – ${formatLocalDate(period.to, ws.locale, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  const range = kind === 'all' ? 'All time' : `${formatLocalDate(period.from, ws.locale, { day: 'numeric', month: 'short' })} – ${formatLocalDate(period.to, ws.locale, { day: 'numeric', month: 'short', year: 'numeric' })}`;
 
   return (
     <Screen onRefresh={q.refresh}>
@@ -159,7 +159,7 @@ function InvoiceDashboard({ r, locale, chartMode, setChartMode }: { r: Awaited<R
             <View style={[styles.mark, { backgroundColor: x.color }]} />
             <View style={{ flex: 1 }}>
               <Text variant="bodyStrong">{x.label}</Text>
-              <Text variant="caption" color="textMuted">{pct(x.s.amount)}% · {x.s.count} invoice{x.s.count === 1 ? '' : 's'}</Text>
+              <Text variant="caption" color="textMuted">{pct(x.s.amount)}% · {x.key === 'paid' ? `${x.s.count} fully paid` : `${x.s.count} invoice${x.s.count === 1 ? '' : 's'}`}</Text>
             </View>
             <Text variant="bodyStrong" tabular>{formatCode(x.s.amount, r.currency, locale)}</Text>
           </Pressable>

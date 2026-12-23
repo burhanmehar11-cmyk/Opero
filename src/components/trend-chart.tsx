@@ -54,7 +54,7 @@ export function TrendChart({ buckets, step, currency, locale, mode }: { buckets:
   return (
     <View style={{ gap: space.sm }}>
       <Text variant="caption" color="textMuted" accessibilityLiveRegion="polite">
-        {sel ? `${bucketLabel(sel, step, locale)} · ${formatCode(sel.amount, currency, locale)} · ${sel.count} invoice${sel.count === 1 ? '' : 's'}` : empty ? 'No invoices in this period' : 'Tap a bar to see its amount'}
+        {sel ? `${bucketLabel(sel, step, locale)} · ${formatCode(sel.amount, currency, locale)} · ${sel.count} invoice${sel.count === 1 ? '' : 's'}` : empty ? 'No invoices in this period' : mode === 'bar' ? 'Tap a bar to see its amount' : 'Tap the chart to read a point'}
       </Text>
       <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: H + 18 }}>
         {width > 0 ? (
