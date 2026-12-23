@@ -47,6 +47,7 @@ export const PLAN_COMPARISON: { label: string; free: string | boolean; pro: stri
   { label: 'Signature from a photo, client signature', free: false, pro: true },
   { label: 'Saved items and services', free: '20', pro: 'Unlimited' },
   { label: 'Photo attachments and custom fields', free: false, pro: true },
+  { label: 'Document languages', free: 'English', pro: '8 languages' },
   { label: 'Payment link and QR on invoices', free: false, pro: true },
   { label: 'Deposits and recurring drafts', free: false, pro: true },
   { label: 'Expenses, profit and CSV reports', free: false, pro: true },
@@ -61,7 +62,7 @@ export type PlanId = keyof typeof PLANS;
  * Locks apply to starting something new — records you already have (issued documents with
  * a payment link or deposit, running repeat schedules, saved expenses) always stay usable.
  */
-export type ProFeature = 'payment_link' | 'deposits' | 'recurring' | 'chase' | 'expenses' | 'reports' | 'templates' | 'signature_photo' | 'client_signature' | 'attachments' | 'custom_fields' | 'catalog';
+export type ProFeature = 'payment_link' | 'deposits' | 'recurring' | 'chase' | 'expenses' | 'reports' | 'templates' | 'signature_photo' | 'client_signature' | 'attachments' | 'custom_fields' | 'catalog' | 'languages';
 
 export const PRO_FEATURES: Record<ProFeature, { title: string; message: string }> = {
   payment_link: { title: 'Payment links and QR codes', message: 'Print your Stripe, PayPal or bank payment link with a QR code on every invoice, so customers pay in one tap.' },
@@ -74,6 +75,7 @@ export const PRO_FEATURES: Record<ProFeature, { title: string; message: string }
   signature_photo: { title: 'Signature from a photo', message: 'Use a photo of your signature or company stamp, and keep several saved signatures.' },
   client_signature: { title: 'Client signature', message: 'Let your client sign the quote or invoice on your phone. Their signature prints on the PDF.' },
   attachments: { title: 'Photo attachments', message: 'Add photos of the work, receipts or plans to a quote or invoice. They print after the totals.' },
+  languages: { title: 'Documents in other languages', message: 'Print invoice and quote labels in German, Spanish, French, Italian, Portuguese, Dutch or Indonesian.' },
   custom_fields: { title: 'Custom fields', message: 'Add your own fields such as PO number, vehicle or project code. They print with the document details.' },
   catalog: { title: 'Unlimited saved items', message: 'Free keeps up to 20 saved items and services. Pro keeps as many as you need.' },
 };

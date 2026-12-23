@@ -28,6 +28,10 @@ export interface Workspace {
   payment_link: string | null;
   document_footer: string | null;
   logo_uri: string | null;
+  website: string | null;
+  /** How the tax number is named on documents ("VAT", "GSTIN", "NTN"…). Never a rate. */
+  tax_label: string | null;
+  license_number: string | null;
   is_demo: number;
   created_at: string;
   updated_at: string;
@@ -64,6 +68,9 @@ export const workspaceInputSchema = z.object({
   payment_link: optionalHttpsUrl,
   document_footer: text(),
   logo_uri: text(),
+  website: text(),
+  tax_label: text(),
+  license_number: text(),
   is_demo: z.boolean().optional(),
 });
 
@@ -101,7 +108,7 @@ export async function createWorkspace(db: Db, input: WorkspaceInput): Promise<Wo
 const UPDATABLE = [
   'name', 'business_type', 'owner_name', 'currency', 'locale', 'timezone', 'email', 'phone', 'address',
   'tax_id', 'default_tax_rate_bp', 'payment_terms_days', 'quote_validity_days', 'payment_instructions',
-  'payment_link', 'document_footer', 'logo_uri',
+  'payment_link', 'document_footer', 'logo_uri', 'website', 'tax_label', 'license_number',
 ] as const;
 
 /**

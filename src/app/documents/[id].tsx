@@ -12,7 +12,7 @@ import { haptic } from '@/lib/haptics';
 import { HeaderAction, HeroCard, LedgerRow, Rule, SectionTitle, SummaryRow, TextLink } from '@/components/ledger';
 import { SelectField } from '@/components/option-sheet';
 import { Screen } from '@/components/screen';
-import { Segmented } from '@/components/segmented';
+import { FilterChips, Segmented } from '@/components/segmented';
 import { Banner, EmptyState, LoadingState } from '@/components/states';
 import { StatusPill } from '@/components/status-pill';
 import { Text } from '@/components/text';
@@ -23,8 +23,12 @@ import { checkLimit, getUsage } from '@/features/billing/plans';
 import { listCustomers } from '@/features/customers/repo';
 import { pdfExtras, previewPdf, sharePdf } from '@/features/documents/pdf';
 import { documentProfit } from '@/features/documents/profit';
+import { LANGUAGE_NAMES } from '@/features/documents/pdf-labels';
 import { useProFeature } from '@/features/billing/use-pro-feature';
 import {
+  calcLine,
+  DOCUMENT_LANGUAGES,
+  updateDocumentLook,
   businessSnapshot,
   convertQuoteToInvoice,
   deleteDraft,
@@ -46,7 +50,7 @@ import { useAction } from '@/hooks/use-action';
 import { useLiveQuery } from '@/hooks/use-live-query';
 import { useToday } from '@/hooks/use-today';
 import { confirm } from '@/lib/confirm';
-import { formatLocalDate } from '@/lib/dates';
+import { addDaysLocal, daysBetweenLocal, formatLocalDate } from '@/lib/dates';
 import { currencyOptions } from '@/lib/locale';
 import { isHttpsUrl } from '@/lib/validation';
 import { calculateTotals, depositAmount, formatAmount, formatCode, formatQuantity, formatRateBp, lineAmount, minorToMajorString, parseMoneyInput, parseRateInput, type DiscountType } from '@/lib/money';
@@ -83,6 +87,17 @@ function DraftEditor({ doc, today }: { doc: DocumentDetail; today: string }) {
   const [title, setTitle] = useState(doc.title ?? '');
   const [notes, setNotes] = useState(doc.notes ?? '');
   const [instructions, setInstructions] = useState(doc.payment_instructions ?? '');
+  const [poNumber, setPoNumber] = useState(doc.po_number ?? '');
+  const [shippingText, setShippingText] = useState(doc.shipping_minor ? minorToMajorString(doc.shipping_minor, doc.currency) : '');
+  const [showShipping, setShowShipping] = useState(doc.shipping_minor > 0);
+  // Saved terms / payment details picked on another screen arrive through the document.
+  const [seen, setSeen] = useState({ notes: doc.notes, pay: doc.payment_instructions });
+  if (seen.notes !== doc.notes || seen.pay !== doc.payment_instructions) {
+    setSeen({ notes: doc.notes, pay: doc.payment_instructions });
+    setNotes(doc.notes ?? '');
+    setInstructions(doc.payment_instructions ?? '');
+  }
+  const langPro = useProFeature('languages');
   const [discountText, setDiscountText] = useState(
     doc.discount_type === 'percent' ? formatRateBp(doc.discount_value).replace('%', '') : doc.discount_type === 'amount' ? minorToMajorString(doc.discount_value, doc.currency) : '',
   );
@@ -93,7 +108,7 @@ function DraftEditor({ doc, today }: { doc: DocumentDetail; today: string }) {
   const [depositText, setDepositText] = useState(
     doc.deposit_type === 'percent' ? formatRateBp(doc.deposit_value).replace('%', '') : doc.deposit_type === 'amount' ? minorToMajorString(doc.deposit_value, doc.currency) : '',
   );
-  const [errors, setErrors] = useState<{ customer?: string; items?: string; discount?: string; deposit?: string; payLink?: string }>({});
+  const [errors, setErrors] = useState<{ customer?: string; items?: string; discount?: string; deposit?: string; payLink?: string; shipping?: string }>({});
 
   const [patch] = useAction((p: Parameters<typeof updateDraft>[3]) => updateDraft(db, ws.id, doc.id, p));
   const currencies = useMemo(() => currencyOptions(doc.currency), [doc.currency]);
@@ -101,9 +116,10 @@ function DraftEditor({ doc, today }: { doc: DocumentDetail; today: string }) {
   const customer = customers.data?.find((c) => c.id === doc.customer_id);
   const noun = typeLabel(doc.type);
   const totals = calculateTotals({
-    lines: doc.items.map((i) => ({ quantityMilli: i.quantity_milli, unitPriceMinor: i.unit_price_minor, taxRateBp: i.tax_rate_bp })),
+    lines: doc.items.map(calcLine),
     discountType: doc.discount_type,
     discountValue: doc.discount_value,
+    shippingMinor: doc.shipping_minor,
   });
   const amt = (m: number) => formatAmount(m, doc.currency, ws.locale);
   const profit = documentProfit(doc.items, totals.discount);
@@ -132,6 +148,15 @@ function DraftEditor({ doc, today }: { doc: DocumentDetail; today: string }) {
     return patch({ payment_link: v });
   };
   const deposit = depositAmount(totals.total, doc.deposit_type, doc.deposit_value);
+  const saveShipping = (text: string) => {
+    setErrors((e) => ({ ...e, shipping: undefined }));
+    const v = text.trim() ? parseMoneyInput(text, doc.currency) : 0;
+    if (v === null || v < 0) return setErrors((e) => ({ ...e, shipping: 'Enter a valid amount' }));
+    if (v === doc.shipping_minor) return;
+    return patch({ shipping_minor: v });
+  };
+  const dueIn = (days: number) => patch({ due_date: addDaysLocal(doc.issue_date, days) });
+  const dueDays = doc.due_date ? daysBetweenLocal(doc.issue_date, doc.due_date) : null;
 
   const changeCurrency = async (next: string) => {
     if (next === doc.currency) return;
@@ -215,15 +240,16 @@ function DraftEditor({ doc, today }: { doc: DocumentDetail; today: string }) {
             <Pressable
               key={it.id}
               accessibilityRole="button"
-              accessibilityLabel={`${it.description}, ${formatQuantity(it.quantity_milli)} at ${formatCode(it.unit_price_minor, doc.currency, ws.locale)}, ${amt(lineAmount(it.quantity_milli, it.unit_price_minor))}. Edit`}
+              accessibilityLabel={`${it.description}, ${formatQuantity(it.quantity_milli)}${it.unit ? ` ${it.unit}` : ''} at ${formatCode(it.unit_price_minor, doc.currency, ws.locale)}, ${amt(totals.lineAmounts[i] ?? 0)}. Edit`}
               onPress={() => router.push({ pathname: '/documents/item', params: { documentId: doc.id, itemId: it.id } })}
               style={({ pressed }) => [styles.item, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }, pressed && { opacity: 0.6 }]}
             >
               <View style={{ flex: 1, gap: 2 }}>
                 <Text variant="bodyStrong" numberOfLines={3}>{it.description}</Text>
-                <Text variant="callout" color="textMuted" tabular>{formatQuantity(it.quantity_milli)} × {formatCode(it.unit_price_minor, doc.currency, ws.locale)}{it.tax_rate_bp ? ` · tax ${formatRateBp(it.tax_rate_bp)}` : ''}</Text>
+                <Text variant="callout" color="textMuted" tabular>{formatQuantity(it.quantity_milli)}{it.unit ? ` ${it.unit}` : ''} × {formatCode(it.unit_price_minor, doc.currency, ws.locale)}{it.tax_rate_bp ? ` · tax ${formatRateBp(it.tax_rate_bp)}` : ''}</Text>
+                {totals.lineDiscounts[i] ? <Text variant="caption" color="success">Discount −{amt(totals.lineDiscounts[i]!)}{it.discount_type === 'percent' ? ` (${formatRateBp(it.discount_value)})` : ''}</Text> : null}
               </View>
-              <Text variant="bodyStrong" tabular>{amt(lineAmount(it.quantity_milli, it.unit_price_minor))}</Text>
+              <Text variant="bodyStrong" tabular>{amt(totals.lineAmounts[i] ?? 0)}</Text>
             </Pressable>
           ))}
           {!doc.items.length ? <Text variant="callout" color={errors.items ? 'danger' : 'textMuted'} style={styles.item}>{errors.items ?? 'No line items yet.'}</Text> : null}
@@ -239,6 +265,11 @@ function DraftEditor({ doc, today }: { doc: DocumentDetail; today: string }) {
         <SummaryRow label="Subtotal" value={amt(totals.subtotal)} />
         <SummaryRow label={doc.discount_type === 'percent' && doc.discount_value ? `Discount (${formatRateBp(doc.discount_value)})` : 'Discount'} value={totals.discount ? `−${amt(totals.discount)}` : amt(0)} />
         <SummaryRow label="Tax" value={amt(totals.tax)} hint={totals.tax ? undefined : 'Set a tax rate on a line item if it applies'} />
+        {showShipping ? (
+          <TextField label={`Shipping · ${doc.currency}`} value={shippingText} onChangeText={setShippingText} onBlur={() => saveShipping(shippingText)} keyboardType="decimal-pad" error={errors.shipping} hint="Delivery or other charge, added after tax" />
+        ) : (
+          <TextLink label="+ Add shipping" onPress={() => setShowShipping(true)} />
+        )}
         <Rule />
         <SummaryRow label="Total" value={formatCode(totals.total, doc.currency, ws.locale)} strong />
         {showDiscount ? (
@@ -269,14 +300,35 @@ function DraftEditor({ doc, today }: { doc: DocumentDetail; today: string }) {
       </View>
 
       <DateField label={doc.type === 'invoice' ? 'Due date' : 'Valid until'} optional value={doc.due_date} onChange={(v) => patch({ due_date: v })} timezone={ws.timezone} locale={ws.locale} />
+      <FilterChips
+        value={dueDays === null ? 'none' : String(dueDays)}
+        onChange={(v) => (v === 'none' ? patch({ due_date: null }) : dueIn(Number(v)))}
+        options={[
+          ...(doc.type === 'invoice' ? [{ value: '0', label: 'On receipt' }] : []),
+          { value: '7', label: '7 days' }, { value: '14', label: '14 days' }, { value: '30', label: '30 days' }, { value: '60', label: '60 days' },
+          { value: 'none', label: doc.type === 'invoice' ? 'No due date' : 'No expiry' },
+        ]}
+      />
       <DateField label="Issue date" value={doc.issue_date} onChange={(v) => v && patch({ issue_date: v })} timezone={ws.timezone} locale={ws.locale} />
       <SelectField label="Currency" value={doc.currency} options={currencies} onChange={changeCurrency} searchable />
       <TextField label="Title" optional value={title} onChangeText={setTitle} onBlur={() => title !== (doc.title ?? '') && patch({ title })} placeholder="e.g. Brand identity design" />
+      <TextField label="PO number" optional value={poNumber} onChangeText={setPoNumber} onBlur={() => poNumber !== (doc.po_number ?? '') && patch({ po_number: poNumber })} autoCapitalize="characters" placeholder="Your customer’s order reference" />
+      {langPro.allowed || doc.language ? (
+        <SelectField label="Document language" value={doc.language ?? 'en'} options={DOCUMENT_LANGUAGES.map((l) => ({ value: l, label: LANGUAGE_NAMES[l] }))} onChange={(v) => updateDocumentLook(db, ws.id, doc.id, { language: v === 'en' ? null : v })} hint="Labels such as “Invoice”, “Total” and “Due date”. Your own text is printed as you wrote it." />
+      ) : (
+        <ProLockedRow feature="languages" />
+      )}
       {doc.type === 'invoice' ? (
-        <TextField label="Payment instructions" optional value={instructions} onChangeText={setInstructions} onBlur={() => instructions !== (doc.payment_instructions ?? '') && patch({ payment_instructions: instructions })} multiline placeholder="Bank details or how to pay" />
+        <View>
+          <TextField label="Payment instructions" optional value={instructions} onChangeText={setInstructions} onBlur={() => instructions !== (doc.payment_instructions ?? '') && patch({ payment_instructions: instructions })} multiline placeholder="Bank details or how to pay" />
+          <TextLink label="Choose a saved payment method" onPress={() => router.push({ pathname: '/texts', params: { kind: 'payment', documentId: doc.id } })} />
+        </View>
       ) : null}
       {!linkPro.allowed && !doc.payment_link ? <ProLockedRow feature="payment_link" /> : <TextField label="Payment link" optional value={payLink} onChangeText={setPayLink} onBlur={savePayLink} keyboardType="url" autoCapitalize="none" autoCorrect={false} error={errors.payLink} placeholder="https://…" hint={doc.type === 'invoice' ? 'Printed with a QR code so the customer can pay online.' : 'Printed when a deposit is requested.'} />}
-      <TextField label="Terms & notes" optional value={notes} onChangeText={setNotes} onBlur={() => notes !== (doc.notes ?? '') && patch({ notes })} multiline placeholder="e.g. Payment within 14 days. Shown on the document" />
+      <View>
+        <TextField label="Terms & notes" optional value={notes} onChangeText={setNotes} onBlur={() => notes !== (doc.notes ?? '') && patch({ notes })} multiline placeholder="e.g. Payment within 14 days. Shown on the document" />
+        <TextLink label="Choose saved terms" onPress={() => router.push({ pathname: '/texts', params: { kind: 'terms', documentId: doc.id } })} />
+      </View>
       <DocumentExtras doc={doc} />
       <Button title="Delete draft" variant="link" fullWidth onPress={remove} />
     </Screen>

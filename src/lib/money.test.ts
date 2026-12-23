@@ -143,3 +143,28 @@ describe('formatRateBp', () => {
     expect(formatRateBp(-4444)).toBe('−44.44%');
   });
 });
+
+describe('line discounts and shipping', () => {
+  it('discounts each line before the document discount and tax, and adds untaxed shipping', () => {
+    const t = calculateTotals({
+      lines: [
+        { quantityMilli: 2000, unitPriceMinor: 10_000, taxRateBp: 1000, discountType: 'percent', discountValue: 1000 }, // 200 − 20 = 180
+        { quantityMilli: 1000, unitPriceMinor: 5_000, taxRateBp: 0, discountType: 'amount', discountValue: 9_999 }, // capped at 50
+      ],
+      discountType: 'none',
+      discountValue: 0,
+      shippingMinor: 1_500,
+    });
+    expect(t.lineDiscounts).toEqual([2_000, 5_000]);
+    expect(t.lineAmounts).toEqual([18_000, 0]);
+    expect(t.subtotal).toBe(18_000);
+    expect(t.tax).toBe(1_800);
+    expect(t.shipping).toBe(1_500);
+    expect(t.total).toBe(18_000 + 1_800 + 1_500);
+  });
+
+  it('leaves old documents unchanged', () => {
+    const t = calculateTotals({ lines: [{ quantityMilli: 1000, unitPriceMinor: 1_000, taxRateBp: 0 }], discountType: 'none', discountValue: 0 });
+    expect(t).toMatchObject({ lineDiscounts: [0], shipping: 0, total: 1_000 });
+  });
+});

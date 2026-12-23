@@ -1,16 +1,5 @@
-import { inPeriod, invoiceOverview } from './overview';
+import { invoiceOverview } from './overview';
 import { sampleDocument } from './sample-document';
-
-describe('periods', () => {
-  it('handles month and year edges', () => {
-    expect(inPeriod('2026-12-01', 'this_month', '2026-12-23')).toBe(true);
-    expect(inPeriod('2026-11-30', 'last_month', '2026-12-23')).toBe(true);
-    expect(inPeriod('2025-12-15', 'last_month', '2026-01-05')).toBe(true);
-    expect(inPeriod('2026-01-01', 'this_year', '2026-12-23')).toBe(true);
-    expect(inPeriod('2025-06-01', 'last_year', '2026-12-23')).toBe(true);
-    expect(inPeriod('2025-06-01', 'this_year', '2026-12-23')).toBe(false);
-  });
-});
 
 describe('invoice overview', () => {
   it('sums paid, unpaid and overdue in one currency', () => {

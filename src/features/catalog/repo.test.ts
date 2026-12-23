@@ -1,3 +1,4 @@
+import { addItem, createDraft, getDocument } from '@/features/documents/repo';
 import { makeWorkspace } from '@/test/fixtures';
 import { createTestDb } from '@/test/node-db';
 
@@ -21,7 +22,19 @@ describe('saved items', () => {
     const ws = await makeWorkspace(db);
     await saveCatalogItem(db, ws.id, { name: 'Logo design', currency: 'USD', unit_price_minor: 45_000, cost_minor: 9_000 });
     const [item] = await listCatalog(db, ws.id);
-    expect(lineFromCatalog(item!, 'USD')).toMatchObject({ unit_price_minor: 45_000, cost_minor: 9_000, priced: true });
-    expect(lineFromCatalog(item!, 'EUR')).toMatchObject({ unit_price_minor: 0, cost_minor: null, priced: false });
+    expect(lineFromCatalog(item!, 'USD')).toMatchObject({ line: { unit_price_minor: 45_000, cost_minor: 9_000 }, priced: true });
+    expect(lineFromCatalog(item!, 'EUR')).toMatchObject({ line: { unit_price_minor: 0, cost_minor: null }, priced: false });
+  });
+
+  it('adds a saved item to a draft as a line', async () => {
+    const db = await createTestDb();
+    const ws = await makeWorkspace(db);
+    await saveCatalogItem(db, ws.id, { name: 'Hosting', unit: 'month', currency: 'USD', unit_price_minor: 2_000 });
+    const [item] = await listCatalog(db, ws.id);
+    const doc = await createDraft(db, ws, { type: 'invoice', currency: 'USD' }, { today: '2026-12-01' });
+    const id = await addItem(db, ws.id, doc, lineFromCatalog(item!, 'USD').line);
+    const d = await getDocument(db, doc);
+    expect(d!.items.find((i) => i.id === id)).toMatchObject({ description: 'Hosting', unit: 'month', unit_price_minor: 2_000 });
+    expect(d!.total_minor).toBe(2_000);
   });
 });

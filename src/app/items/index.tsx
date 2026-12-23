@@ -35,11 +35,11 @@ export default function Items() {
   const add = () => (full ? pro.upgrade() : router.push('/items/edit'));
   const [pick] = useAction(async (item: CatalogItem) => {
     if (!documentId) return router.push({ pathname: '/items/edit', params: { id: item.id } });
-    const line = lineFromCatalog(item, currency ?? ws.currency);
+    const { line, priced } = lineFromCatalog(item, currency ?? ws.currency);
     const lineId = await addItem(db, ws.id, documentId, line, ws.default_tax_rate_bp);
     haptic('success');
     // A different currency has no price to copy: ask for it rather than guess.
-    if (!line.priced) router.replace({ pathname: '/documents/item', params: { documentId, itemId: lineId } });
+    if (!priced) router.replace({ pathname: '/documents/item', params: { documentId, itemId: lineId } });
     else router.back();
   });
 

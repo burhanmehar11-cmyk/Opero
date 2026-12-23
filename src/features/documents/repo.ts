@@ -8,7 +8,7 @@ import type { Workspace } from '@/features/workspace/repo';
 import { addDaysLocal, isValidLocalDate, nowIso, toLocalDate, type LocalDate } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
 import { newId } from '@/lib/ids';
-import { calculateTotals, depositAmount, formatMoney, isCurrencyCode, type DiscountType } from '@/lib/money';
+import { calculateTotals, depositAmount, formatMoney, isCurrencyCode, type CalcLine, type DiscountType } from '@/lib/money';
 import { optionalHttpsUrl, optionalText, parseInput } from '@/lib/validation';
 import { parseStrokes } from '@/features/signatures/art';
 import { isHexColor } from '@/theme/document-colors';
@@ -70,7 +70,16 @@ export interface DocumentRow {
   private_note: string | null;
   /** JSON array of {label, value}, printed on the PDF. */
   custom_fields: string | null;
+  po_number: string | null;
+  /** Untaxed shipping / delivery charge (minor units). */
+  shipping_minor: number;
+  /** PDF label language; null = English. */
+  language: DocumentLanguage | null;
+  font_size: 's' | 'm' | 'l';
 }
+
+export const DOCUMENT_LANGUAGES = ['en', 'de', 'es', 'fr', 'it', 'pt', 'nl', 'id'] as const;
+export type DocumentLanguage = (typeof DOCUMENT_LANGUAGES)[number];
 
 export interface DocumentItem {
   id: string;
@@ -83,6 +92,9 @@ export interface DocumentItem {
   tax_rate_bp: number;
   /** What one unit costs you (private). Null when not entered. */
   cost_minor: number | null;
+  unit: string | null;
+  discount_type: DiscountType;
+  discount_value: number;
   created_at: string;
   updated_at: string;
 }
@@ -111,6 +123,9 @@ export interface BusinessSnapshot {
   tax_id: string | null;
   logo_uri: string | null;
   footer: string | null;
+  website?: string | null;
+  tax_label?: string | null;
+  license_number?: string | null;
 }
 
 export interface CustomerSnapshot {
@@ -119,6 +134,8 @@ export interface CustomerSnapshot {
   email: string | null;
   phone: string | null;
   address: string | null;
+  shipping_address?: string | null;
+  tax_id?: string | null;
 }
 
 export interface DocumentListItem extends DocumentRow {
@@ -187,7 +204,7 @@ const LIST_SELECT = `
     COALESCE((SELECT SUM(CASE p.kind WHEN 'reversal' THEN -p.amount_minor ELSE p.amount_minor END) FROM payment_records p WHERE p.document_id = d.id), 0) AS paid_minor
   FROM documents d LEFT JOIN customers c ON c.id = d.customer_id`;
 
-export type DocumentFilter = 'all' | 'draft' | 'open' | 'overdue' | 'paid' | 'accepted' | 'closed';
+export type DocumentFilter = 'all' | 'draft' | 'open' | 'overdue' | 'paid' | 'accepted' | 'closed' | 'partial';
 
 export function matchesFilter(d: DocumentListItem, filter: DocumentFilter, today: LocalDate): boolean {
   const s = deriveState(d, today);
@@ -197,6 +214,7 @@ export function matchesFilter(d: DocumentListItem, filter: DocumentFilter, today
     case 'open': return d.type === 'invoice' ? s.isOpen : (d.status === 'issued' || d.status === 'sent') && !s.isExpired;
     case 'overdue': return s.isOverdue;
     case 'paid': return s.displayStatus === 'paid';
+    case 'partial': return s.displayStatus === 'partially_paid';
     case 'accepted': return d.status === 'accepted';
     case 'closed': return ['void', 'declined', 'paid', 'expired', 'accepted'].includes(s.displayStatus);
   }
@@ -252,15 +270,29 @@ async function requireDraft(db: Db, workspaceId: string, id: string): Promise<Do
   return d;
 }
 
+/** A stored line as input for a new draft (duplicate, convert, recurring). */
+export function lineInput(i: DocumentItem): ItemInput {
+  return {
+    description: i.description, quantity_milli: i.quantity_milli, unit_price_minor: i.unit_price_minor, tax_rate_bp: i.tax_rate_bp,
+    cost_minor: i.cost_minor, unit: i.unit, discount_type: i.discount_type, discount_value: i.discount_value,
+  };
+}
+
+/** A stored line as the totals maths sees it. */
+export function calcLine(i: Pick<DocumentItem, 'quantity_milli' | 'unit_price_minor' | 'tax_rate_bp' | 'discount_type' | 'discount_value'>): CalcLine {
+  return { quantityMilli: i.quantity_milli, unitPriceMinor: i.unit_price_minor, taxRateBp: i.tax_rate_bp, discountType: i.discount_type ?? 'none', discountValue: i.discount_value ?? 0 };
+}
+
 /** Recomputes cached totals from items. Only ever called for drafts. */
 async function recalc(db: Db, id: string): Promise<void> {
   const d = await db.get<DocumentRow>('SELECT * FROM documents WHERE id = ?', [id]);
   if (!d) return;
   const items = await db.all<DocumentItem>('SELECT * FROM document_items WHERE document_id = ?', [id]);
   const t = calculateTotals({
-    lines: items.map((i) => ({ quantityMilli: i.quantity_milli, unitPriceMinor: i.unit_price_minor, taxRateBp: i.tax_rate_bp })),
+    lines: items.map(calcLine),
     discountType: d.discount_type,
     discountValue: d.discount_value,
+    shippingMinor: d.shipping_minor,
   });
   await db.run(
     'UPDATE documents SET subtotal_minor = ?, discount_minor = ?, tax_minor = ?, total_minor = ?, deposit_minor = ?, updated_at = ? WHERE id = ?',
@@ -280,8 +312,13 @@ export const itemInputSchema = z
     tax_rate_bp: z.number().int().min(0).max(10000).optional(),
     /** Your cost per unit; private, never printed. Null/omitted = not entered. */
     cost_minor: z.number().int().min(0, 'Cost cannot be negative').max(1_000_000_000_000).nullable().optional(),
+    unit: optionalText(20),
+    discount_type: z.enum(['none', 'percent', 'amount']).optional(),
+    /** Basis points for percent, minor units for amount. */
+    discount_value: z.number().int().min(0).max(1_000_000_000_000).optional(),
   })
-  .strict();
+  .strict()
+  .refine((v) => v.discount_type !== 'percent' || (v.discount_value ?? 0) <= 10000, { message: 'Discount cannot exceed 100%', path: ['discount_value'] });
 export type ItemInput = z.input<typeof itemInputSchema>;
 
 export interface CreateDraftInput {
@@ -316,9 +353,9 @@ export async function createDraft(db: Db, ws: Workspace, input: CreateDraftInput
     let pos = 0;
     for (const it of items) {
       await tx.run(
-        `INSERT INTO document_items (id, workspace_id, document_id, position, description, quantity_milli, unit_price_minor, tax_rate_bp, cost_minor, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [newId(), ws.id, id, pos++, it.description, it.quantity_milli, it.unit_price_minor, it.tax_rate_bp ?? ws.default_tax_rate_bp, it.cost_minor ?? null, now, now],
+        `INSERT INTO document_items (id, workspace_id, document_id, position, description, quantity_milli, unit_price_minor, tax_rate_bp, cost_minor, unit, discount_type, discount_value, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [newId(), ws.id, id, pos++, it.description, it.quantity_milli, it.unit_price_minor, it.tax_rate_bp ?? ws.default_tax_rate_bp, it.cost_minor ?? null, it.unit ?? null, it.discount_type ?? 'none', it.discount_type && it.discount_type !== 'none' ? it.discount_value ?? 0 : 0, now, now],
       );
     }
     await recalc(tx, id);
@@ -345,6 +382,8 @@ export const draftPatchSchema = z
     payment_link: optionalHttpsUrl,
     deposit_type: z.enum(['none', 'percent', 'amount']).optional(),
     deposit_value: z.number().int().min(0).optional(),
+    po_number: optionalText(60),
+    shipping_minor: z.number().int().min(0, 'Shipping cannot be negative').max(1_000_000_000_000).optional(),
   })
   .strict();
 export type DraftPatch = z.input<typeof draftPatchSchema>;
@@ -363,10 +402,10 @@ export async function updateDraft(db: Db, workspaceId: string, id: string, patch
     if (next.due_date && next.due_date < next.issue_date) throw new AppError('validation', 'Due date cannot be before the issue date');
     await tx.run(
       `UPDATE documents SET customer_id = ?, currency = ?, title = ?, issue_date = ?, due_date = ?, discount_type = ?, discount_value = ?,
-         notes = ?, payment_instructions = ?, payment_link = ?, deposit_type = ?, deposit_value = ?, updated_at = ? WHERE id = ?`,
+         notes = ?, payment_instructions = ?, payment_link = ?, deposit_type = ?, deposit_value = ?, po_number = ?, shipping_minor = ?, updated_at = ? WHERE id = ?`,
       [next.customer_id, next.currency, next.title, next.issue_date, next.due_date, next.discount_type,
         next.discount_type === 'none' ? 0 : next.discount_value, next.notes, next.payment_instructions, next.payment_link,
-        next.deposit_type, next.deposit_type === 'none' ? 0 : next.deposit_value, nowIso(), id],
+        next.deposit_type, next.deposit_type === 'none' ? 0 : next.deposit_value, next.po_number, next.shipping_minor, nowIso(), id],
     );
     await recalc(tx, id);
   });
@@ -381,9 +420,9 @@ export async function addItem(db: Db, workspaceId: string, documentId: string, i
     const max = await tx.get<{ m: number | null }>('SELECT MAX(position) AS m FROM document_items WHERE document_id = ?', [documentId]);
     const now = nowIso();
     await tx.run(
-      `INSERT INTO document_items (id, workspace_id, document_id, position, description, quantity_milli, unit_price_minor, tax_rate_bp, cost_minor, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, workspaceId, documentId, (max?.m ?? -1) + 1, v.description, v.quantity_milli, v.unit_price_minor, v.tax_rate_bp ?? defaultTaxBp, v.cost_minor ?? null, now, now],
+      `INSERT INTO document_items (id, workspace_id, document_id, position, description, quantity_milli, unit_price_minor, tax_rate_bp, cost_minor, unit, discount_type, discount_value, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, workspaceId, documentId, (max?.m ?? -1) + 1, v.description, v.quantity_milli, v.unit_price_minor, v.tax_rate_bp ?? defaultTaxBp, v.cost_minor ?? null, v.unit ?? null, v.discount_type ?? 'none', v.discount_type && v.discount_type !== 'none' ? v.discount_value ?? 0 : 0, now, now],
     );
     await recalc(tx, documentId);
   });
@@ -398,8 +437,10 @@ export async function updateItem(db: Db, workspaceId: string, itemId: string, in
     if (!item) throw new AppError('not_found', 'Line item not found');
     await requireDraft(tx, workspaceId, item.document_id);
     await tx.run(
-      'UPDATE document_items SET description = ?, quantity_milli = ?, unit_price_minor = ?, tax_rate_bp = ?, cost_minor = ?, updated_at = ? WHERE id = ?',
-      [v.description, v.quantity_milli, v.unit_price_minor, v.tax_rate_bp ?? item.tax_rate_bp, v.cost_minor === undefined ? item.cost_minor : v.cost_minor, nowIso(), itemId],
+      'UPDATE document_items SET description = ?, quantity_milli = ?, unit_price_minor = ?, tax_rate_bp = ?, cost_minor = ?, unit = ?, discount_type = ?, discount_value = ?, updated_at = ? WHERE id = ?',
+      [v.description, v.quantity_milli, v.unit_price_minor, v.tax_rate_bp ?? item.tax_rate_bp, v.cost_minor === undefined ? item.cost_minor : v.cost_minor,
+        v.unit === undefined ? item.unit : v.unit, v.discount_type ?? item.discount_type,
+        (v.discount_type ?? item.discount_type) === 'none' ? 0 : v.discount_value ?? item.discount_value, nowIso(), itemId],
     );
     await recalc(tx, item.document_id);
   });
@@ -451,11 +492,12 @@ export function businessSnapshot(ws: Workspace): BusinessSnapshot {
   return {
     name: ws.name, owner_name: ws.owner_name, email: ws.email, phone: ws.phone, address: ws.address,
     tax_id: ws.tax_id, logo_uri: ws.logo_uri, footer: ws.document_footer,
+    website: ws.website ?? null, tax_label: ws.tax_label ?? null, license_number: ws.license_number ?? null,
   };
 }
 
 export function customerSnapshot(c: Customer): CustomerSnapshot {
-  return { name: c.name, company: c.company, email: c.email, phone: c.phone, address: c.address };
+  return { name: c.name, company: c.company, email: c.email, phone: c.phone, address: c.address, shipping_address: c.shipping_address ?? null, tax_id: c.tax_id ?? null };
 }
 
 /**
@@ -584,7 +626,7 @@ export async function duplicateDocument(db: Db, ws: Workspace, id: string, opts:
     customerId: customerActive ? src.customer_id : null,
     currency: src.currency,
     title: src.title,
-    items: src.items.map((i) => ({ description: i.description, quantity_milli: i.quantity_milli, unit_price_minor: i.unit_price_minor, tax_rate_bp: i.tax_rate_bp, cost_minor: i.cost_minor })),
+    items: src.items.map(lineInput),
   }, { today: opts.today });
   await updateDraft(db, ws.id, newDoc, { discount_type: src.discount_type, discount_value: src.discount_value, notes: src.notes, deposit_type: src.deposit_type, deposit_value: src.deposit_value });
   await copyLook(db, src.id, newDoc);
@@ -592,13 +634,14 @@ export async function duplicateDocument(db: Db, ws: Workspace, id: string, opts:
 }
 
 /** Carries template, colour, notes and custom fields to a copy (never the client signature or private note). */
-async function copyLook(db: Db, fromId: string, toId: string): Promise<void> {
+export async function copyLook(db: Db, fromId: string, toId: string): Promise<void> {
   await db.run(
-    `UPDATE documents SET (template_id, accent_color, show_paid_stamp, head_note, foot_note, custom_fields) =
-       (SELECT template_id, accent_color, show_paid_stamp, head_note, foot_note, custom_fields FROM documents WHERE id = ?)
+    `UPDATE documents SET (template_id, accent_color, show_paid_stamp, head_note, foot_note, custom_fields, po_number, shipping_minor, language, font_size) =
+       (SELECT template_id, accent_color, show_paid_stamp, head_note, foot_note, custom_fields, po_number, shipping_minor, language, font_size FROM documents WHERE id = ?)
      WHERE id = ? AND status = 'draft'`,
     [fromId, toId],
   );
+  await recalc(db, toId); // shipping is part of the total
 }
 
 async function defaultLook(db: Db): Promise<{ templateId: string; accent: string | null }> {
@@ -626,6 +669,8 @@ export const documentLookSchema = z
     foot_note: z.string().max(2000).nullable().optional(),
     private_note: z.string().max(4000).nullable().optional(),
     custom_fields: z.array(z.object({ label: z.string().trim().min(1).max(40), value: z.string().trim().min(1).max(200) })).max(10).nullable().optional(),
+    language: z.enum(DOCUMENT_LANGUAGES).nullable().optional(),
+    font_size: z.enum(['s', 'm', 'l']).optional(),
   })
   .strict();
 export type DocumentLookPatch = z.input<typeof documentLookSchema>;
@@ -659,6 +704,8 @@ export async function updateDocumentLook(db: Db, workspaceId: string, id: string
       foot_note: v.foot_note === undefined ? undefined : text(v.foot_note),
       private_note: v.private_note === undefined ? undefined : text(v.private_note),
       custom_fields: v.custom_fields === undefined ? undefined : v.custom_fields?.length ? JSON.stringify(v.custom_fields) : null,
+      language: v.language === 'en' ? null : v.language,
+      font_size: v.font_size,
     };
     const set = keys.map((k) => `${k} = ?`).join(', ');
     await tx.run(`UPDATE documents SET ${set}, updated_at = ? WHERE id = ?`, [...keys.map((k) => cols[k] as SqlValue), nowIso(), id]);
@@ -707,7 +754,7 @@ export async function convertQuoteToInvoice(db: Db, ws: Workspace, quoteId: stri
       customerId: q.customer_id,
       currency: q.currency,
       title: q.title,
-      items: q.items.map((i) => ({ description: i.description, quantity_milli: i.quantity_milli, unit_price_minor: i.unit_price_minor, tax_rate_bp: i.tax_rate_bp, cost_minor: i.cost_minor })),
+      items: q.items.map(lineInput),
     }, { id: invoiceId, today: opts.today });
     await tx.run(
       'UPDATE documents SET source_quote_id = ?, discount_type = ?, discount_value = ?, notes = ?, deposit_type = ?, deposit_value = ? WHERE id = ?',

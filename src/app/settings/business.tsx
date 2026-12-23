@@ -26,6 +26,7 @@ export default function BusinessProfile() {
   const [f, setF] = useState({
     name: ws.name, owner_name: ws.owner_name ?? '', business_type: ws.business_type, email: ws.email ?? '', phone: ws.phone ?? '',
     address: ws.address ?? '', tax_id: ws.tax_id ?? '', logo_uri: ws.logo_uri,
+    website: ws.website ?? '', tax_label: ws.tax_label ?? '', license_number: ws.license_number ?? '',
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = <K extends keyof typeof f>(k: K) => (v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
@@ -75,7 +76,12 @@ export default function BusinessProfile() {
       <TextField label="Email" optional value={f.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" error={errors.email} />
       <TextField label="Phone" optional value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" />
       <TextField label="Address" optional value={f.address} onChangeText={set('address')} multiline />
-      <TextField label="Tax / VAT number" optional value={f.tax_id} onChangeText={set('tax_id')} autoCapitalize="characters" />
+      <TextField label="Website" optional value={f.website} onChangeText={set('website')} keyboardType="url" autoCapitalize="none" autoCorrect={false} />
+      <View style={{ flexDirection: 'row', gap: space.md }}>
+        <View style={{ flex: 1 }}><TextField label="Tax number name" optional value={f.tax_label} onChangeText={set('tax_label')} placeholder="VAT, GSTIN, NTN…" /></View>
+        <View style={{ flex: 1.4 }}><TextField label="Tax number" optional value={f.tax_id} onChangeText={set('tax_id')} autoCapitalize="characters" /></View>
+      </View>
+      <TextField label="Licence or registration" optional value={f.license_number} onChangeText={set('license_number')} hint="Printed as written, e.g. “Company reg. 0123456”" />
     </Screen>
   );
 }

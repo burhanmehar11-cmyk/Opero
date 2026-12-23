@@ -9,7 +9,10 @@ import { Screen } from '@/components/screen';
 import { FilterChips, Segmented } from '@/components/segmented';
 import { EmptyState, LoadingState } from '@/components/states';
 import { Text } from '@/components/text';
-import { inPeriod, invoiceOverview, PERIOD_LABEL, type Period } from '@/features/documents/overview';
+import { invoiceOverview } from '@/features/documents/overview';
+import { ALL_PERIODS, inRange, PERIOD_LABEL, periodRange, type PeriodKind } from '@/features/reports/repo';
+import { SelectPill } from '@/components/select-pill';
+import { formatLocalDate } from '@/lib/dates';
 import { formatCode } from '@/lib/money';
 import { listDocuments, matchesFilter, type DocumentFilter, type DocumentType } from '@/features/documents/repo';
 import { useCreateDocument } from '@/hooks/use-create-document';
@@ -21,8 +24,8 @@ import { useTheme } from '@/theme/theme-provider';
 import { fonts, radius, space } from '@/theme/tokens';
 
 const QUOTE_FILTERS: DocumentFilter[] = ['all', 'draft', 'open', 'accepted', 'closed'];
-const INVOICE_FILTERS: DocumentFilter[] = ['all', 'draft', 'open', 'overdue', 'paid'];
-const LABEL: Record<DocumentFilter, string> = { all: 'All', draft: 'Drafts', open: 'Open', overdue: 'Overdue', paid: 'Paid', accepted: 'Accepted', closed: 'Closed' };
+const INVOICE_FILTERS: DocumentFilter[] = ['all', 'open', 'partial', 'overdue', 'paid', 'draft'];
+const LABEL: Record<DocumentFilter, string> = { all: 'All', draft: 'Drafts', open: 'Open', partial: 'Partially paid', overdue: 'Overdue', paid: 'Paid', accepted: 'Accepted', closed: 'Closed' };
 
 export default function Documents() {
   const params = useLocalSearchParams<{ tab?: DocumentType; filter?: DocumentFilter; currency?: string }>();
@@ -34,7 +37,8 @@ export default function Documents() {
   const [filter, setFilter] = useState<DocumentFilter>(params.filter ?? 'all');
   const [currency, setCurrency] = useState<string>(params.currency ?? 'all');
   const [query, setQuery] = useState('');
-  const [period, setPeriod] = useState<Period>('all');
+  const [period, setPeriod] = useState<PeriodKind>('all');
+  const { from, to } = periodRange(period, today);
   const [createDoc, creating] = useCreateDocument();
 
   // Deep links (e.g. tapping a total on Today) set tab, filter and currency.
@@ -52,8 +56,8 @@ export default function Documents() {
   const currencies = useMemo(() => [...new Set(all.map((d) => d.currency))].sort(), [all]);
   const searched = useMemo(() => {
     const s = query.trim().toLowerCase();
-    return all.filter((d) => (currency === 'all' || d.currency === currency) && inPeriod(d.issue_date, period, today) && (!s || [d.number, d.customer_name, d.title].some((v) => v?.toLowerCase().includes(s))));
-  }, [all, query, currency, period, today]);
+    return all.filter((d) => (currency === 'all' || d.currency === currency) && inRange(d.issue_date, { from, to }) && (!s || [d.number, d.customer_name, d.title].some((v) => v?.toLowerCase().includes(s))));
+  }, [all, query, currency, from, to]);
   const overviewCurrency = currency !== 'all' ? currency : currencies.length === 1 ? currencies[0]! : null;
   const overview = tab === 'invoice' && overviewCurrency ? invoiceOverview(searched, overviewCurrency, today) : null;
   const shown = searched.filter((d) => matchesFilter(d, filter, today));
@@ -68,14 +72,20 @@ export default function Documents() {
         <Icon name="search" size={18} color="textMuted" />
         <TextInput value={query} onChangeText={setQuery} placeholder="Customer, number or description" placeholderTextColor={colors.textMuted} style={[styles.input, { color: colors.text }]} accessibilityLabel={`Search ${noun}s`} autoCorrect={false} clearButtonMode="while-editing" />
       </View>
-      {overview && overview.count ? (
+      {tab === 'invoice' && all.length ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text variant="subheading" color="textMuted">Overview</Text>
+          <SelectPill title="Overview" value={period} options={ALL_PERIODS.map((p) => ({ value: p, label: PERIOD_LABEL[p] }))} onChange={setPeriod} />
+        </View>
+      ) : null}
+      {overview ? (
         <View style={styles.overview} accessibilityRole="summary">
           <Stat label="Paid" value={formatCode(overview.paid, overviewCurrency!, ws.locale)} tone="success" onPress={() => setFilter('paid')} />
           <Stat label="Unpaid" value={formatCode(overview.unpaid, overviewCurrency!, ws.locale)} tone="info" onPress={() => setFilter('open')} />
           <Stat label="Overdue" value={formatCode(overview.overdue, overviewCurrency!, ws.locale)} tone="danger" onPress={() => setFilter('overdue')} />
         </View>
       ) : null}
-      <FilterChips value={period} onChange={setPeriod} options={PERIODS.map((p) => ({ value: p, label: PERIOD_LABEL[p] }))} />
+      {tab === 'quote' && all.length ? <SelectPill title="Period" value={period} options={ALL_PERIODS.map((p) => ({ value: p, label: PERIOD_LABEL[p] }))} onChange={setPeriod} /> : null}
       <FilterChips value={filter} onChange={setFilter} options={filters.map((f) => ({ value: f, label: LABEL[f], count: q.data ? searched.filter((d) => matchesFilter(d, f, today)).length : undefined }))} />
       {currencies.length > 1 ? (
         <FilterChips value={currency} onChange={setCurrency} options={[{ value: 'all', label: 'All currencies' }, ...currencies.map((c) => ({ value: c, label: c }))]} />
@@ -83,7 +93,19 @@ export default function Documents() {
       {q.loading ? (
         <LoadingState />
       ) : shown.length ? (
-        <View>{shown.map((d) => <DocumentRow key={d.id} doc={d} today={today} />)}</View>
+        <View>
+          {shown.map((d, i) => {
+            const group = (x: typeof d) => (x.status === 'draft' ? 'draft' : x.issue_date.slice(0, 7));
+            const month = group(d);
+            const header = i === 0 || group(shown[i - 1]!) !== month;
+            return (
+              <View key={d.id}>
+                {header ? <Text variant="caption" color="textMuted" accessibilityRole="header" style={{ paddingTop: i ? space.lg : 0, paddingBottom: space.xs }}>{month === 'draft' ? 'DRAFTS' : formatLocalDate(`${month}-01`, ws.locale, { month: 'long', year: 'numeric' }).toUpperCase()}</Text> : null}
+                <DocumentRow doc={d} today={today} />
+              </View>
+            );
+          })}
+        </View>
       ) : all.length === 0 ? (
         <EmptyState icon={tab === 'quote' ? 'document-text-outline' : 'receipt-outline'} title={`No ${noun}s yet`} message={`Create one by hand, or capture “${tab === 'quote' ? 'Quote' : 'Invoice'} Sarah Malik USD 750 for brand identity design”.`} action={`New ${noun}`} onAction={() => createDoc(tab)} />
       ) : (
@@ -95,8 +117,6 @@ export default function Documents() {
     </Screen>
   );
 }
-
-const PERIODS: Period[] = ['all', 'this_month', 'last_month', 'this_year', 'last_year'];
 
 function Stat({ label, value, tone, onPress }: { label: string; value: string; tone: 'success' | 'info' | 'danger'; onPress: () => void }) {
   const { colors } = useTheme();

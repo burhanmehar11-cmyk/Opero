@@ -1,5 +1,5 @@
 import type { Db } from '@/db/types';
-import { addMonthsLocal, type LocalDate } from '@/lib/dates';
+import { addDaysLocal, addMonthsLocal, type LocalDate } from '@/lib/dates';
 
 /**
  * Money summaries per currency — different currencies are never added together.
@@ -7,11 +7,19 @@ import { addMonthsLocal, type LocalDate } from '@/lib/dates';
  * "Invoiced" and invoice tax are by issue date. Opero doesn't give tax advice: these are
  * the figures from your records, for you or your accountant.
  */
-export type PeriodKind = 'this_month' | 'last_month' | 'this_quarter' | 'this_year' | 'last_year';
+export type PeriodKind = 'all' | 'last_7' | 'last_30' | 'this_month' | 'last_month' | 'this_quarter' | 'last_quarter' | 'this_year' | 'last_year';
 
 export const PERIOD_LABEL: Record<PeriodKind, string> = {
-  this_month: 'This month', last_month: 'Last month', this_quarter: 'This quarter', this_year: 'This year', last_year: 'Last year',
+  all: 'All time', last_7: 'Last 7 days', last_30: 'Last 30 days',
+  this_month: 'This month', last_month: 'Last month', this_quarter: 'This quarter', last_quarter: 'Last quarter', this_year: 'This year', last_year: 'Last year',
 };
+
+export const ALL_PERIODS = Object.keys(PERIOD_LABEL) as PeriodKind[];
+
+/** True when a local date falls inside the period (both ends included). */
+export function inRange(date: LocalDate, p: Pick<Period, 'from' | 'to'>): boolean {
+  return date >= p.from && date <= p.to;
+}
 
 export interface Period { kind: PeriodKind; from: LocalDate; to: LocalDate }
 
@@ -25,6 +33,9 @@ export function periodRange(kind: PeriodKind, today: LocalDate): Period {
     return d.toISOString().slice(0, 10);
   };
   switch (kind) {
+    case 'all': return { kind, from: '0000-01-01', to: '9999-12-31' };
+    case 'last_7': return { kind, from: addDaysLocal(today, -6), to: today };
+    case 'last_30': return { kind, from: addDaysLocal(today, -29), to: today };
     case 'this_month': return { kind, from: monthStart, to: endOfMonth(monthStart, 1) };
     case 'last_month': {
       const from = addMonthsLocal(monthStart, -1);
@@ -32,6 +43,10 @@ export function periodRange(kind: PeriodKind, today: LocalDate): Period {
     }
     case 'this_quarter': {
       const from = `${y}-${String(Math.floor((m - 1) / 3) * 3 + 1).padStart(2, '0')}-01`;
+      return { kind, from, to: endOfMonth(from, 3) };
+    }
+    case 'last_quarter': {
+      const from = addMonthsLocal(`${y}-${String(Math.floor((m - 1) / 3) * 3 + 1).padStart(2, '0')}-01`, -3);
       return { kind, from, to: endOfMonth(from, 3) };
     }
     case 'this_year': return { kind, from: `${y}-01-01`, to: `${y}-12-31` };

@@ -284,6 +284,34 @@ ALTER TABLE documents ADD COLUMN head_note TEXT;
 ALTER TABLE documents ADD COLUMN foot_note TEXT;
 ALTER TABLE documents ADD COLUMN private_note TEXT;
 ALTER TABLE documents ADD COLUMN custom_fields TEXT;
+ALTER TABLE documents ADD COLUMN po_number TEXT;
+ALTER TABLE documents ADD COLUMN shipping_minor INTEGER NOT NULL DEFAULT 0 CHECK (shipping_minor >= 0);
+-- PDF label language; NULL = English. Frozen with the rest of the look when issued.
+ALTER TABLE documents ADD COLUMN language TEXT CHECK (language IS NULL OR language IN ('en', 'de', 'es', 'fr', 'it', 'pt', 'nl', 'id'));
+ALTER TABLE documents ADD COLUMN font_size TEXT NOT NULL DEFAULT 'm' CHECK (font_size IN ('s', 'm', 'l'));
+ALTER TABLE document_items ADD COLUMN unit TEXT;
+ALTER TABLE document_items ADD COLUMN discount_type TEXT NOT NULL DEFAULT 'none' CHECK (discount_type IN ('none', 'percent', 'amount'));
+ALTER TABLE document_items ADD COLUMN discount_value INTEGER NOT NULL DEFAULT 0 CHECK (discount_value >= 0);
+
+ALTER TABLE workspaces ADD COLUMN website TEXT;
+-- The name of the tax number as printed (e.g. "VAT", "GSTIN", "NTN"); never a rate.
+ALTER TABLE workspaces ADD COLUMN tax_label TEXT;
+ALTER TABLE workspaces ADD COLUMN license_number TEXT;
+ALTER TABLE customers ADD COLUMN shipping_address TEXT;
+ALTER TABLE customers ADD COLUMN tax_id TEXT;
+
+-- Reusable texts: terms & notes and payment instructions, picked into documents.
+CREATE TABLE saved_texts (
+  id TEXT PRIMARY KEY NOT NULL,
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('terms', 'payment')),
+  title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+  body TEXT NOT NULL CHECK (length(trim(body)) > 0),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (workspace_id, id)
+);
+CREATE INDEX saved_texts_ws ON saved_texts (workspace_id, kind, title);
 
 CREATE TABLE signatures (
   id TEXT PRIMARY KEY NOT NULL,

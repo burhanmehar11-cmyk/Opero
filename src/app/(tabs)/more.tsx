@@ -61,7 +61,7 @@ export default function More() {
 
       <ListGroup title="Money & insights">
         <LedgerRow icon="wallet-outline" tone="warning" title="Expenses" meta="Costs and receipts" onPress={() => router.push('/expenses')} />
-        <LedgerRow icon="stats-chart-outline" tone="info" title="Reports" meta="Profit, tax totals and CSV export" onPress={() => router.push('/reports')} />
+        <LedgerRow icon="stats-chart-outline" tone="info" title="Report" meta="Paid, unpaid, overdue, trends, top clients and items" onPress={() => router.push('/reports')} />
         <LedgerRow icon="calculator-outline" tone="success" title="Business tools" meta="Profit margin, hourly rate, break-even, tax" onPress={() => router.push('/tools')} divider={false} />
       </ListGroup>
 
@@ -75,6 +75,8 @@ export default function More() {
         <LedgerRow icon="briefcase-outline" tone="primary" title="Business profile" meta={ws.logo_uri ? `${ws.name} · logo added` : `${ws.name} · add your logo`} onPress={() => router.push('/settings/business')} />
         <LedgerRow icon="color-palette-outline" tone="primary" title="Templates" meta={`${getTemplate(settings.documentTemplate).name} · 24 templates in 6 styles`} onPress={() => router.push('/templates')} />
         <LedgerRow icon="pricetags-outline" tone="success" title="Items & services" meta="Saved prices, added in one tap" onPress={() => router.push('/items')} />
+        <LedgerRow icon="card-outline" tone="success" title="Payment methods" meta="Bank, wallet or cash details for invoices" onPress={() => router.push({ pathname: '/texts', params: { kind: 'payment' } })} />
+        <LedgerRow icon="reader-outline" tone="neutral" title="Terms & notes" meta="Your usual terms, added in one tap" onPress={() => router.push({ pathname: '/texts', params: { kind: 'terms' } })} />
         <LedgerRow icon="create-outline" tone="info" title="Signature" meta="Draw once, printed on every PDF" onPress={() => router.push('/signatures')} />
         <LedgerRow icon="document-text-outline" tone="info" title="Documents & numbering" meta={`Payment terms ${ws.payment_terms_days} days · quotes valid ${ws.quote_validity_days} days`} onPress={() => router.push('/settings/documents')} />
         <LedgerRow icon="globe-outline" tone="neutral" title="Currency & time zone" meta={`${currencyLabel(ws.currency)} · ${timeZoneLabel(ws.timezone)}`} onPress={() => router.push('/settings/region')} divider={false} />

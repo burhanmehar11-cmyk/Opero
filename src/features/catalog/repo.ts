@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { emitChange } from '@/db/events';
 import type { Db } from '@/db/types';
+import type { ItemInput } from '@/features/documents/repo';
 import { nowIso } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
 import { newId } from '@/lib/ids';
@@ -87,14 +88,18 @@ export async function archiveCatalogItem(db: Db, workspaceId: string, id: string
 }
 
 /** The line a saved item adds to a document. Price only when the currencies match. */
-export function lineFromCatalog(item: CatalogItem, docCurrency: string) {
+/** A saved item as a document line. `priced` is false when the currencies differ (no price is guessed). */
+export function lineFromCatalog(item: CatalogItem, docCurrency: string): { line: ItemInput; priced: boolean } {
   const same = item.currency === docCurrency;
   return {
-    description: item.details ? `${item.name}\n${item.details}` : item.name,
-    quantity_milli: 1000,
-    unit_price_minor: same ? item.unit_price_minor : 0,
-    tax_rate_bp: item.tax_rate_bp,
-    cost_minor: same ? item.cost_minor : null,
+    line: {
+      description: item.details ? `${item.name}\n${item.details}` : item.name,
+      quantity_milli: 1000,
+      unit_price_minor: same ? item.unit_price_minor : 0,
+      tax_rate_bp: item.tax_rate_bp,
+      cost_minor: same ? item.cost_minor : null,
+      unit: item.unit,
+    },
     priced: same,
   };
 }

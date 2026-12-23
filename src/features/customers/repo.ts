@@ -16,6 +16,8 @@ export interface Customer {
   email: string | null;
   phone: string | null;
   address: string | null;
+  shipping_address: string | null;
+  tax_id: string | null;
   archived_at: string | null;
   created_at: string;
   updated_at: string;
@@ -36,6 +38,8 @@ export const customerInputSchema = z.object({
   email: optionalEmail,
   phone: optionalText(40),
   address: optionalText(500),
+  shipping_address: optionalText(500),
+  tax_id: optionalText(60),
 });
 export type CustomerInput = z.input<typeof customerInputSchema>;
 
@@ -94,9 +98,9 @@ export async function createCustomer(db: Db, workspaceId: string, input: Custome
   const now = nowIso();
   await db.transaction(async (tx) => {
     await tx.run(
-      `INSERT INTO customers (id, workspace_id, name, company, email, phone, address, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, workspaceId, v.name, v.company ?? null, v.email ?? null, v.phone ?? null, v.address ?? null, now, now],
+      `INSERT INTO customers (id, workspace_id, name, company, email, phone, address, shipping_address, tax_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, workspaceId, v.name, v.company ?? null, v.email ?? null, v.phone ?? null, v.address ?? null, v.shipping_address ?? null, v.tax_id ?? null, now, now],
     );
     await logActivity(tx, { workspaceId, entityType: 'customer', entityId: id, customerId: id, kind: 'customer.created', summary: `Added customer ${v.name}` });
   });
@@ -105,12 +109,14 @@ export async function createCustomer(db: Db, workspaceId: string, input: Custome
 }
 
 export async function updateCustomer(db: Db, workspaceId: string, id: string, input: CustomerInput): Promise<Customer> {
-  await requireCustomer(db, workspaceId, id);
+  const current = await requireCustomer(db, workspaceId, id);
   const v = parseInput(customerInputSchema, input);
+  // Fields the caller didn't send (e.g. the assistant) keep their value.
+  const keep = <K extends 'shipping_address' | 'tax_id'>(k: K) => (k in input ? v[k] ?? null : current[k]);
   await db.transaction(async (tx) => {
     await tx.run(
-      'UPDATE customers SET name = ?, company = ?, email = ?, phone = ?, address = ?, updated_at = ? WHERE id = ? AND workspace_id = ?',
-      [v.name, v.company ?? null, v.email ?? null, v.phone ?? null, v.address ?? null, nowIso(), id, workspaceId],
+      'UPDATE customers SET name = ?, company = ?, email = ?, phone = ?, address = ?, shipping_address = ?, tax_id = ?, updated_at = ? WHERE id = ? AND workspace_id = ?',
+      [v.name, v.company ?? null, v.email ?? null, v.phone ?? null, v.address ?? null, keep('shipping_address'), keep('tax_id'), nowIso(), id, workspaceId],
     );
     await logActivity(tx, { workspaceId, entityType: 'customer', entityId: id, customerId: id, kind: 'customer.updated', summary: `Updated ${v.name}` });
   });

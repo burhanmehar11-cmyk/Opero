@@ -5,7 +5,8 @@ import { parseStrokes, strokesToSvg } from '@/features/signatures/art';
 import { DOCUMENT_INK, DOCUMENT_SECONDS, tint } from '@/theme/document-colors';
 
 import type { BusinessSnapshot, CustomerSnapshot, DocumentDetail } from './repo';
-import { deriveState, parseSnapshot, typeLabel } from './repo';
+import { pdfLabels } from './pdf-labels';
+import { calcLine, deriveState, parseSnapshot } from './repo';
 import { FILLED_HEADERS, resolveLook, type DocTemplate } from './templates';
 
 export const escapeHtml = (s: string | null | undefined): string =>
@@ -162,16 +163,18 @@ export function renderDocumentHtml(ctx: PdfContext): string {
   const money = (m: number) => formatMoney(m, doc.currency, locale);
   const date = (d: string | null) => (d ? formatLocalDate(d, locale) : '—');
   const totals = calculateTotals({
-    lines: doc.items.map((i) => ({ quantityMilli: i.quantity_milli, unitPriceMinor: i.unit_price_minor, taxRateBp: i.tax_rate_bp })),
+    lines: doc.items.map(calcLine),
     discountType: doc.discount_type,
     discountValue: doc.discount_value,
+    shippingMinor: doc.shipping_minor ?? 0,
   });
+  const L = pdfLabels(doc.language);
   // Issued documents print their frozen totals; drafts print live totals.
-  const t = doc.status === 'draft' ? totals : { subtotal: doc.subtotal_minor, discount: doc.discount_minor, tax: doc.tax_minor, total: doc.total_minor };
+  const t = doc.status === 'draft' ? totals : { subtotal: doc.subtotal_minor, discount: doc.discount_minor, tax: doc.tax_minor, shipping: doc.shipping_minor ?? 0, total: doc.total_minor };
   const state = deriveState(doc, today);
   const showTax = doc.items.some((i) => i.tax_rate_bp > 0);
-  const title = typeLabel(doc.type);
-  const watermark = doc.status === 'draft' ? 'DRAFT' : doc.status === 'void' ? 'VOID' : null;
+  const title = doc.type === 'invoice' ? L.invoice : L.quote;
+  const watermark = doc.status === 'draft' ? L.draft : doc.status === 'void' ? L.void : null;
   const deposit = doc.status === 'draft' ? depositAmount(t.total, doc.deposit_type, doc.deposit_value) : doc.deposit_minor;
   // Pay-online block: invoices still owing money, or quotes that ask for a deposit.
   const showPayLink = !!doc.payment_link && doc.status !== 'void' && (doc.type === 'invoice' ? state.balance > 0 || doc.status === 'draft' : deposit > 0);
@@ -183,32 +186,38 @@ export function renderDocumentHtml(ctx: PdfContext): string {
   const filled = FILLED_HEADERS.has(template.header);
 
   const rows = doc.items
-    .map(
-      (i) => `<tr>
-        <td class="desc">${nl2br(i.description)}</td>
-        <td class="num">${escapeHtml(formatQuantity(i.quantity_milli))}</td>
+    .map((i, k) => {
+      const off = totals.lineDiscounts[k] ?? 0;
+      const offLabel = off ? `<div class="off">${escapeHtml(L.discount)}${i.discount_type === 'percent' ? ` ${escapeHtml(formatRateBp(i.discount_value))}` : ''}: −${escapeHtml(money(off))}</div>` : '';
+      return `<tr>
+        <td class="desc">${nl2br(i.description)}${offLabel}</td>
+        <td class="num">${escapeHtml(formatQuantity(i.quantity_milli))}${i.unit ? ` <span class="unit">${escapeHtml(i.unit)}</span>` : ''}</td>
         <td class="num">${escapeHtml(money(i.unit_price_minor))}</td>
         ${showTax ? `<td class="num">${escapeHtml(formatRateBp(i.tax_rate_bp))}</td>` : ''}
-        <td class="num strong">${escapeHtml(money(lineAmount(i.quantity_milli, i.unit_price_minor)))}</td>
-      </tr>`,
-    )
+        <td class="num strong">${escapeHtml(money(totals.lineAmounts[k] ?? lineAmount(i.quantity_milli, i.unit_price_minor)))}</td>
+      </tr>`;
+    })
     .join('');
 
-  const party = (p: { name: string; company?: string | null; email: string | null; phone: string | null; address: string | null; tax_id?: string | null } | null) =>
+  const party = (p: { name: string; company?: string | null; email: string | null; phone: string | null; address: string | null; tax_id?: string | null; tax_label?: string | null; website?: string | null; license_number?: string | null } | null) =>
     p
       ? `<div class="party-name">${escapeHtml(p.name)}</div>
          ${p.company ? `<div>${escapeHtml(p.company)}</div>` : ''}
          ${p.address ? `<div>${nl2br(p.address)}</div>` : ''}
          ${p.email ? `<div>${escapeHtml(p.email)}</div>` : ''}
          ${p.phone ? `<div>${escapeHtml(p.phone)}</div>` : ''}
-         ${p.tax_id ? `<div>Tax ID: ${escapeHtml(p.tax_id)}</div>` : ''}`
-      : '<div class="muted">No customer selected</div>';
+         ${p.website ? `<div>${escapeHtml(p.website)}</div>` : ''}
+         ${p.tax_id ? `<div>${escapeHtml(p.tax_label?.trim() || L.taxId)}: ${escapeHtml(p.tax_id)}</div>` : ''}
+         ${p.license_number ? `<div>${escapeHtml(p.license_number)}</div>` : ''}`
+      : `<div class="muted">${escapeHtml(L.noCustomer)}</div>`;
+  const shipTo = customer?.shipping_address?.trim() && customer.shipping_address.trim() !== customer.address?.trim() ? customer.shipping_address : null;
 
   const details = [
-    [`${title} no.`, doc.number ?? 'Draft'],
-    ['Date', date(doc.issue_date)],
-    ...(doc.due_date ? [[doc.type === 'invoice' ? 'Due date' : 'Valid until', date(doc.due_date)]] : []),
-    ...(doc.source_quote_number ? [['Ref. quote', doc.source_quote_number]] : []),
+    [`${title} ${L.number}`, doc.number ?? L.draft],
+    [L.date, date(doc.issue_date)],
+    ...(doc.due_date ? [[doc.type === 'invoice' ? L.dueDate : L.validUntil, date(doc.due_date)]] : []),
+    ...(doc.po_number ? [[L.poNumber, doc.po_number]] : []),
+    ...(doc.source_quote_number ? [[L.refQuote, doc.source_quote_number]] : []),
     ...fields.map((f) => [f.label, f.value]),
   ]
     .map(([k, v]) => `<div class="kv"><span>${escapeHtml(k)}</span><b>${escapeHtml(v)}</b></div>`)
@@ -218,12 +227,14 @@ export function renderDocumentHtml(ctx: PdfContext): string {
 
   return `<!DOCTYPE html>
 <html><head><meta charset="utf-8"/><meta name="viewport" content="${screen ? 'width=640' : 'width=device-width, initial-scale=1'}"/>
-<title>${escapeHtml(title)} ${escapeHtml(doc.number ?? 'Draft')}</title>
+<title>${escapeHtml(title)} ${escapeHtml(doc.number ?? L.draft)}</title>
 <style>
   @page { size: ${paper === 'Letter' ? 'letter' : 'A4'}; margin: 16mm 14mm 18mm; }
   ${screen ? `html { background: ${DOCUMENT_INK.paper}; } body { padding: 28px 24px 40px; }` : ''}
   * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  body { font-family: -apple-system, 'Helvetica Neue', Roboto, Arial, sans-serif; color: ${DOCUMENT_INK.text}; font-size: 10.5pt; line-height: 1.45; margin: 0; }
+  body { font-family: -apple-system, 'Helvetica Neue', Roboto, Arial, sans-serif; color: ${DOCUMENT_INK.text}; font-size: ${doc.font_size === 's' ? '9.5pt' : doc.font_size === 'l' ? '12pt' : '10.5pt'}; line-height: 1.45; margin: 0; }
+  .off { font-size: 0.85em; color: ${DOCUMENT_INK.muted}; margin-top: 2px; }
+  .unit { color: ${DOCUMENT_INK.muted}; font-size: 0.9em; }
   .hd { position: relative; overflow: hidden; margin-bottom: 22px; }
   .hd-row { position: relative; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 24px; }
   .decor { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
@@ -288,45 +299,46 @@ export function renderDocumentHtml(ctx: PdfContext): string {
     ${decor(template, accent)}
     <div class="hd-row">
       <div class="who">${logo}<div class="brand">${escapeHtml(business.name)}</div>${business.owner_name && business.owner_name !== business.name ? `<div class="brand-sub">${escapeHtml(business.owner_name)}</div>` : ''}</div>
-      <div class="ttl"><h1>${escapeHtml(title)}</h1>${filled || template.header === 'arrow' || template.header === 'ribbon' ? `<div class="no">${escapeHtml(doc.number ?? 'Draft')}</div>` : ''}</div>
+      <div class="ttl"><h1>${escapeHtml(title)}</h1>${filled || template.header === 'arrow' || template.header === 'ribbon' ? `<div class="no">${escapeHtml(doc.number ?? L.draft)}</div>` : ''}</div>
     </div>
   </header>
   ${doc.title ? `<div class="project">${escapeHtml(doc.title)}</div>` : ''}
   <div class="parties">
-    <div class="party"><div class="label">From</div>${party(business)}</div>
-    <div class="party"><div class="label">${doc.type === 'invoice' ? 'Bill to' : 'Prepared for'}</div>${party(customer)}</div>
-    <div class="party details"><div class="label">Details</div>${details}</div>
+    <div class="party"><div class="label">${escapeHtml(L.from)}</div>${party(business)}</div>
+    <div class="party"><div class="label">${escapeHtml(doc.type === 'invoice' ? L.billTo : L.preparedFor)}</div>${party(customer)}${shipTo ? `<div class="label" style="margin-top:8px">${escapeHtml(L.shipTo)}</div><div>${nl2br(shipTo)}</div>` : ''}</div>
+    <div class="party details"><div class="label">${escapeHtml(L.details)}</div>${details}</div>
   </div>
   ${doc.head_note ? `<p class="note">${nl2br(doc.head_note)}</p>` : ''}
   <table>
     <thead><tr>
-      <th>Description</th><th class="num">Qty</th><th class="num">Unit price</th>${showTax ? '<th class="num">Tax</th>' : ''}<th class="num">Amount</th>
+      <th>${escapeHtml(L.description)}</th><th class="num">${escapeHtml(L.qty)}</th><th class="num">${escapeHtml(L.unitPrice)}</th>${showTax ? `<th class="num">${escapeHtml(L.tax)}</th>` : ''}<th class="num">${escapeHtml(L.amount)}</th>
     </tr></thead>
-    <tbody>${rows || `<tr><td colspan="${showTax ? 5 : 4}" class="muted">No line items</td></tr>`}</tbody>
+    <tbody>${rows || `<tr><td colspan="${showTax ? 5 : 4}" class="muted">${escapeHtml(L.noLines)}</td></tr>`}</tbody>
   </table>
   <div class="sum">
-    ${paidStamp ? `<div class="stamp">PAID${state.paid ? `<small>${escapeHtml(money(state.paid))}</small>` : ''}</div>` : ''}
+    ${paidStamp ? `<div class="stamp">${escapeHtml(L.paidStamp)}${state.paid ? `<small>${escapeHtml(money(state.paid))}</small>` : ''}</div>` : ''}
     <div class="totals">
-      <div><span>Subtotal</span><span>${escapeHtml(money(t.subtotal))}</span></div>
-      ${t.discount ? `<div><span>Discount${doc.discount_type === 'percent' ? ` (${escapeHtml(formatRateBp(doc.discount_value))})` : ''}</span><span>−${escapeHtml(money(t.discount))}</span></div>` : ''}
-      ${showTax || t.tax ? `<div><span>Tax</span><span>${escapeHtml(money(t.tax))}</span></div>` : ''}
-      <div class="grand"><span>Total ${escapeHtml(doc.currency)}</span><span>${escapeHtml(money(t.total))}</span></div>
-      ${doc.type === 'invoice' && state.paid > 0 ? `<div><span>Paid</span><span>−${escapeHtml(money(state.paid))}</span></div>
-      <div class="due"><span>Balance due</span><span>${escapeHtml(money(state.balance))}</span></div>` : ''}
-      ${deposit > 0 && doc.type === 'quote' ? `<div class="deposit"><span>Deposit to confirm${doc.deposit_type === 'percent' ? ` (${escapeHtml(formatRateBp(doc.deposit_value))})` : ''}</span><span>${escapeHtml(money(deposit))}</span></div>` : ''}
-      ${deposit > 0 && doc.type === 'invoice' && (doc.status === 'draft' || state.depositDue > 0) ? `<div class="due"><span>Deposit due now</span><span>${escapeHtml(money(doc.status === 'draft' ? deposit : state.depositDue))}</span></div>` : ''}
+      <div><span>${escapeHtml(L.subtotal)}</span><span>${escapeHtml(money(t.subtotal))}</span></div>
+      ${t.discount ? `<div><span>${escapeHtml(L.discount)}${doc.discount_type === 'percent' ? ` (${escapeHtml(formatRateBp(doc.discount_value))})` : ''}</span><span>−${escapeHtml(money(t.discount))}</span></div>` : ''}
+      ${showTax || t.tax ? `<div><span>${escapeHtml(L.tax)}</span><span>${escapeHtml(money(t.tax))}</span></div>` : ''}
+      ${t.shipping ? `<div><span>${escapeHtml(L.shipping)}</span><span>${escapeHtml(money(t.shipping))}</span></div>` : ''}
+      <div class="grand"><span>${escapeHtml(L.total)} ${escapeHtml(doc.currency)}</span><span>${escapeHtml(money(t.total))}</span></div>
+      ${doc.type === 'invoice' && state.paid > 0 ? `<div><span>${escapeHtml(L.paid)}</span><span>−${escapeHtml(money(state.paid))}</span></div>
+      <div class="due"><span>${escapeHtml(L.balanceDue)}</span><span>${escapeHtml(money(state.balance))}</span></div>` : ''}
+      ${deposit > 0 && doc.type === 'quote' ? `<div class="deposit"><span>${escapeHtml(L.depositToConfirm)}${doc.deposit_type === 'percent' ? ` (${escapeHtml(formatRateBp(doc.deposit_value))})` : ''}</span><span>${escapeHtml(money(deposit))}</span></div>` : ''}
+      ${deposit > 0 && doc.type === 'invoice' && (doc.status === 'draft' || state.depositDue > 0) ? `<div class="due"><span>${escapeHtml(L.depositDueNow)}</span><span>${escapeHtml(money(doc.status === 'draft' ? deposit : state.depositDue))}</span></div>` : ''}
     </div>
   </div>
-  ${showPayLink ? `<div class="pay">${qrSvg(doc.payment_link!, 96)}<div><div class="label">Pay online</div><div>Scan the code or open <a href="${escapeHtml(doc.payment_link)}">${escapeHtml(doc.payment_link)}</a></div>${doc.number ? `<div class="muted">Please include ${escapeHtml(doc.number)} as the reference.</div>` : ''}</div></div>` : ''}
+  ${showPayLink ? `<div class="pay">${qrSvg(doc.payment_link!, 96)}<div><div class="label">${escapeHtml(L.payOnline)}</div><div>${escapeHtml(L.scanOrOpen)} <a href="${escapeHtml(doc.payment_link)}">${escapeHtml(doc.payment_link)}</a></div>${doc.number ? `<div class="muted">${escapeHtml(L.includeRef(doc.number))}</div>` : ''}</div></div>` : ''}
   ${(doc.payment_instructions && doc.type === 'invoice') || doc.notes ? `<div class="notes">
-    ${doc.payment_instructions && doc.type === 'invoice' ? `<div class="label">Payment details</div><p>${nl2br(doc.payment_instructions)}</p>` : ''}
-    ${doc.notes ? `<div class="label">Terms &amp; notes</div><p>${nl2br(doc.notes)}</p>` : ''}
+    ${doc.payment_instructions && doc.type === 'invoice' ? `<div class="label">${escapeHtml(L.paymentDetails)}</div><p>${nl2br(doc.payment_instructions)}</p>` : ''}
+    ${doc.notes ? `<div class="label">${escapeHtml(L.termsNotes)}</div><p>${nl2br(doc.notes)}</p>` : ''}
   </div>` : ''}
   ${signature || clientStrokes ? `<div class="signs">
-    ${clientStrokes ? `<div class="sign"><div class="art">${strokesToSvg(clientStrokes, DOCUMENT_INK.text, 54)}</div><div class="line">Client signature${doc.client_signed_name ? ` · ${escapeHtml(doc.client_signed_name)}` : ''}${doc.client_signed_at ? ` · ${escapeHtml(date(doc.client_signed_at.slice(0, 10)))}` : ''}</div></div>` : ''}
+    ${clientStrokes ? `<div class="sign"><div class="art">${strokesToSvg(clientStrokes, DOCUMENT_INK.text, 54)}</div><div class="line">${escapeHtml(L.clientSignature)}${doc.client_signed_name ? ` · ${escapeHtml(doc.client_signed_name)}` : ''}${doc.client_signed_at ? ` · ${escapeHtml(date(doc.client_signed_at.slice(0, 10)))}` : ''}</div></div>` : ''}
     ${signature ? `<div class="sign me"><div class="art">${signature}</div><div class="line">${escapeHtml(business.owner_name || business.name)}</div></div>` : ''}
   </div>` : ''}
-  ${(ctx.attachments ?? []).filter((a) => SAFE_IMAGE.test(a)).length ? `<div class="attach"><div class="label">Attachments</div><div class="attach-grid">${(ctx.attachments ?? []).filter((a) => SAFE_IMAGE.test(a)).map((a) => `<img src="${a}" alt=""/>`).join('')}</div></div>` : ''}
+  ${(ctx.attachments ?? []).filter((a) => SAFE_IMAGE.test(a)).length ? `<div class="attach"><div class="label">${escapeHtml(L.attachments)}</div><div class="attach-grid">${(ctx.attachments ?? []).filter((a) => SAFE_IMAGE.test(a)).map((a) => `<img src="${a}" alt=""/>`).join('')}</div></div>` : ''}
   ${doc.foot_note ? `<p class="note" style="margin-top:22px">${nl2br(doc.foot_note)}</p>` : ''}
   ${business.footer ? `<div class="footer">${nl2br(business.footer)}</div>` : ''}
 </body></html>`;

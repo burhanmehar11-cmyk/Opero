@@ -26,8 +26,9 @@ export function sampleDocument(opts: { currency: string; today: string; paid?: b
     version: 1, created_at: now, updated_at: now,
     template_id: null, accent_color: null, show_paid_stamp: 1, signature_id: null, client_signature: null,
     client_signed_name: null, client_signed_at: null, head_note: null, foot_note: null, private_note: null, custom_fields: null,
+    po_number: null, shipping_minor: 0, language: null, font_size: 'm',
     customer_name: 'Example Client Ltd', paid_minor: paid,
-    items: lines.map((l, i) => ({ ...l, id: `s${i}`, workspace_id: 'sample', document_id: 'sample', position: i, cost_minor: null, created_at: now, updated_at: now })),
+    items: lines.map((l, i) => ({ ...l, id: `s${i}`, workspace_id: 'sample', document_id: 'sample', position: i, cost_minor: null, unit: null, discount_type: 'none' as const, discount_value: 0, created_at: now, updated_at: now })),
     payments: [], invoice_id: null, source_quote_number: null,
   };
 }

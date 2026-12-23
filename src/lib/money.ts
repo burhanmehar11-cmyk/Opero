@@ -103,6 +103,9 @@ export interface CalcLine {
   quantityMilli: number;
   unitPriceMinor: number;
   taxRateBp: number;
+  /** Line discount: basis points for percent, minor units for amount. */
+  discountType?: DiscountType;
+  discountValue?: number;
 }
 
 export interface CalcInput {
@@ -110,18 +113,34 @@ export interface CalcInput {
   discountType: DiscountType;
   /** basis points for percent, minor units for amount */
   discountValue: number;
+  /** Shipping or delivery charge, added after tax and not taxed. */
+  shippingMinor?: number;
 }
 
 export interface CalcResult {
+  /** Line amounts after any line discount. */
   lineAmounts: number[];
+  /** Line discount per line (0 when none). */
+  lineDiscounts: number[];
   subtotal: number;
   discount: number;
   tax: number;
+  shipping: number;
   total: number;
 }
 
-export function calculateTotals({ lines, discountType, discountValue }: CalcInput): CalcResult {
-  const lineAmounts = lines.map((l) => lineAmount(l.quantityMilli, l.unitPriceMinor));
+/** Discount on one amount, never more than the amount itself. */
+export function discountOn(amount: number, type: DiscountType | undefined, value: number | undefined): number {
+  const v = Math.max(value ?? 0, 0);
+  if (type === 'percent') return percentOf(Math.max(amount, 0), Math.min(v, 10000));
+  if (type === 'amount') return Math.min(v, Math.max(amount, 0));
+  return 0;
+}
+
+export function calculateTotals({ lines, discountType, discountValue, shippingMinor = 0 }: CalcInput): CalcResult {
+  const gross = lines.map((l) => lineAmount(l.quantityMilli, l.unitPriceMinor));
+  const lineDiscounts = lines.map((l, i) => discountOn(gross[i] ?? 0, l.discountType, l.discountValue));
+  const lineAmounts = gross.map((g, i) => g - (lineDiscounts[i] ?? 0));
   const subtotal = lineAmounts.reduce((a, b) => a + b, 0);
   let discount = 0;
   if (discountType === 'percent') discount = percentOf(subtotal, Math.min(Math.max(discountValue, 0), 10000));
@@ -131,7 +150,8 @@ export function calculateTotals({ lines, discountType, discountValue }: CalcInpu
     (acc, l, i) => acc + percentOf((lineAmounts[i] ?? 0) - (allocations[i] ?? 0), l.taxRateBp),
     0,
   );
-  return { lineAmounts, subtotal, discount, tax, total: subtotal - discount + tax };
+  const shipping = Math.max(shippingMinor, 0);
+  return { lineAmounts, lineDiscounts, subtotal, discount, tax, shipping, total: subtotal - discount + tax + shipping };
 }
 
 // ---------------------------------------------------------------------------

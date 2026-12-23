@@ -22,6 +22,7 @@ const TABLES = [
   'customer_notes',
   'signatures',
   'catalog_items',
+  'saved_texts',
   'documents',
   'document_items',
   'document_attachments',
@@ -35,7 +36,7 @@ const TABLES = [
   'app_settings',
 ] as const;
 /** Tables added after backup v1 shipped; missing in older files and treated as empty. */
-const OPTIONAL_TABLES = new Set<string>(['usage_events', 'recurring_invoices', 'expenses', 'signatures', 'catalog_items', 'document_attachments']);
+const OPTIONAL_TABLES = new Set<string>(['usage_events', 'recurring_invoices', 'expenses', 'signatures', 'catalog_items', 'document_attachments', 'saved_texts']);
 type BackupTable = (typeof TABLES)[number];
 
 const row = z.record(z.string(), z.union([z.string(), z.number(), z.null()]));

@@ -1,5 +1,5 @@
 import { marginFromCostAndPrice } from '@/features/tools/calculators';
-import { lineAmount } from '@/lib/money';
+import { discountOn, lineAmount, type DiscountType } from '@/lib/money';
 
 /**
  * Profit on a quote or invoice, from the private per-unit cost on each line. Revenue is what
@@ -20,13 +20,19 @@ interface ProfitLine {
   quantity_milli: number;
   unit_price_minor: number;
   cost_minor: number | null;
+  discount_type?: DiscountType;
+  discount_value?: number;
 }
 
 /** Null when no line has a cost yet, so nothing is shown. */
 export function documentProfit(items: ProfitLine[], discountMinor: number): DocumentProfit | null {
   const withCost = items.filter((i) => i.cost_minor !== null && i.cost_minor !== undefined);
   if (!withCost.length) return null;
-  const subtotal = items.reduce((a, i) => a + lineAmount(i.quantity_milli, i.unit_price_minor), 0);
+  // Line discounts come off the line before the document discount, as in calculateTotals.
+  const subtotal = items.reduce((a, i) => {
+    const gross = lineAmount(i.quantity_milli, i.unit_price_minor);
+    return a + gross - discountOn(gross, i.discount_type, i.discount_value);
+  }, 0);
   const revenue = subtotal - Math.max(discountMinor, 0);
   const cost = withCost.reduce((a, i) => a + lineAmount(i.quantity_milli, i.cost_minor!), 0);
   const m = marginFromCostAndPrice(cost, revenue);

@@ -1,7 +1,7 @@
 import { emitChange } from '@/db/events';
 import type { Db } from '@/db/types';
 import { logActivity } from '@/features/activity/repo';
-import { createDraft, getDocument, updateDraft } from '@/features/documents/repo';
+import { copyLook, createDraft, getDocument, lineInput, updateDraft } from '@/features/documents/repo';
 import type { Workspace } from '@/features/workspace/repo';
 import { addDaysLocal, addMonthsLocal, isValidLocalDate, nowIso, type LocalDate } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
@@ -136,9 +136,10 @@ export async function runDueRecurring(db: Db, ws: Workspace, today: LocalDate, o
               currency: template.currency,
               title: template.title,
               issueDate: runOn,
-              items: template.items.map((i) => ({ description: i.description, quantity_milli: i.quantity_milli, unit_price_minor: i.unit_price_minor, tax_rate_bp: i.tax_rate_bp, cost_minor: i.cost_minor })),
+              items: template.items.map(lineInput),
             }, { today });
             await updateDraft(tx, ws.id, docId, { discount_type: template.discount_type, discount_value: template.discount_value, notes: template.notes });
+            await copyLook(tx, template.id, docId);
             await tx.run('UPDATE documents SET recurring_id = ?, recurring_run_on = ? WHERE id = ?', [fresh.id, runOn, docId]);
             await logActivity(tx, { workspaceId: ws.id, entityType: 'document', entityId: docId, customerId: template.customer_id, kind: 'recurring.drafted', summary: `Recurring invoice drafted from ${template.number}`, amountMinor: template.total_minor, currency: template.currency });
             created.push(docId);

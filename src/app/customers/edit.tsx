@@ -2,7 +2,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/button';
-import { HeaderAction, PageHeader } from '@/components/ledger';
+import { HeaderAction, PageHeader, TextLink } from '@/components/ledger';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
@@ -18,14 +18,18 @@ export default function EditCustomer() {
   const db = useDb();
   const ws = useWorkspace();
   const settings = useSettings();
-  const [form, setForm] = useState({ name: '', company: '', email: '', phone: '', address: '' });
+  const [form, setForm] = useState({ name: '', company: '', email: '', phone: '', address: '', shipping_address: '', tax_id: '' });
+  const [more, setMore] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loaded, setLoaded] = useState(!id);
 
   useEffect(() => {
     if (!id) return;
     getCustomer(db, id).then((c) => {
-      if (c) setForm({ name: c.name, company: c.company ?? '', email: c.email ?? '', phone: c.phone ?? '', address: c.address ?? '' });
+      if (c) {
+        setForm({ name: c.name, company: c.company ?? '', email: c.email ?? '', phone: c.phone ?? '', address: c.address ?? '', shipping_address: c.shipping_address ?? '', tax_id: c.tax_id ?? '' });
+        if (c.shipping_address || c.tax_id) setMore(true);
+      }
       setLoaded(true);
     });
   }, [db, id]);
@@ -65,7 +69,15 @@ export default function EditCustomer() {
       <TextField label="Company" optional value={form.company} onChangeText={set('company')} autoCapitalize="words" textContentType="organizationName" />
       <TextField label="Email" optional value={form.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} error={errors.email} textContentType="emailAddress" />
       <TextField label="Phone" optional value={form.phone} onChangeText={set('phone')} keyboardType="phone-pad" textContentType="telephoneNumber" />
-      <TextField label="Address" optional value={form.address} onChangeText={set('address')} multiline textContentType="fullStreetAddress" />
+      <TextField label="Billing address" optional value={form.address} onChangeText={set('address')} multiline textContentType="fullStreetAddress" />
+      {more ? (
+        <>
+          <TextField label="Shipping address" optional value={form.shipping_address} onChangeText={set('shipping_address')} multiline hint="Printed as “Ship to” when it differs from the billing address" />
+          <TextField label="Tax / VAT number" optional value={form.tax_id} onChangeText={set('tax_id')} autoCapitalize="characters" />
+        </>
+      ) : (
+        <TextLink label="Show more fields" onPress={() => setMore(true)} />
+      )}
       {id ? <Text variant="caption" color="textMuted">Issued quotes and invoices keep the details they were issued with.</Text> : null}
     </Screen>
   );
