@@ -36,7 +36,12 @@ const SITE = {
   annualPerMonth: 'US$6.67',
   free: { customers: 10, documents: 10, ai: 20 },
   proAi: 300,
+  // Set to true only once the Play listing below opens publicly (it returns 404 before launch).
+  // Switches every "Join the Android beta" button and the beta wording to Google Play.
+  playLive: process.env.OPERO_PLAY_LIVE ? process.env.OPERO_PLAY_LIVE === 'true' : false,
+  playUrl: 'https://play.google.com/store/apps/details?id=app.operopro',
 };
+const live = SITE.playLive;
 
 /**
  * Paddle web checkout (scripts/site/paddle.json; env vars override for one-off builds).
@@ -244,7 +249,7 @@ const plansBlockFor = (withCheckout) => `
       : '<a class="button primary" href="/#get">Get the Android app</a>'}
     <p class="fine">${withCheckout
       ? 'Renews automatically until cancelled. Cancel anytime and keep Pro until the end of the period you paid for. Prices in US dollars; tax may apply at checkout.'
-      : 'Opero Pro is bought inside the Android app with Google Play, which shows the price in your currency. Manage or cancel it any time in your Google Play subscriptions. While Opero is in beta, every feature is free.'}</p>
+      : `Opero Pro is bought inside the Android app with Google Play, which shows the price in your currency. Manage or cancel it any time in your Google Play subscriptions. ${live ? 'Right now every feature is free.' : 'While Opero is in beta, every feature is free.'}`}</p>
   </div>
 </div>
 <div class="table-scroll">
@@ -275,8 +280,8 @@ const faqItems = [
   ['What is Opero AI?', 'An optional helper for longer or messier instructions. It is off by default. When you turn it on, only the text of your capture is sent to understand it; Opero then checks the result against your own words, so it can’t invent a price, email or date. You review everything before it is saved.'],
   ['Can I add my logo and payment details?', 'Yes. Add your logo, address, tax ID, payment instructions and a payment link (Stripe, PayPal, Wise or your bank’s page) in Business settings. They appear on every PDF, with a QR code for the link.'],
   ['Which currencies and countries work?', 'Any ISO currency, including zero- and three-decimal ones, with dates in your business time zone. Amounts in different currencies are never added together. Opero does not give tax or legal advice.'],
-  ['How much does it cost?', `Opero is free while it is in beta. After that, the Free plan stays free and Pro costs ${SITE.monthly} a month or ${SITE.annual} a year. Your records and exports are never locked, on any plan.`],
-  ['When can I download it?', 'Opero is in testing on Android now and coming to Google Play and the App Store. Email us to join the Android beta.'],
+  ['How much does it cost?', `${live ? 'Opero is free right now.' : 'Opero is free while it is in beta.'} After that, the Free plan stays free and Pro costs ${SITE.monthly} a month or ${SITE.annual} a year. Your records and exports are never locked, on any plan.`],
+  ['When can I download it?', live ? 'Opero is on Google Play now. An iPhone version is coming later.' : 'Opero is in testing on Android now and coming to Google Play and the App Store. Email us to join the Android beta.'],
 ];
 
 const faqBlock = (heading = 'Questions people ask first.') => `
@@ -292,6 +297,9 @@ const faqBlock = (heading = 'Questions people ask first.') => `
 </div>`;
 
 const betaMail = `mailto:${SITE.supportEmail}?subject=${encodeURIComponent('Join the Opero Android beta')}&body=${encodeURIComponent('Hi, I’d like to try Opero. The Google account I use on my Android phone is: ')}`;
+const getButton = live
+  ? `<a class="button primary" href="${SITE.playUrl}" rel="noopener">Get it on Google Play</a>`
+  : `<a class="button primary" href="${betaMail}">Join the Android beta</a>`;
 
 // Real app screens (site/assets/screens/*-light|dark.webp, 780×1688). Captured from the Opero app's own
 // screens with example data — see docs/BRAND.md "Website screenshots" for how they're made.
@@ -307,7 +315,7 @@ const home = `
       <h1>Say what you agreed. <span class="serif">Get paid.</span></h1>
       <p class="lead">Tell Opero about the job in one sentence. It drafts the quote or invoice with your logo and payment link, adds the client, and reminds you to follow up. You check it, tap confirm, and send it on WhatsApp or email.</p>
       <div class="actions">
-        <a class="button primary" href="${betaMail}">Join the Android beta</a>
+        ${getButton}
         <a class="textlink" href="/pricing.html">See what's free →</a>
       </div>
       <ul class="checks">
@@ -443,9 +451,9 @@ const home = `
 <section class="band cta" id="get">
   <div class="wrap reveal">
     <h2>Your business, <span class="serif">handled.</span></h2>
-    <p class="lead" style="margin:0 auto 28px;max-width:34em">Opero is in testing on Android. Send us the Google account you use on your phone and we'll add you to the beta.</p>
+    <p class="lead" style="margin:0 auto 28px;max-width:34em">${live ? 'Download Opero for Android from Google Play. It works offline and needs no account.' : "Opero is in testing on Android. Send us the Google account you use on your phone and we'll add you to the beta."}</p>
     <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:16px;align-items:center">
-      <a class="button primary" href="${betaMail}">Join the Android beta</a>
+      ${getButton}
       <span class="availability"><i></i> iPhone coming later</span>
     </div>
   </div>
@@ -463,7 +471,7 @@ const pricing = `
 <section style="padding-top:24px" id="plans">
   <div class="wrap">
     ${plansBlock}
-    <div class="note" style="margin-top:32px">Opero is in beta: every feature is free while we test, and nothing is charged. We'll tell you in the app before paid plans start.</div>
+    <div class="note" style="margin-top:32px">${live ? 'Right now every feature is free' : 'Opero is in beta: every feature is free while we test'}, and nothing is charged. We'll tell you in the app before paid plans start.</div>
     <h2 style="margin:48px 0 10px;font-size:26px">Who processes payments</h2>
     <p class="muted" style="max-width:70ch">Web purchases of Opero Pro will be processed by our online reseller <strong>Paddle.com</strong>, the Merchant of Record for those orders, which handles billing, tax and refunds. Purchases inside the App Store or Google Play are processed by Apple or Google under their terms. See our <a href="/terms.html">Terms of Service</a> and <a href="/refunds.html">Refund Policy</a>.</p>
   </div>
@@ -611,7 +619,7 @@ const notFound = `<div class="wrap doc"><h1>Page not found</h1><p><a href="/">Ba
 
 const pages = [
   { file: 'index.html', title: 'Opero — Voice-first quotes, invoices and payment links for freelancers', description: 'Say what you agreed with a client. Opero drafts the quote or invoice with your logo and payment link, adds the client and reminds you to follow up. Works offline, no account needed.', body: home, checkout: checkoutOn },
-  { file: 'pricing.html', title: 'Pricing — Opero', description: `Free plan, or Opero Pro for ${SITE.monthly}/month or ${SITE.annual}/year. Free during the beta.`, body: pricing, checkout: checkoutOn },
+  { file: 'pricing.html', title: 'Pricing — Opero', description: `Free plan, or Opero Pro for ${SITE.monthly}/month or ${SITE.annual}/year. ${live ? 'Free for now.' : 'Free during the beta.'}`, body: pricing, checkout: checkoutOn },
   { file: 'terms.html', title: 'Terms of Service — Opero', description: 'Terms of Service for the Opero app and website.', body: terms },
   { file: 'privacy.html', title: 'Privacy Policy — Opero', description: 'How Opero handles information.', body: privacy },
   { file: 'refunds.html', title: 'Refund Policy — Opero', description: 'Refunds for Opero Pro subscriptions.', body: refunds },

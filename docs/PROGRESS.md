@@ -92,6 +92,7 @@ Device checks pending: QR scanning from a printed PDF, WhatsApp/SMS hand-off, re
 3. With approval: RevenueCat sandbox integration behind the existing store adapter; enable limits.
 
 ## Website v3 (9 Dec 2026, D-044)
+- Google Play launch switch: `playLive` in `scripts/site/build-site.mjs` (or `OPERO_PLAY_LIVE=true`) turns the "Join the Android beta" buttons into "Get it on Google Play" and drops the beta wording. Leave it off until the Play listing opens publicly; the Terms' "during the beta" line is legal text and changes separately.
 - Landing page uses **real app screens** (`site/assets/screens/*-light|dark.webp`, 780×1688, follow the site theme) in a slim phone frame: hero and 4 feature cards with cropped screens (the sideways tour was removed at the founder's request). How they're made: docs/BRAND.md → "Website screenshots".
 - Bricolage Grotesque (OFL, self-hosted) for headings; tinted canvas `#F3F5F9`, white cards, dark privacy band. Checked in Chromium at 1440 px, 390 px and dark mode (no horizontal scroll).
 
