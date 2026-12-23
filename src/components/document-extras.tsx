@@ -62,7 +62,7 @@ export function DocumentExtras({ doc }: { doc: DocumentDetail }) {
 
   return (
     <View style={{ gap: space.sm }}>
-      <SectionTitle title="Look & signature" />
+      <SectionTitle title="Look & signature" action={draft ? 'Customize' : undefined} onAction={() => router.push({ pathname: '/documents/customize', params: { id: doc.id } })} actionLabel="Customize with live preview" />
       <View>
         <LedgerRow
           icon="color-palette-outline"

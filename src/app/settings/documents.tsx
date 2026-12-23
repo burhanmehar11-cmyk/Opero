@@ -5,7 +5,10 @@ import { View } from 'react-native';
 import { Button } from '@/components/button';
 import { PageHeader, SectionTitle } from '@/components/ledger';
 import { Screen } from '@/components/screen';
+import { SelectField } from '@/components/option-sheet';
 import { Segmented } from '@/components/segmented';
+import { LANGUAGE_NAMES } from '@/features/documents/pdf-labels';
+import { DOCUMENT_LANGUAGES, type DocumentLanguage } from '@/features/documents/repo';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
 import { ProLockedRow } from '@/components/pro-lock';
@@ -31,6 +34,7 @@ export default function DocumentSettings() {
   const [instructions, setInstructions] = useState(ws.payment_instructions ?? '');
   const [payLink, setPayLink] = useState(ws.payment_link ?? '');
   const linkPro = useProFeature('payment_link');
+  const langPro = useProFeature('languages');
   const [footer, setFooter] = useState(ws.document_footer ?? '');
   const [prefixes, setPrefixes] = useState({ quote: 'Q-', invoice: 'INV-' });
   const [next, setNext] = useState({ quote: 1, invoice: 1 });
@@ -84,6 +88,12 @@ export default function DocumentSettings() {
         <View style={{ flex: 1 }}><TextField label="Invoice prefix" value={prefixes.invoice} onChangeText={(v) => setPrefixes((p) => ({ ...p, invoice: v }))} autoCapitalize="characters" error={errors.prefix} hint={`Next: ${prefixes.invoice}${pad(next.invoice)}`} /></View>
       </View>
       <Text variant="caption" color="textMuted">Numbers are assigned once, in order, when a document is issued. Voided numbers are never reused.</Text>
+      <SectionTitle title="Language of new documents" />
+      {langPro.allowed || settings.documentLanguage !== 'en' ? (
+        <SelectField label="Document language" value={settings.documentLanguage as DocumentLanguage} options={DOCUMENT_LANGUAGES.map((l) => ({ value: l, label: LANGUAGE_NAMES[l] }))} onChange={(v) => setSetting(db, 'documentLanguage', v)} hint="Printed labels only. You can change it on each draft." />
+      ) : (
+        <ProLockedRow feature="languages" />
+      )}
       <SectionTitle title="PDF paper size" />
       <Segmented value={settings.paper} onChange={(v) => setSetting(db, 'paper', v)} options={[{ value: 'A4', label: 'A4' }, { value: 'Letter', label: 'US Letter' }]} />
     </Screen>

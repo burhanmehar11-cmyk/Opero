@@ -1,7 +1,7 @@
-import { Redirect } from 'expo-router';
+import { Redirect, useFocusEffect, usePathname } from 'expo-router';
 import { Tabs } from 'expo-router/tabs';
-import { useEffect } from 'react';
-import { AppState } from 'react-native';
+import { useCallback, useEffect, useRef } from 'react';
+import { AppState, BackHandler, Platform, ToastAndroid } from 'react-native';
 
 import { TabBar } from '@/components/tab-bar';
 import { syncStorePurchases } from '@/features/billing/store';
@@ -20,6 +20,23 @@ export default function TabsLayout() {
     const sub = AppState.addEventListener('change', (s) => s === 'active' && check());
     return () => sub.remove();
   }, [db]);
+  // Android: on Today, the first Back shows a hint and only a second Back within 2 s leaves.
+  const pathname = usePathname();
+  const lastBack = useRef(0);
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== 'android') return;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (pathname !== '/') return false;
+        const now = Date.now();
+        if (now - lastBack.current < 2000) return false;
+        lastBack.current = now;
+        ToastAndroid.show('Press back again to exit', ToastAndroid.SHORT);
+        return true;
+      });
+      return () => sub.remove();
+    }, [pathname]),
+  );
   if (!workspace) return <Redirect href="/onboarding" />;
   return (
     <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>

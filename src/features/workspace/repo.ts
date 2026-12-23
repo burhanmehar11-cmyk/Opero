@@ -87,13 +87,14 @@ export async function createWorkspace(db: Db, input: WorkspaceInput): Promise<Wo
   await db.transaction(async (tx) => {
     await tx.run(
       `INSERT INTO workspaces (id, name, business_type, owner_name, currency, locale, timezone, email, phone, address, tax_id,
-        default_tax_rate_bp, payment_terms_days, quote_validity_days, payment_instructions, payment_link, document_footer, logo_uri, is_demo, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        default_tax_rate_bp, payment_terms_days, quote_validity_days, payment_instructions, payment_link, document_footer, logo_uri, website, tax_label, license_number, is_demo, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id, v.name, v.business_type ?? null, v.owner_name ?? null, v.currency, v.locale, v.timezone,
         v.email ?? null, v.phone ?? null, v.address ?? null, v.tax_id ?? null,
         v.default_tax_rate_bp ?? 0, v.payment_terms_days ?? 14, v.quote_validity_days ?? 30,
-        v.payment_instructions ?? null, v.payment_link ?? null, v.document_footer ?? null, v.logo_uri ?? null, v.is_demo ? 1 : 0, now, now,
+        v.payment_instructions ?? null, v.payment_link ?? null, v.document_footer ?? null, v.logo_uri ?? null,
+        v.website ?? null, v.tax_label ?? null, v.license_number ?? null, v.is_demo ? 1 : 0, now, now,
       ],
     );
     await tx.run(

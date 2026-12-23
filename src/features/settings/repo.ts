@@ -66,6 +66,10 @@ export interface AppSettings {
   ratePrompt: { asked: number; lastAskedAt: string | null };
   /** One-time tips already dismissed. */
   tipsSeen: string[];
+  /** Local invoice due-date alerts, in days relative to the due date. Empty = off. */
+  invoiceAlerts: number[];
+  /** PDF language for new documents ('en' = English). */
+  documentLanguage: string;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -86,6 +90,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   documentAccent: null,
   ratePrompt: { asked: 0, lastAskedAt: null },
   tipsSeen: [],
+  invoiceAlerts: [],
+  documentLanguage: 'en',
 };
 
 export async function getSettings(db: Db): Promise<AppSettings> {

@@ -17,7 +17,9 @@ import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ErrorState } from '@/components/states';
+import { reconcileInvoiceAlerts } from '@/features/notifications/invoice-alerts';
 import { initNotifications, reconcileReminders } from '@/features/notifications/reminders';
+import { onChange } from '@/db/events';
 import { DatabaseProvider, useDb } from '@/providers/database-provider';
 import { useWorkspaceState, WorkspaceProvider } from '@/providers/workspace-provider';
 import { darkColors, lightColors } from '@/theme/colors';
@@ -85,11 +87,24 @@ function AppStack({ ready }: { ready: boolean }) {
     if (workspace) reconcileReminders(db, workspace.id);
   }, [db, workspace?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Tapping a reminder opens the task.
+  // Invoice due-date alerts follow invoices and payments (debounced; local only).
+  useEffect(() => {
+    if (!workspace) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const run = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => reconcileInvoiceAlerts(db, workspace), 2000);
+    };
+    run();
+    const off = onChange((t) => (t.has('documents') || t.has('payment_records')) && run());
+    return () => { clearTimeout(timer); off(); };
+  }, [db, workspace]);
+
+  // Tapping a reminder opens the task; an invoice alert opens the invoice.
   const lastResponse = Notifications.useLastNotificationResponse();
   useEffect(() => {
     const url = (lastResponse?.notification.request.content.data as { url?: unknown } | undefined)?.url;
-    if (ready && workspace && typeof url === 'string' && url.startsWith('/tasks/')) {
+    if (ready && workspace && typeof url === 'string' && (url.startsWith('/tasks/') || url.startsWith('/documents/'))) {
       router.push(url as never);
     }
   }, [lastResponse, ready, workspace]);
@@ -155,6 +170,7 @@ function AppStack({ ready }: { ready: boolean }) {
         <Stack.Screen name="signatures/index" options={{ headerBackTitle: 'Back', title: '' }} />
         <Stack.Screen name="signatures/draw" options={sheet} />
         <Stack.Screen name="documents/sign" options={sheet} />
+        <Stack.Screen name="documents/customize" options={{ headerBackTitle: 'Back', title: 'Customize' }} />
         <Stack.Screen name="items/index" options={{ headerBackTitle: 'Back', title: '' }} />
         <Stack.Screen name="items/edit" options={sheet} />
         <Stack.Screen name="texts/index" options={{ headerBackTitle: 'Back', title: '' }} />

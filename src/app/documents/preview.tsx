@@ -63,7 +63,10 @@ export default function PdfPreview() {
       scroll={false}
       footer={doc ? (
         isDraft ? (
-          <Button title="Back to editor" size="lg" fullWidth onPress={() => router.back()} />
+          <>
+            <Button title="Customize look" size="lg" fullWidth onPress={() => router.push({ pathname: '/documents/customize', params: { id } })} />
+            <Button title="Back to editor" variant="link" fullWidth onPress={() => router.back()} />
+          </>
         ) : (
           <>
             <Button title="Share PDF" size="lg" fullWidth loading={sharing} onPress={share} />

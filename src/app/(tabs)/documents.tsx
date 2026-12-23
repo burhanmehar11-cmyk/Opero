@@ -23,9 +23,9 @@ import { useWorkspace } from '@/providers/workspace-provider';
 import { useTheme } from '@/theme/theme-provider';
 import { fonts, radius, space } from '@/theme/tokens';
 
-const QUOTE_FILTERS: DocumentFilter[] = ['all', 'draft', 'open', 'accepted', 'closed'];
+const QUOTE_FILTERS: DocumentFilter[] = ['all', 'open', 'accepted', 'expired', 'closed', 'draft'];
 const INVOICE_FILTERS: DocumentFilter[] = ['all', 'open', 'partial', 'overdue', 'paid', 'draft'];
-const LABEL: Record<DocumentFilter, string> = { all: 'All', draft: 'Drafts', open: 'Open', partial: 'Partially paid', overdue: 'Overdue', paid: 'Paid', accepted: 'Accepted', closed: 'Closed' };
+const LABEL: Record<DocumentFilter, string> = { all: 'All', draft: 'Drafts', open: 'Open', partial: 'Partially paid', expired: 'Expired', overdue: 'Overdue', paid: 'Paid', accepted: 'Accepted', closed: 'Closed' };
 
 export default function Documents() {
   const params = useLocalSearchParams<{ tab?: DocumentType; filter?: DocumentFilter; currency?: string }>();

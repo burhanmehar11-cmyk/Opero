@@ -204,7 +204,7 @@ const LIST_SELECT = `
     COALESCE((SELECT SUM(CASE p.kind WHEN 'reversal' THEN -p.amount_minor ELSE p.amount_minor END) FROM payment_records p WHERE p.document_id = d.id), 0) AS paid_minor
   FROM documents d LEFT JOIN customers c ON c.id = d.customer_id`;
 
-export type DocumentFilter = 'all' | 'draft' | 'open' | 'overdue' | 'paid' | 'accepted' | 'closed' | 'partial';
+export type DocumentFilter = 'all' | 'draft' | 'open' | 'overdue' | 'paid' | 'accepted' | 'closed' | 'partial' | 'expired';
 
 export function matchesFilter(d: DocumentListItem, filter: DocumentFilter, today: LocalDate): boolean {
   const s = deriveState(d, today);
@@ -215,6 +215,7 @@ export function matchesFilter(d: DocumentListItem, filter: DocumentFilter, today
     case 'overdue': return s.isOverdue;
     case 'paid': return s.displayStatus === 'paid';
     case 'partial': return s.displayStatus === 'partially_paid';
+    case 'expired': return s.isExpired;
     case 'accepted': return d.status === 'accepted';
     case 'closed': return ['void', 'declined', 'paid', 'expired', 'accepted'].includes(s.displayStatus);
   }
@@ -357,6 +358,14 @@ export async function createDraft(db: Db, ws: Workspace, input: CreateDraftInput
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [newId(), ws.id, id, pos++, it.description, it.quantity_milli, it.unit_price_minor, it.tax_rate_bp ?? ws.default_tax_rate_bp, it.cost_minor ?? null, it.unit ?? null, it.discount_type ?? 'none', it.discount_type && it.discount_type !== 'none' ? it.discount_value ?? 0 : 0, now, now],
       );
+    }
+    // The workspace's default document language (a setting; English when unset).
+    const lang = await tx.get<{ value: string }>("SELECT value FROM app_settings WHERE key = 'documentLanguage'");
+    try {
+      const l: unknown = lang ? JSON.parse(lang.value) : null;
+      if (typeof l === 'string' && l !== 'en' && (DOCUMENT_LANGUAGES as readonly string[]).includes(l)) await tx.run('UPDATE documents SET language = ? WHERE id = ?', [l, id]);
+    } catch {
+      // ignore a corrupt setting
     }
     await recalc(tx, id);
     await logActivity(tx, {
