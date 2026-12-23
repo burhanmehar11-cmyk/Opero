@@ -41,7 +41,7 @@ The smallest useful step: "lost my phone, got everything back".
 4. Settings: account email, last backup time, Sign out, Delete account (deletes the cloud copy; local data stays).
 5. Privacy policy, Terms and Play **Data safety** form updated before release.
 
-Ships as **v8** (new native build because of Google sign-in). Reuses tested backup code, so risk is low.
+Ships as **v8** (new native build because of Google sign-in), together with the foldable and tablet layouts in `docs/LARGE_SCREENS_PLAN.md` (D-046). Reuses tested backup code, so risk is low.
 
 ### Phase 2: live sync between two phones
 1. Local `sync_operations` queue (new migration): each write records table, row id, and a change counter.
