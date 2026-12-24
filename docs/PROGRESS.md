@@ -109,6 +109,12 @@ purchase on the internal track before production.
 Before release: Play **Data safety** has no new collected data (contacts and photos stay on the device), but the
 contacts permission needs a check in Play Console; device tests on a phone and a Pixel Fold emulator.
 
+## Website SEO and blog (24 Dec 2026)
+100 articles on operopro.app (`/blog/`, `/compare/`; source `scripts/site/blog/`), structured data, Open Graph, sitemap
+with lastmod, RSS, new nav/footer and the official Google Play badge. Rules for adding articles: docs/SEO.md. Build checks
+every `[[slug]]` link; a checker found 0 broken links and 0 duplicate titles/descriptions across 122 pages. Next: submit
+the sitemap in Google Search Console and Bing Webmaster Tools (founder's accounts).
+
 ## InvoiceBase / Invoice Manager parity (23 Dec 2026, D-047)
 On branch `claude/determined-keller-9gtzvd`, not on `main` yet (merging starts an OTA). See docs/FEATURE_PARITY_PLAN.md
 for the done / v8 / approval / to-build lists. `npm run check`: 33 suites, 281 tests. Checked in a web export with sample

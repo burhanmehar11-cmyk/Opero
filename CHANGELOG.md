@@ -2,6 +2,12 @@
 
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/); versioning: SemVer.
 
+## Website — 2026-12-24
+
+- Blog and comparison hub on operopro.app: 100 articles (19 comparisons, invoicing, quotes, getting paid, 29 trade guides, running a business, using Opero), with categories, related articles, FAQ and an RSS feed.
+- SEO: structured data (Organization, WebSite, SoftwareApplication, BlogPosting, Breadcrumb, FAQ), Open Graph/Twitter tags, sitemap with lastmod, new navigation, mobile menu and footer link groups.
+- Official Google Play badge on every download button.
+
 ## [0.3.0] — build 9 (2026-12-24, internal testing)
 ### Added
 - **Take photo** for attachments, signatures and expense receipts, as well as choosing from your gallery.

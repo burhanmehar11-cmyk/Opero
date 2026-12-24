@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 import { appLogo, appLogoPair } from './app-logos.mjs';
 import { toolLinks, toolPages, toolsScript } from './tools-pages.mjs';
+import { buildBlog, CATEGORIES, loadPosts, postPath } from './blog/engine.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const out = (f, html) => {
@@ -84,7 +85,13 @@ function qrSvg() {
   return `<svg class="qr" viewBox="0 0 21 21" shape-rendering="crispEdges" fill="#0E2A23" aria-hidden="true">${cells.join('')}${f(0, 0)}${f(14, 0)}${f(0, 14)}</svg>`;
 }
 
-const page = ({ file, title, description, body, current, nav, checkout = false, noindex = false }) => `<!doctype html>
+const NAV = [['/#features', 'Features', ''], ['/tools/', 'Free tools', 'tools'], ['/compare/', 'Compare', 'compare'], ['/blog/', 'Blog', 'blog'], ['/pricing.html', 'Pricing', 'pricing.html'], ['/support.html', 'Support', 'support.html']];
+const navLinks = (current, nav) => NAV.map(([href, label, f]) => `<a href="${href}"${f && (current === f || nav === f) ? ' aria-current="page"' : ''}>${label}</a>`).join('');
+const jsonLd = (items) => (items ?? []).map((o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`).join('\n');
+/** Filled in after the blog loads: footer link groups. */
+let footerGroups = [];
+
+const page = ({ file, title, description, body, current, nav, checkout = false, noindex = false, ld, ogType = 'website', published, modified }) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -95,7 +102,15 @@ const page = ({ file, title, description, body, current, nav, checkout = false, 
 <meta property="og:title" content="${title}">
 <meta property="og:description" content="${description}">
 <meta property="og:image" content="https://${SITE.domain}/assets/img/og.png">
-<meta property="og:type" content="website">
+<meta property="og:type" content="${ogType}">
+<meta property="og:url" content="https://${SITE.domain}/${urlPath(file)}">
+<meta property="og:site_name" content="Opero">
+<meta property="og:locale" content="en_US">${published ? `\n<meta property="article:published_time" content="${published}">\n<meta property="article:modified_time" content="${modified || published}">` : ''}
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${title}">
+<meta name="twitter:description" content="${description}">
+<meta name="twitter:image" content="https://${SITE.domain}/assets/img/og.png">
+<link rel="alternate" type="application/rss+xml" title="Opero blog" href="/blog/feed.xml">
 <meta name="theme-color" content="#F5F7FB" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#080D1A" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/assets/img/favicon.png">
@@ -114,16 +129,16 @@ const page = ({ file, title, description, body, current, nav, checkout = false, 
 })();
 </script>
 <link rel="stylesheet" href="/assets/site.css">
+${jsonLd(ld)}
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site"><div class="wrap">
   <a class="brand" href="/" aria-label="Opero home"><img src="/assets/img/opero-symbol.svg" alt=""><span class="wordmark">opero</span></a>
   <nav class="top" aria-label="Main">
-    ${[['/#features', 'Features', ''], ['/#how', 'How it works', ''], ['/tools/', 'Free tools', 'tools'], ['/pricing.html', 'Pricing', 'pricing.html'], ['/#faq', 'FAQ', ''], ['/support.html', 'Support', 'support.html']]
-      .map(([href, label, f]) => `<a href="${href}"${f && (current === f || nav === f) ? ' aria-current="page"' : ''}>${label}</a>`)
-      .join('')}
+    ${navLinks(current, nav)}
   </nav>
+  <details class="menu"><summary aria-label="Menu">Menu</summary><nav aria-label="Main (mobile)">${navLinks(current, nav)}</nav></details>
   <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch between light and dark theme">${icon.sun}${icon.moon}</button>
   <a class="button primary sm" href="/pricing.html">Get Opero</a>
 </div></header>
@@ -132,9 +147,7 @@ ${body}
 </main>
 <footer class="site"><div class="wrap">
   <div><span class="wordmark">opero</span><p class="small">${SITE.tagline}<br>© 2026 ${SITE.name}. All rights reserved.</p></div>
-  <nav aria-label="Legal and support">
-    <a href="/tools/">Free business tools</a><a href="/pricing.html">Pricing</a><a href="/support.html">Contact &amp; Support</a><a href="/privacy.html">Privacy Policy</a><a href="/terms.html">Terms of Service</a><a href="/refunds.html">Refund Policy</a>
-  </nav>
+  <div class="footer-links">${footerGroups.map(([h, links]) => `<nav aria-label="${h}"><p class="footer-h">${h}</p>${links.map(([href, label]) => `<a href="${href}">${label}</a>`).join('')}</nav>`).join('')}</div>
   <div>
     <p class="small" id="theme-label" style="margin:0 0 8px">Theme</p>
     <div class="theme-switch" role="group" aria-labelledby="theme-label">
@@ -299,8 +312,11 @@ const faqBlock = (heading = 'Questions people ask first.') => `
 </div>`;
 
 const betaMail = `mailto:${SITE.supportEmail}?subject=${encodeURIComponent('Join the Opero Android beta')}&body=${encodeURIComponent('Hi, I’d like to try Opero. The Google account I use on my Android phone is: ')}`;
+// Official Google Play badge (Google brand guidelines: use the badge artwork unchanged; only the
+// transparent margin was trimmed). Black on both themes, like the Play Store.
+const playBadge = `<a class="play-badge" href="${SITE.playUrl}" rel="noopener"><img src="/assets/img/google-play-badge.png" width="564" height="168" alt="Get it on Google Play"></a>`;
 const getButton = live
-  ? `<a class="button primary" href="${SITE.playUrl}" rel="noopener">Get it on Google Play</a>`
+  ? playBadge
   : prereg
     ? `<a class="button primary" href="${SITE.playUrl}" rel="noopener">Pre-register on Google Play</a>`
     : `<a class="button primary" href="${betaMail}">Join the Android beta</a>`;
@@ -621,8 +637,42 @@ const checkoutTest = `
 
 const notFound = `<div class="wrap doc"><h1>Page not found</h1><p><a href="/">Back to Opero</a></p></div>`;
 
+// Blog + comparisons (scripts/site/blog). Loaded before the pages so the footer can link to them.
+const posts = await loadPosts();
+const playCta = live ? playBadge : `<a class="button primary" href="/#get">Get Opero</a>`;
+const blog = buildBlog(posts, SITE, { playCta });
+const top = (cat, n) => posts.filter((p) => p.cat === cat).slice(0, n).map((p) => [postPath(p), p.navTitle || p.title]);
+footerGroups = [
+  ['Product', [['/#features', 'Features'], ['/pricing.html', 'Pricing'], ...(live ? [[SITE.playUrl, 'Get it on Google Play']] : []), ['/support.html', 'Contact &amp; Support']]],
+  ['Free tools', toolLinks.map((t) => [t.href, t.name])],
+  ['Compare', [...top('compare', 6), ['/compare/', 'All comparisons']]],
+  ['Guides', [...Object.entries(CATEGORIES).filter(([k]) => k !== 'compare' && posts.some((p) => p.cat === k)).map(([, c]) => [c.path, c.name]), ['/blog/', 'All articles'], ['/blog/feed.xml', 'RSS feed']]],
+  ['Legal', [['/privacy.html', 'Privacy Policy'], ['/terms.html', 'Terms of Service'], ['/refunds.html', 'Refund Policy']]],
+];
+
+const homeLd = [
+  { '@context': 'https://schema.org', '@type': 'Organization', name: 'Opero', url: `https://${SITE.domain}/`, logo: `https://${SITE.domain}/assets/img/app-icon.png`, email: SITE.supportEmail, sameAs: live ? [SITE.playUrl] : [] },
+  { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Opero', url: `https://${SITE.domain}/` },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'Opero: Invoice & Quote Maker',
+    operatingSystem: 'Android',
+    applicationCategory: 'BusinessApplication',
+    description: 'Voice-first quotes, invoices and payment links for freelancers. Works offline, no account needed.',
+    url: `https://${SITE.domain}/`,
+    ...(live ? { installUrl: SITE.playUrl, downloadUrl: SITE.playUrl } : {}),
+    offers: [
+      { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'USD' },
+      { '@type': 'Offer', name: 'Opero Pro (monthly)', price: SITE.monthly.replace(/[^0-9.]/g, ''), priceCurrency: 'USD' },
+      { '@type': 'Offer', name: 'Opero Pro (yearly)', price: SITE.annual.replace(/[^0-9.]/g, ''), priceCurrency: 'USD' },
+    ],
+  },
+  { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqItems.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a.replace(/<[^>]+>/g, '') } })) },
+];
+
 const pages = [
-  { file: 'index.html', title: 'Opero — Voice-first quotes, invoices and payment links for freelancers', description: 'Say what you agreed with a client. Opero drafts the quote or invoice with your logo and payment link, adds the client and reminds you to follow up. Works offline, no account needed.', body: home, checkout: checkoutOn },
+  { file: 'index.html', ld: homeLd, title: 'Opero — Voice-first quotes, invoices and payment links for freelancers', description: 'Say what you agreed with a client. Opero drafts the quote or invoice with your logo and payment link, adds the client and reminds you to follow up. Works offline, no account needed.', body: home, checkout: checkoutOn },
   { file: 'pricing.html', title: 'Pricing — Opero', description: `Free plan, or Opero Pro for ${SITE.monthly}/month or ${SITE.annual}/year. ${live ? 'Free for now.' : 'Free during the beta.'}`, body: pricing, checkout: checkoutOn },
   { file: 'terms.html', title: 'Terms of Service — Opero', description: 'Terms of Service for the Opero app and website.', body: terms },
   { file: 'privacy.html', title: 'Privacy Policy — Opero', description: 'How Opero handles information.', body: privacy },
@@ -633,16 +683,18 @@ const pages = [
   // The unlisted test page only exists while web sales are on (D-038: Google Play only for now).
   ...(checkoutOn ? [{ file: 'checkout-test.html', title: 'Checkout test — Opero', description: 'Internal checkout test.', body: checkoutTest, checkout: true, noindex: true }] : []),
 ];
-pages.push(...toolPages);
+pages.push(...toolPages, ...blog.pages);
 for (const p of pages) out(p.file, page({ ...p, current: p.file }));
 out('assets/tools.js', toolsScript(root));
+out('blog/feed.xml', blog.feed);
 
 // Search engines: every public page except the 404 and noindex pages.
+const siteDate = new Date(`${SITE.updated} 12:00 UTC`).toISOString().slice(0, 10);
 const listed = pages.filter((p) => !p.noindex && p.file !== '404.html');
 out('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${listed.map((p) => `  <url><loc>https://${SITE.domain}/${urlPath(p.file)}</loc></url>`).join('\n')}
+${listed.map((p) => `  <url><loc>https://${SITE.domain}/${urlPath(p.file)}</loc><lastmod>${p.lastmod || siteDate}</lastmod></url>`).join('\n')}
 </urlset>
 `);
 out('robots.txt', `User-agent: *\nAllow: /\nDisallow: /thanks.html\n\nSitemap: https://${SITE.domain}/sitemap.xml\n`);
-console.log(`Built ${pages.length} pages, sitemap and tools script into site/`);
+console.log(`Built ${pages.length} pages (${posts.length} articles), sitemap, feed and tools script into site/`);
