@@ -2,7 +2,7 @@
 
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/); versioning: SemVer.
 
-## [Unreleased] — v8 (2026-12-24, needs a new Play build)
+## [0.3.0] — build 9 (2026-12-24, internal testing)
 ### Added
 - **Take photo** for attachments, signatures and expense receipts, as well as choosing from your gallery.
 - **Import from contacts** when adding a customer: pick one contact and Opero fills in the name, company, email, phone and address it has. Opero only reads the contact you choose and never changes your contacts.
