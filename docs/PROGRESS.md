@@ -95,6 +95,14 @@ Device checks pending: QR scanning from a printed PDF, WhatsApp/SMS hand-off, re
 - Optional Google/email account with encrypted cloud backup (v8), then two-phone sync. Plan and open questions: `docs/ACCOUNTS_SYNC_PLAN.md`. Not started; needs founder approvals listed there.
 - Foldable and tablet layouts in the same v8 build (D-046): centred column on medium screens, two panes on wide screens, real foldable screenshots for Play afterwards. Plan: `docs/LARGE_SCREENS_PLAN.md`. Not started.
 
+## v8 (24 Dec 2026, branch `claude/determined-keller-9gtzvd`, needs a new native build)
+Sign-in and cloud backup are **not** in v8 (founder, 24 Dec 2026: "skip signing"; D-045 stays planned).
+New native modules: expo-contacts (READ_CONTACTS only; WRITE_CONTACTS blocked), expo-store-review, expo-screen-orientation;
+`orientation: default`. Built: take photo, import from contacts, send as image, Play review card, foldable/tablet layouts
+(docs/LARGE_SCREENS_PLAN.md). Privacy policy updated for camera and contacts (site source; live after merge).
+Before release: Play **Data safety** has no new collected data (contacts and photos stay on the device), but the
+contacts permission needs a check in Play Console; device tests on a phone and a Pixel Fold emulator.
+
 ## InvoiceBase / Invoice Manager parity (23 Dec 2026, D-047)
 On branch `claude/determined-keller-9gtzvd`, not on `main` yet (merging starts an OTA). See docs/FEATURE_PARITY_PLAN.md
 for the done / v8 / approval / to-build lists. `npm run check`: 33 suites, 281 tests. Checked in a web export with sample

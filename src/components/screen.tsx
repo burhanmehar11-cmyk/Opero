@@ -54,7 +54,7 @@ export function Screen({ children, scroll = true, topInset, bottomInset = true, 
       </FadeIn>
       {footer && (
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.md), backgroundColor: colors.background }]}>
-          <View style={[styles.column, styles.footerInner]}>{footer}</View>
+          <View style={styles.footerInner}>{footer}</View>
         </View>
       )}
     </KeyboardAvoidingView>
@@ -65,7 +65,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingHorizontal: gutter, paddingTop: space.md, gap: space.xl },
   footer: { paddingHorizontal: gutter, paddingTop: space.md },
-  footerInner: { gap: space.xs },
+  // Same width as the content column inside its padding.
+  footerInner: { gap: space.xs, width: '100%', maxWidth: CONTENT_MAX_WIDTH - 2 * gutter, alignSelf: 'center' },
   // Phones fill the width; on foldables and tablets content keeps a readable centred column.
   column: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center' },
 });

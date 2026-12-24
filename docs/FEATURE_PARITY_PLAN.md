@@ -32,7 +32,7 @@ filters incl. Partially paid and quote Expired, month headers); **Report** (peri
 paid/unpaid/overdue %, bar/line trend, clients and items by revenue); local invoice due-date notifications (5/3/1 days
 before, due day, 1 day overdue); rate us (honest), feedback, invite a friend; Android press-back-again-to-exit.
 Deliberately different: Items stays in More and the editor (a 6th bottom slot next to Capture is too cramped).
-Needs build v8 (native): Take photo, Import from contacts, Send as image, Play in-app review.
+Built for v8 (24 Dec 2026, branch): Take photo (camera already in builds 7–8), Import from contacts (expo-contacts, read-only), Send as image (drawn inside the WebView, no new module), Play in-app review after the third paid invoice (expo-store-review).
 Needs founder approval: `ENFORCE_LIMITS`, lifetime product, referral rewards (server), app UI translation.
 Still to build (Invoice Manager): receipts, credit notes, custom fields, CSV import, customer ledger, suppliers/POs,
 inventory, POS, multiple businesses.

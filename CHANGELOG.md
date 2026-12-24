@@ -2,6 +2,15 @@
 
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/); versioning: SemVer.
 
+## [Unreleased] — v8 (2026-12-24, needs a new Play build)
+### Added
+- **Take photo** for attachments, signatures and expense receipts, as well as choosing from your gallery.
+- **Import from contacts** when adding a customer: pick one contact and Opero fills in the name, company, email, phone and address it has. Opero only reads the contact you choose and never changes your contacts.
+- **Send as image:** on the Send screen choose PDF or Image; the image is one picture of the whole quote or invoice, made on your phone.
+- **Foldables and tablets:** a side navigation rail, customers and documents open next to the list, and content stays in a readable column. Phones stay in portrait.
+### Changed
+- The rating request now uses Google Play's own review card, after your third fully paid invoice (at most twice, 60+ days apart).
+
 ## [Unreleased] — 2026-12-23
 ### Added
 - **Templates:** 24 invoice and quote designs in six styles (6 free), accent colours, and a **Customize** screen with a live preview of your document — template, colour, font size, PAID stamp, signature, logo and language.

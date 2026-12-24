@@ -29,7 +29,7 @@ const SITE = {
   supportEmail: 'support@operopro.app',
   // Legal operator name shown in Terms/Privacy. Set to the registered business or sole trader name.
   operator: process.env.OPERO_LEGAL_NAME || 'Opero',
-  updated: '8 December 2026',
+  updated: '24 December 2026',
   // Keep in sync with src/features/billing/plans.ts (docs/DECISIONS.md D-036).
   monthly: 'US$9.99',
   annual: 'US$79.99',
@@ -524,8 +524,8 @@ const privacy = `
   <p>We use Google's Gemini API on its free (unpaid) service. Under Google's terms for that service, Google may use the text to provide, improve and develop its products and services, and human reviewers may read it. Do not include passwords, payment card numbers or other sensitive information in Capture while Opero AI is on. You can turn Opero AI off at any time; Capture then works fully on your device.</p>
   <h2>Voice</h2>
   <p>If you choose to record, your device's speech recognition converts speech to text — on the device where supported, otherwise by Apple or Google under their privacy terms. Opero does not store recordings. You can turn off keeping capture text in the app.</p>
-  <h2>Notifications, photos and files</h2>
-  <p>Reminders are scheduled locally. Photo access is used only if you choose a logo. PDFs, backups and email drafts go wherever you choose to share them and may contain your customers' details.</p>
+  <h2>Notifications, camera, photos, contacts and files</h2>
+  <p>Reminders and invoice due-date alerts are scheduled locally on your device. The camera and your photos are used only when you choose to take or pick a picture (a logo, a signature, a receipt or a photo attached to a document); the copy stays in the app. Contacts are read only when you tap “Import from contacts”, and only the one contact you pick is copied into your customer list on your device; Opero never changes your contacts. PDFs, images, backups and email drafts go wherever you choose to share them and may contain your customers' details.</p>
   <h2>Purchases</h2>
   <p>If you buy Opero Pro on the web, Paddle.com processes your payment as Merchant of Record and handles your billing details under <a href="https://www.paddle.com/legal/privacy">Paddle's privacy policy</a>; we receive limited purchase information (such as your email, plan and subscription status) to provide your subscription. In-app purchases are processed by Apple or Google.</p>
   <h2>Opero Pro codes</h2>

@@ -1,7 +1,14 @@
 # Plan: foldables and tablets (v8)
 
-Status: **planned, not started.** Added to the v8 build by the founder on 23 Dec 2026. Decision D-046.
-Ships in the same native build as Phase 1 of `docs/ACCOUNTS_SYNC_PLAN.md`. The build and the Play upload need founder approval.
+Status: **built on the branch (24 Dec 2026), not yet in a build.** Added to the v8 build by the founder on 23 Dec 2026. Decision D-046.
+
+Built: `useSizeClass()` (`src/theme/size-class.ts`); `Screen` keeps a centred 720 dp column; Customers and Documents
+show list | record on expanded (`components/two-pane.tsx`, `components/pane.tsx`; detail screens moved to
+`components/screens/`); navigation rail on expanded (`tab-bar.tsx`); `orientation: default` with a runtime portrait lock
+on phones (`features/device/orientation.ts`). Checked in a web export at 1280×800 and 720×900.
+Not yet: two panes for Get paid and Tasks, sheets as centred panels, device tests (Pixel Fold / Tablet emulator),
+foldable Play screenshots.
+Ships in v8 without sign-in (D-048); accounts (`docs/ACCOUNTS_SYNC_PLAN.md`) come later. The build and the Play upload need founder approval.
 
 ## Why
 - Today Opero is phone-only: `orientation: "portrait"` in `app.json` and no layout above phone width.
