@@ -38,7 +38,7 @@ const SITE = {
   proAi: 300,
   // Google Play state: 'off' (closed testing; listing returns 404), 'preregister' (listing public with a
   // Pre-register button, app not installable yet) or 'live' (app installable). Set it to match Play Console.
-  play: process.env.OPERO_PLAY || 'off',
+  play: process.env.OPERO_PLAY || 'live',
   playUrl: 'https://play.google.com/store/apps/details?id=app.operopro',
 };
 if (!['off', 'preregister', 'live'].includes(SITE.play)) throw new Error(`SITE.play must be off, preregister or live, not ${SITE.play}`);
