@@ -4,14 +4,16 @@ import { Alert, AppState, Pressable, StyleSheet, View } from 'react-native';
 
 import { BrandLogo } from '@/components/brand-logo';
 import { Button } from '@/components/button';
+import { useDocumentImage } from '@/components/document-image';
 import { Icon } from '@/components/icon';
 import { InfoNote, PageHeader, SectionTitle, SummaryRow, TextLink } from '@/components/ledger';
 import { Screen } from '@/components/screen';
+import { Segmented } from '@/components/segmented';
 import { Banner, EmptyState, LoadingState } from '@/components/states';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
 import { getCustomer } from '@/features/customers/repo';
-import { createPdf, pdfExtras } from '@/features/documents/pdf';
+import { createPdf, pdfExtras, previewHtml } from '@/features/documents/pdf';
 import { businessSnapshot, deriveState, getDocument, markSent, parseSnapshot, typeLabel, type CustomerSnapshot } from '@/features/documents/repo';
 import { logSendOpened } from '@/features/send/activity';
 import { buildSendMessage, internationalDigits, sendSubject } from '@/features/send/message';
@@ -54,9 +56,11 @@ export default function SendDocument() {
   }, []);
 
   const data = q.data;
+  const [format, setFormat] = useState<'pdf' | 'image'>('pdf');
+  const image = useDocumentImage();
   const draft = useMemo(
-    () => (data ? buildSendMessage(data.doc, data.snap ?? (data.contact.name ? { name: data.contact.name } : null), { businessName: ws.name, senderName: ws.owner_name, locale: ws.locale, today }) : ''),
-    [data, ws.name, ws.owner_name, ws.locale, today],
+    () => (data ? buildSendMessage(data.doc, data.snap ?? (data.contact.name ? { name: data.contact.name } : null), { businessName: ws.name, senderName: ws.owner_name, locale: ws.locale, today, attachment: format }) : ''),
+    [data, ws.name, ws.owner_name, ws.locale, today, format],
   );
   const [edited, setEdited] = useState<string | null>(null);
   const message = edited ?? draft;
@@ -78,7 +82,11 @@ export default function SendDocument() {
     if (!data) return;
     const { doc } = data;
     const outcome = await sendVia(target, {
-      makePdf: async () => createPdf({ doc, business: businessSnapshot(ws), customer: data.snap, locale: ws.locale, today, paper: settings.paper, ...(await pdfExtras(db, doc, settings)) }),
+      makeFile: async () => {
+        const ctx = { doc, business: businessSnapshot(ws), customer: data.snap, locale: ws.locale, today, paper: settings.paper, ...(await pdfExtras(db, doc, settings)) };
+        if (format === 'image') return { uri: await image.make(await previewHtml(ctx), `${typeLabel(doc.type)} ${doc.number ?? 'draft'}`), mime: 'image/png' as const };
+        return { uri: await createPdf(ctx), mime: 'application/pdf' as const };
+      },
       message,
       subject: sendSubject(doc, ws.name),
       phone: data.contact.phone,
@@ -110,12 +118,13 @@ export default function SendDocument() {
   const name = contact.name?.replace(/^Sample · /, '') ?? null;
   const first = name?.split(/\s+/)[0] ?? 'your customer';
   const attach = canAttachPdf();
+  const kind = format === 'image' ? 'Image' : 'PDF';
   const waChat = internationalDigits(contact.phone) ? `opens ${first}’s chat` : 'you pick the chat';
   const meta: Record<SendTarget, string> = {
-    whatsapp: attach ? `PDF + message · ${waChat}` : 'Message with payment link · you pick the chat',
-    whatsapp_business: `PDF + message · ${waChat}`,
-    email: contact.email ? `${attach ? 'PDF attached' : 'Message only'} · to ${contact.email}` : `${attach ? 'PDF attached' : 'Message only'} · Gmail, Outlook or your mail app`,
-    telegram: 'PDF + message · you pick the chat',
+    whatsapp: attach ? `${kind} + message · ${waChat}` : 'Message with payment link · you pick the chat',
+    whatsapp_business: `${kind} + message · ${waChat}`,
+    email: contact.email ? `${attach ? `${kind} attached` : 'Message only'} · to ${contact.email}` : `${attach ? `${kind} attached` : 'Message only'} · Gmail, Outlook or your mail app`,
+    telegram: `${kind} + message · you pick the chat`,
     sms: contact.phone ? `Message with link · to ${contact.phone}` : 'Message with link · no PDF in texts',
     more: 'Opens the share menu: Slack, Drive, Outlook…',
   };
@@ -142,6 +151,14 @@ export default function SendDocument() {
       ) : null}
 
       <SummaryRow label={doc.type === 'invoice' ? (s.isOpen ? 'Balance due' : 'Total') : 'Quote total'} value={formatCode(doc.type === 'invoice' && s.isOpen ? s.balance : doc.total_minor, doc.currency, ws.locale)} strong />
+
+      {attach ? (
+        <View style={{ gap: space.xs }}>
+          <SectionTitle title="Send as" />
+          <Segmented value={format} onChange={(v) => { setFormat(v); setEdited(null); }} options={[{ value: 'pdf', label: 'PDF' }, { value: 'image', label: 'Image' }]} />
+          {format === 'image' ? <Text variant="caption" color="textMuted">One picture of the whole {noun.toLowerCase()}, easy to open in any chat. Send the PDF when your customer needs it for their records.</Text> : null}
+        </View>
+      ) : null}
 
       <View>
         <SectionTitle title="Send with" />
@@ -172,6 +189,7 @@ export default function SendDocument() {
       {doc.type === 'invoice' && s.isOpen && !doc.payment_link ? <InfoNote icon="link-outline">Add a payment link in Documents & numbering so new invoices include a pay-online link and QR code.</InfoNote> : null}
       {canMarkSent && !opened ? <TextLink label="Already sent it another way? Mark as sent" onPress={confirmSent} /> : null}
       <Text variant="caption" color="textMuted">Opero opens your own app with everything filled in — you press Send there. App names and logos belong to their owners.</Text>
+      {image.element}
     </Screen>
   );
 }

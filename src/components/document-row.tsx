@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useOpen } from '@/components/pane';
 import { deriveState, typeLabel, type DocumentListItem } from '@/features/documents/repo';
 import { formatLocalDate } from '@/lib/dates';
 import { formatCode, formatMoney } from '@/lib/money';
@@ -12,6 +12,7 @@ import { StatusPill } from './status-pill';
 import { Text } from './text';
 
 export function DocumentRow({ doc, today, showCustomer = true, divider = true }: { doc: DocumentListItem; today: string; showCustomer?: boolean; divider?: boolean }) {
+  const open = useOpen();
   const ws = useWorkspace();
   const { colors } = useTheme();
   const s = deriveState(doc, today);
@@ -24,7 +25,7 @@ export function DocumentRow({ doc, today, showCustomer = true, divider = true }:
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${typeLabel(doc.type)} ${title}, ${doc.customer_name ?? 'no customer'}, ${formatMoney(amount, doc.currency, ws.locale)}, ${s.displayStatus.replace('_', ' ')}`}
-      onPress={() => router.push(`/documents/${doc.id}`)}
+      onPress={() => open(`/documents/${doc.id}`)}
       style={({ pressed }) => [styles.row, divider && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }, pressed && { opacity: 0.6 }]}
     >
       <View style={styles.left}>

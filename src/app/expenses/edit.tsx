@@ -1,5 +1,3 @@
-import { Directory, File, Paths } from 'expo-file-system';
-import * as ImagePicker from 'expo-image-picker';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Image, View } from 'react-native';
@@ -10,6 +8,8 @@ import { HeaderAction, PageHeader, TextLink } from '@/components/ledger';
 import { SelectField } from '@/components/option-sheet';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
+import { choosePhotoSource } from '@/features/media/photo-source';
+import { pickImageToStore } from '@/features/media/store-image';
 import { TextField } from '@/components/text-field';
 import { ProGate } from '@/components/pro-lock';
 import { listCustomers } from '@/features/customers/repo';
@@ -64,13 +64,10 @@ function ExpenseEditorScreen() {
   const currencies = useMemo(() => currencyOptions(f.currency), [f.currency]);
 
   const [pickReceipt] = useAction(async () => {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
-    if (r.canceled || !r.assets[0]) return;
-    const dir = new Directory(Paths.document, 'receipts');
-    if (!dir.exists) dir.create();
-    const dest = new File(dir, `receipt-${formId}-${Date.now()}.jpg`);
-    new File(r.assets[0].uri).copy(dest);
-    set('receipt_uri')(dest.uri);
+    const source = await choosePhotoSource('Receipt photo');
+    if (!source) return;
+    const uri = await pickImageToStore({ folder: 'receipts', prefix: `receipt-${formId}`, source });
+    if (uri) set('receipt_uri')(uri);
   }, `Couldn't attach the photo`);
 
   const [save, saving] = useAction(async () => {

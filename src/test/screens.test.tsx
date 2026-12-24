@@ -40,6 +40,7 @@ jest.mock('expo-notifications', () => ({
   IosAuthorizationStatus: { PROVISIONAL: 3 },
   SchedulableTriggerInputTypes: { DATE: 'date' },
 }));
+jest.mock('react-native-webview', () => ({ WebView: () => null }));
 let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
@@ -81,6 +82,23 @@ describe('screens render with real data', () => {
     await fireEvent.changeText(screen.getByLabelText('Search customers'), 'haddad');
     await waitFor(() => expect(screen.queryByText('Sample · Maya Chen')).toBeNull());
     expect(screen.getByText('Sample · Omar Haddad')).toBeTruthy();
+  });
+
+  it('Customers opens a customer beside the list on a wide screen', async () => {
+    const rn = jest.requireActual<typeof import('react-native')>('react-native');
+    const dims = jest.spyOn(rn, 'useWindowDimensions').mockReturnValue({ width: 1100, height: 800, scale: 2, fontScale: 1 });
+    try {
+      const db = await demoDb();
+      await renderWithApp(<Customers />, db);
+      expect(await screen.findByText('Choose a customer')).toBeTruthy();
+      await fireEvent.press(await screen.findByText('Sample · Maya Chen'));
+      expect(await screen.findByRole('header', { name: 'Sample · Maya Chen' })).toBeTruthy();
+      const push = jest.requireMock<{ router: { push: jest.Mock } }>('expo-router').router.push;
+      expect(push.mock.calls.some(([href]) => String(href).startsWith('/customers/'))).toBe(false);
+      expect(screen.queryByText('Choose a customer')).toBeNull();
+    } finally {
+      dims.mockRestore();
+    }
   });
 
   it('Documents shows invoices with derived statuses', async () => {

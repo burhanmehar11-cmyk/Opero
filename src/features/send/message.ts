@@ -13,6 +13,8 @@ export interface SendMessageContext {
   senderName: string | null;
   locale: string;
   today: LocalDate;
+  /** What goes with the message; the PDF by default. */
+  attachment?: 'pdf' | 'image';
 }
 
 export type SendDoc = Pick<DocumentRow, 'type' | 'status' | 'number' | 'title' | 'currency' | 'total_minor' | 'due_date' | 'payment_link'> & {
@@ -36,7 +38,7 @@ export function buildSendMessage(doc: SendDoc, customer: Pick<CustomerSnapshot, 
   const about = doc.title ? ` for ${doc.title}` : '';
   const pay = doc.payment_link ? `\nPay online: ${doc.payment_link}` : '';
   const sign = `\n\nThanks,\n${ctx.senderName ? `${ctx.senderName} · ` : ''}${ctx.businessName}`;
-  const pdf = 'The PDF is attached.';
+  const pdf = ctx.attachment === 'image' ? `The ${doc.type === 'quote' ? 'quote' : 'invoice'} is attached as an image.` : 'The PDF is attached.';
 
   if (doc.type === 'quote') {
     const valid = when(doc.due_date) ? `, valid until ${when(doc.due_date)}` : '';

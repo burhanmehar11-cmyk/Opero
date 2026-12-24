@@ -95,9 +95,16 @@ export async function availableTargets(): Promise<SendTarget[]> {
   return out;
 }
 
+export interface SendFile {
+  uri: string;
+  mime: 'application/pdf' | 'image/png';
+}
+
+const UTI: Record<SendFile['mime'], string> = { 'application/pdf': 'com.adobe.pdf', 'image/png': 'public.png' };
+
 export interface SendPayload {
-  /** Creates the PDF on demand (file:// uri in the cache directory). */
-  makePdf: () => Promise<string>;
+  /** Creates the PDF or image on demand (file:// uri in the cache directory). */
+  makeFile: () => Promise<SendFile>;
   message: string;
   subject: string;
   phone: string | null;
@@ -130,7 +137,7 @@ export async function sendVia(target: SendTarget, p: SendPayload): Promise<SendO
   if (target === 'email') {
     const m = mail();
     if (m && (await m.isAvailableAsync())) {
-      const uri = await p.makePdf();
+      const { uri } = await p.makeFile();
       await m.composeAsync({ recipients: p.email ? [p.email] : [], subject: p.subject, body: p.message, attachments: [uri] });
       removeLater(uri);
       return 'opened';
@@ -142,10 +149,10 @@ export async function sendVia(target: SendTarget, p: SendPayload): Promise<SendO
   }
 
   if (target === 'more') {
-    const uri = await p.makePdf();
+    const { uri, mime } = await p.makeFile();
     if (share) {
       try {
-        await share.open({ url: uri, type: 'application/pdf', message: p.message, subject: p.subject, title: p.subject, failOnCancel: true });
+        await share.open({ url: uri, type: mime, message: p.message, subject: p.subject, title: p.subject, failOnCancel: true });
       } catch {
         return 'cancelled';
       } finally {
@@ -157,7 +164,7 @@ export async function sendVia(target: SendTarget, p: SendPayload): Promise<SendO
       const r = await Share.share({ message: p.message });
       return r.action === Share.dismissedAction ? 'cancelled' : 'opened';
     }
-    await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: p.subject });
+    await Sharing.shareAsync(uri, { mimeType: mime, UTI: UTI[mime], dialogTitle: p.subject });
     removeLater(uri);
     return 'opened';
   }
@@ -166,11 +173,11 @@ export async function sendVia(target: SendTarget, p: SendPayload): Promise<SendO
   const digits = internationalDigits(p.phone);
   if (share) {
     const social = target === 'telegram' ? share.Social.TELEGRAM : target === 'whatsapp_business' ? share.Social.WHATSAPPBUSINESS : share.Social.WHATSAPP;
-    const uri = await p.makePdf();
+    const { uri, mime } = await p.makeFile();
     const options = {
       social,
       url: uri,
-      type: 'application/pdf',
+      type: mime,
       message: p.message,
       // Opens the customer's chat directly when the number has a country code.
       ...(digits && target !== 'telegram' ? { whatsAppNumber: digits } : {}),

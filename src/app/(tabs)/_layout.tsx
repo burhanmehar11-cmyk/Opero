@@ -8,9 +8,11 @@ import { syncStorePurchases } from '@/features/billing/store';
 import { refreshLicense } from '@/features/billing/web-license';
 import { useDb } from '@/providers/database-provider';
 import { useWorkspaceState } from '@/providers/workspace-provider';
+import { useSizeClass } from '@/theme/size-class';
 
 export default function TabsLayout() {
   const { workspace } = useWorkspaceState();
+  const size = useSizeClass();
   const db = useDb();
   // When the app opens or returns to the front: read the store's subscriptions (local, cheap)
   // and re-check an Opero Pro code at most daily.
@@ -39,7 +41,7 @@ export default function TabsLayout() {
   );
   if (!workspace) return <Redirect href="/onboarding" />;
   return (
-    <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false }}>
+    <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShown: false, tabBarPosition: size === 'expanded' ? 'left' : 'bottom' }}>
       <Tabs.Screen name="index" options={{ title: 'Today' }} />
       <Tabs.Screen name="customers" options={{ title: 'Customers' }} />
       <Tabs.Screen name="documents" options={{ title: 'Documents' }} />

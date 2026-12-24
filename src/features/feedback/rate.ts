@@ -1,7 +1,9 @@
 import { Alert, Linking, Platform, Share } from 'react-native';
 
 import type { Db } from '@/db/types';
+import { listDocuments } from '@/features/documents/repo';
 import { getSettings, setSetting } from '@/features/settings/repo';
+import type { LocalDate } from '@/lib/dates';
 
 export const PLAY_PACKAGE = 'app.operopro';
 export const PLAY_URL = `https://play.google.com/store/apps/details?id=${PLAY_PACKAGE}`;
@@ -32,19 +34,33 @@ export async function inviteFriend(businessName?: string | null): Promise<void> 
 const DAY = 86_400_000;
 
 /**
- * Decides whether to ask for a rating: after the 3rd issued document, at most twice ever and
- * 60+ days apart. Rating and feedback are offered side by side; nothing is rewarded.
+ * Decides whether to ask for a rating: once the 3rd invoice is fully paid (a real success),
+ * at most twice ever and 60+ days apart. Nothing is rewarded or gated.
  */
-export function shouldAskForRating(state: { asked: number; lastAskedAt: string | null }, issuedCount: number, now = Date.now()): boolean {
-  if (!canRate || issuedCount < 3 || state.asked >= 2) return false;
+export function shouldAskForRating(state: { asked: number; lastAskedAt: string | null }, paidInvoices: number, now = Date.now()): boolean {
+  if (!canRate || paidInvoices < 3 || state.asked >= 2) return false;
   return !state.lastAskedAt || now - Date.parse(state.lastAskedAt) > 60 * DAY;
 }
 
-export async function maybeAskForRating(db: Db, workspaceId: string): Promise<void> {
+/**
+ * Called after a payment is recorded. Uses Google Play's own in-app review card when the build
+ * has it (no question before it, as Play requires; Play decides whether it shows). Older builds
+ * get the honest rate-or-feedback choice instead.
+ */
+export async function maybeAskForRating(db: Db, workspaceId: string, today: LocalDate): Promise<void> {
   const settings = await getSettings(db);
-  const row = await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM documents WHERE workspace_id = ? AND status <> 'draft'", [workspaceId]);
-  if (!shouldAskForRating(settings.ratePrompt, row?.n ?? 0)) return;
+  const paid = await listDocuments(db, workspaceId, { type: 'invoice', filter: 'paid', today });
+  if (!shouldAskForRating(settings.ratePrompt, paid.length)) return;
   await setSetting(db, 'ratePrompt', { asked: settings.ratePrompt.asked + 1, lastAskedAt: new Date().toISOString() });
+  try {
+    const review = await import('expo-store-review');
+    if (await review.isAvailableAsync()) {
+      await review.requestReview();
+      return;
+    }
+  } catch {
+    // not in this build: fall through to the choice below
+  }
   Alert.alert('How is Opero working for you?', 'A short review on Google Play helps other small businesses find Opero. Something not right? Tell us and we’ll fix it.', [
     { text: 'Not now', style: 'cancel' },
     { text: 'Send feedback', onPress: () => sendFeedback().catch(() => {}) },

@@ -4,10 +4,13 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Avatar, HeaderAction, PageHeader } from '@/components/ledger';
+import { useOpen } from '@/components/pane';
 import { Screen } from '@/components/screen';
+import { CustomerDetail } from '@/components/screens/customer-detail';
 import { Segmented } from '@/components/segmented';
 import { EmptyState, LoadingState } from '@/components/states';
 import { Text } from '@/components/text';
+import { TwoPane } from '@/components/two-pane';
 import { listCustomers } from '@/features/customers/repo';
 import { deriveState, listDocuments } from '@/features/documents/repo';
 import { useLiveQuery } from '@/hooks/use-live-query';
@@ -18,7 +21,12 @@ import { useWorkspace } from '@/providers/workspace-provider';
 import { useTheme } from '@/theme/theme-provider';
 import { fonts, radius, space } from '@/theme/tokens';
 
-export default function Customers() {
+export default function CustomersTab() {
+  return <TwoPane kind="customers" list={<Customers />} detail={(id) => <CustomerDetail id={id} />} emptyIcon="person-outline" emptyTitle="Choose a customer" />;
+}
+
+function Customers() {
+  const open = useOpen();
   const db = useDb();
   const ws = useWorkspace();
   const today = useToday();
@@ -86,7 +94,7 @@ export default function Customers() {
                 key={c.id}
                 accessibilityRole="button"
                 accessibilityLabel={[c.name, sub, owed ? `owes ${[...owed].map(([cur, v]) => formatCode(v.amount, cur, ws.locale)).join(' and ')}` : null].filter(Boolean).join(', ')}
-                onPress={() => router.push(`/customers/${c.id}`)}
+                onPress={() => open(`/customers/${c.id}`)}
                 style={({ pressed }) => [styles.row, { borderBottomColor: colors.border }, pressed && { opacity: 0.6 }]}
               >
                 <Avatar name={c.name} size={40} />

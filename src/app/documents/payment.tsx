@@ -10,6 +10,7 @@ import { SelectField } from '@/components/option-sheet';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
+import { maybeAskForRating } from '@/features/feedback/rate';
 import { deriveState, getDocument, parseSnapshot, recordPayment, reversePayment, type CustomerSnapshot, type DocumentDetail } from '@/features/documents/repo';
 import { useAction } from '@/hooks/use-action';
 import { useToday } from '@/hooks/use-today';
@@ -66,6 +67,7 @@ export default function RecordPayment() {
         await recordPayment(db, ws.id, doc.id, { amount_minor: minor, paid_on: paidOn ?? today, method, reference }, { id: paymentId.current });
       }
       router.back();
+      if (!reverse) setTimeout(() => maybeAskForRating(db, ws.id, today).catch(() => {}), 1200);
     } catch (e) {
       // Keep everything the user typed; show the problem inline.
       if (isAppError(e) && (e.code === 'validation' || e.code === 'conflict')) return setError(e.message);

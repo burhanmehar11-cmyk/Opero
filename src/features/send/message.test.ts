@@ -19,6 +19,12 @@ describe('buildSendMessage', () => {
     expect(m.endsWith('Thanks,\nAli · Studio Nine')).toBe(true);
   });
 
+  it('says the document is attached as an image when sending a picture', () => {
+    const m = buildSendMessage(invoice, { name: 'Sara Khan' }, { ...ctx, attachment: 'image' });
+    expect(m).toContain('The invoice is attached as an image.');
+    expect(m).not.toContain('PDF');
+  });
+
   it('leaves out what is unknown instead of guessing', () => {
     const m = buildSendMessage({ ...invoice, title: null, due_date: null, payment_link: null }, null, { ...ctx, senderName: null });
     expect(m.startsWith('Hi, here')).toBe(true);

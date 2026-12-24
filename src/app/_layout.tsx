@@ -17,6 +17,7 @@ import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ErrorState } from '@/components/states';
+import { useOrientationPolicy } from '@/features/device/orientation';
 import { reconcileInvoiceAlerts } from '@/features/notifications/invoice-alerts';
 import { initNotifications, reconcileReminders } from '@/features/notifications/reminders';
 import { onChange } from '@/db/events';
@@ -73,6 +74,7 @@ function AppStack({ ready }: { ready: boolean }) {
   const { dark, colors } = useTheme();
   const db = useDb();
   const { workspace } = useWorkspaceState();
+  useOrientationPolicy();
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});

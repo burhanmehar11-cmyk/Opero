@@ -10,6 +10,7 @@ import { SignatureArt } from '@/components/signature-pad';
 import { Text } from '@/components/text';
 import { useProFeature } from '@/features/billing/use-pro-feature';
 import { getDocument, updateDocumentLook } from '@/features/documents/repo';
+import { choosePhotoSource } from '@/features/media/photo-source';
 import { pickImageToStore } from '@/features/media/store-image';
 import { parseStrokes } from '@/features/signatures/art';
 import { createSignature, deleteSignature, listSignatures, setDefaultSignature, type SignatureRow } from '@/features/signatures/repo';
@@ -52,7 +53,9 @@ export default function Signatures() {
   });
   const [fromPhoto, picking] = useAction(async () => {
     if (!photoPro.allowed) return photoPro.upgrade();
-    const uri = await pickImageToStore({ folder: 'signatures', prefix: 'signature', edit: true });
+    const source = await choosePhotoSource('Signature from a photo');
+    if (!source) return;
+    const uri = await pickImageToStore({ folder: 'signatures', prefix: 'signature', edit: true, source });
     if (!uri) return;
     const id = await createSignature(db, ws.id, { imageUri: uri });
     if (documentId) await updateDocumentLook(db, ws.id, documentId, { signature_id: id });

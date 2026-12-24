@@ -7,9 +7,11 @@ import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
 import { checkLimit, getUsage } from '@/features/billing/plans';
+import { contactImportAvailable, pickContact } from '@/features/customers/from-contact';
 import { createCustomer, getCustomer, updateCustomer } from '@/features/customers/repo';
 import { useAction } from '@/hooks/use-action';
 import { isAppError } from '@/lib/errors';
+import { haptic } from '@/lib/haptics';
 import { useDb } from '@/providers/database-provider';
 import { useSettings, useWorkspace } from '@/providers/workspace-provider';
 
@@ -35,6 +37,20 @@ export default function EditCustomer() {
   }, [db, id]);
 
   const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  const [importing, setImporting] = useState(false);
+  const [importContact] = useAction(async () => {
+    setImporting(true);
+    try {
+      const picked = await pickContact();
+      if (!picked) return;
+      setForm((f) => ({ ...f, ...picked }));
+      setErrors({});
+      haptic('success');
+    } finally {
+      setImporting(false);
+    }
+  }, `Couldn't read that contact`);
 
   const [save, saving] = useAction(async () => {
     setErrors({});
@@ -65,6 +81,9 @@ export default function EditCustomer() {
     <Screen footer={<Button title={id ? 'Save changes' : 'Add customer'} size="lg" fullWidth loading={saving} disabled={!loaded} onPress={save} />}>
       <Stack.Screen options={{ headerLeft: () => <HeaderAction label="Cancel" onPress={() => router.back()} /> }} />
       <PageHeader title={id ? 'Edit customer' : 'New customer'} />
+      {!id && contactImportAvailable ? (
+        <Button title="Import from contacts" icon="people-outline" variant="secondary" fullWidth loading={importing} onPress={importContact} />
+      ) : null}
       <TextField label="Name" value={form.name} onChangeText={set('name')} autoCapitalize="words" autoFocus={!id} error={errors.name} textContentType="name" />
       <TextField label="Company" optional value={form.company} onChangeText={set('company')} autoCapitalize="words" textContentType="organizationName" />
       <TextField label="Email" optional value={form.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} error={errors.email} textContentType="emailAddress" />

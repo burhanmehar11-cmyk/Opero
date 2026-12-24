@@ -2,11 +2,13 @@ import { shouldAskForRating } from './rate';
 
 // Hoisted by Jest above the import.
 jest.mock('react-native', () => ({ Platform: { OS: 'android' }, Alert: { alert: jest.fn() }, Linking: { openURL: jest.fn() }, Share: { share: jest.fn() } }));
+jest.mock('@/features/documents/repo', () => ({ listDocuments: jest.fn() }));
+jest.mock('@/features/settings/repo', () => ({ getSettings: jest.fn(), setSetting: jest.fn() }));
 
 
 describe('rating prompt', () => {
   const now = Date.parse('2026-12-23T10:00:00Z');
-  it('waits for the third issued document', () => {
+  it('waits for the third fully paid invoice', () => {
     expect(shouldAskForRating({ asked: 0, lastAskedAt: null }, 2, now)).toBe(false);
     expect(shouldAskForRating({ asked: 0, lastAskedAt: null }, 3, now)).toBe(true);
   });

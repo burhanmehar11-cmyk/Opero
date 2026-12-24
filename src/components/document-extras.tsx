@@ -5,6 +5,7 @@ import { Image, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-na
 import { useProFeature } from '@/features/billing/use-pro-feature';
 import { parseCustomFields } from '@/features/documents/pdf-html';
 import { addAttachment, listAttachments, MAX_ATTACHMENTS, removeAttachment, updateDocumentLook, type DocumentDetail } from '@/features/documents/repo';
+import { choosePhotoSource } from '@/features/media/photo-source';
 import { pickImageToStore } from '@/features/media/store-image';
 import { getTemplate, resolveLook } from '@/features/documents/templates';
 import { getSignature } from '@/features/signatures/repo';
@@ -37,7 +38,9 @@ export function DocumentExtras({ doc }: { doc: DocumentDetail }) {
   const photos = useLiveQuery(() => listAttachments(db, doc.id), ['document_attachments'], [db, doc.id]);
   const [addPhoto, adding] = useAction(async () => {
     if (!photosPro.allowed) return photosPro.upgrade();
-    const uri = await pickImageToStore({ folder: 'attachments', prefix: doc.id });
+    const source = await choosePhotoSource();
+    if (!source) return;
+    const uri = await pickImageToStore({ folder: 'attachments', prefix: doc.id, source });
     if (uri) await addAttachment(db, ws.id, doc.id, uri);
   }, `Couldn't add the photo`);
   const [dropPhoto] = useAction((id: string) => removeAttachment(db, ws.id, id));

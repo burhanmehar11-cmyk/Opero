@@ -5,6 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/theme-provider';
 
 import { FadeIn } from './motion';
+import { usePane } from './pane';
+import { CONTENT_MAX_WIDTH } from '@/theme/size-class';
 import { gutter, space } from '@/theme/tokens';
 
 interface ScreenProps {
@@ -23,9 +25,12 @@ interface ScreenProps {
 export function Screen({ children, scroll = true, topInset, bottomInset = true, footer, contentStyle, onRefresh, refreshing = false }: ScreenProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  // A pane beside a list has no native header above it, so it pads for the status bar itself.
+  const { embedded } = usePane();
   const padding = [
     styles.content,
-    topInset && { paddingTop: insets.top + space.md },
+    styles.column,
+    (topInset || embedded) && { paddingTop: insets.top + space.md },
     bottomInset && !footer && { paddingBottom: insets.bottom + space.xxxl },
     contentStyle,
   ];
@@ -49,7 +54,7 @@ export function Screen({ children, scroll = true, topInset, bottomInset = true, 
       </FadeIn>
       {footer && (
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, space.md), backgroundColor: colors.background }]}>
-          {footer}
+          <View style={[styles.column, styles.footerInner]}>{footer}</View>
         </View>
       )}
     </KeyboardAvoidingView>
@@ -59,5 +64,8 @@ export function Screen({ children, scroll = true, topInset, bottomInset = true, 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingHorizontal: gutter, paddingTop: space.md, gap: space.xl },
-  footer: { paddingHorizontal: gutter, paddingTop: space.md, gap: space.xs },
+  footer: { paddingHorizontal: gutter, paddingTop: space.md },
+  footerInner: { gap: space.xs },
+  // Phones fill the width; on foldables and tablets content keeps a readable centred column.
+  column: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center' },
 });

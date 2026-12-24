@@ -6,9 +6,11 @@ import { DocumentRow } from '@/components/document-row';
 import { Icon } from '@/components/icon';
 import { HeaderAction, PageHeader } from '@/components/ledger';
 import { Screen } from '@/components/screen';
+import { DocumentScreen } from '@/components/screens/document-detail';
 import { FilterChips, Segmented } from '@/components/segmented';
 import { EmptyState, LoadingState } from '@/components/states';
 import { Text } from '@/components/text';
+import { TwoPane } from '@/components/two-pane';
 import { invoiceOverview } from '@/features/documents/overview';
 import { ALL_PERIODS, inRange, PERIOD_LABEL, periodRange, type PeriodKind } from '@/features/reports/repo';
 import { SelectPill } from '@/components/select-pill';
@@ -27,7 +29,11 @@ const QUOTE_FILTERS: DocumentFilter[] = ['all', 'open', 'accepted', 'expired', '
 const INVOICE_FILTERS: DocumentFilter[] = ['all', 'open', 'partial', 'overdue', 'paid', 'draft'];
 const LABEL: Record<DocumentFilter, string> = { all: 'All', draft: 'Drafts', open: 'Open', partial: 'Partially paid', expired: 'Expired', overdue: 'Overdue', paid: 'Paid', accepted: 'Accepted', closed: 'Closed' };
 
-export default function Documents() {
+export default function DocumentsTab() {
+  return <TwoPane kind="documents" list={<Documents />} detail={(id) => <DocumentScreen id={id} />} emptyIcon="document-text-outline" emptyTitle="Choose a quote or invoice" />;
+}
+
+function Documents() {
   const params = useLocalSearchParams<{ tab?: DocumentType; filter?: DocumentFilter; currency?: string }>();
   const db = useDb();
   const ws = useWorkspace();
