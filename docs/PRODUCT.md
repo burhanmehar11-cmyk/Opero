@@ -57,7 +57,7 @@ Deferred (need approval or later phases): optional cloud auth & sync (Supabase),
 | Pro | $9.99/mo or $79.99/yr (D-036, 8 Dec 2026) | Unlimited customers & documents, payment links, deposits, recurring, reports, AI 300 captures/month |
 | Business | $29.99/mo (deferred) | Only once team/integration value exists |
 
-Limits are configurable in `src/features/billing/plans.ts` and **not enforced** until purchases are live (`ENFORCE_LIMITS = false`). Existing records and export are never locked.
+Limits are configurable in `src/features/billing/plans.ts` and enforced from v8 (D-049) only in builds that can sell Pro through Google Play (`limitsEnforced()`); everywhere else they stay off. Existing records and export are never locked.
 
 ## Success hypothesis & metrics
 Users can create a useful quote and reminder in under one minute after onboarding — to be validated with real usability tests. Planned privacy-safe events (not implemented; no analytics SDK is installed): onboarding_completed, capture_confirmed (action counts only), first_customer, first_pdf_shared, paywall_viewed, purchase_*. Never include names, amounts, transcripts or email content.

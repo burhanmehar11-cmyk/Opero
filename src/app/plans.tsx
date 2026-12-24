@@ -9,7 +9,7 @@ import { FadeIn } from '@/components/motion';
 import { Screen } from '@/components/screen';
 import { Segmented } from '@/components/segmented';
 import { Text } from '@/components/text';
-import { PLAN_COMPARISON, PLANS } from '@/features/billing/plans';
+import { limitsEnforced, PLAN_COMPARISON, PLANS } from '@/features/billing/plans';
 import { purchasesSupported } from '@/features/billing/store';
 import { useSettings } from '@/providers/workspace-provider';
 import { useTheme } from '@/theme/theme-provider';
@@ -46,7 +46,7 @@ export default function Plans() {
 
       <FadeIn key={period} distance={6}>
         <HeroCard
-          overline={settings.plan === 'pro' ? 'Opero Pro · your plan' : purchasesSupported() ? 'Opero Pro' : 'Opero Pro · planned price'}
+          overline={settings.plan === 'pro' ? 'Opero Pro · your plan' : purchasesSupported() ? 'Opero Pro' : 'Opero Pro · list price'}
           title={period === 'annual' ? `${pro.price.annual} a year` : `${pro.price.monthly} a month`}
           meta={period === 'annual' ? `That's ${pro.price.annualPerMonth} a month, billed yearly` : 'Billed monthly · cancel anytime'}
         >
@@ -76,9 +76,9 @@ export default function Plans() {
       </View>
 
       {purchasesSupported() ? (
-        <Text variant="caption" color="textMuted">Planned prices in US dollars. The store shows the final price in your currency before you pay.</Text>
+        <Text variant="caption" color="textMuted">List prices in US dollars. Google Play shows the price in your currency before you pay, and you can cancel anytime in Google Play.</Text>
       ) : (
-        settings.plan === 'pro' ? null : <InfoNote icon="sparkles-outline">Opero is in beta: every Pro feature is unlocked for you now, free. Purchases aren’t open yet — we’ll tell you in the app before paid plans start, and you choose whether to upgrade.</InfoNote>
+        settings.plan === 'pro' ? null : <InfoNote icon="sparkles-outline">Purchases aren’t available in this version of the app, so every Pro feature is unlocked here.</InfoNote>
       )}
 
       {/* Web sales are off (D-038): only people who already redeemed a code see it. */}
@@ -107,7 +107,7 @@ export default function Plans() {
             <Cell value={r.pro} strong />
           </View>
         ))}
-        <Text variant="caption" color="textMuted" style={{ marginTop: space.sm }}>Your records and exports are never locked, on any plan. Limits aren’t enforced during the beta.</Text>
+        <Text variant="caption" color="textMuted" style={{ marginTop: space.sm }}>{`Your records and exports are never locked, on any plan.${limitsEnforced() ? '' : ' Limits don’t apply in this version of the app.'}`}</Text>
       </View>
 
     </Screen>

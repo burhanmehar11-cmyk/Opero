@@ -9,6 +9,7 @@ All notable changes are documented here. Format: [Keep a Changelog](https://keep
 - **Send as image:** on the Send screen choose PDF or Image; the image is one picture of the whole quote or invoice, made on your phone.
 - **Foldables and tablets:** a side navigation rail, customers and documents open next to the list, and content stays in a readable column. Phones stay in portrait.
 ### Changed
+- **Free and Pro plans start** in the Google Play app: Free includes 10 active customers and 10 issued quotes or invoices a month, plus the free templates and features; Pro unlocks the rest. Everything you already made stays open, and backup and export are never locked. Existing users see a one-time notice on Today; new users see the Upgrade screen (with a close button) after setup.
 - The rating request now uses Google Play's own review card, after your third fully paid invoice (at most twice, 60+ days apart).
 
 ## [Unreleased] — 2026-12-23

@@ -3,14 +3,22 @@ import { countActiveCustomers } from '@/features/customers/repo';
 import { countIssuedInPeriod, periodKey } from '@/features/documents/repo';
 import { zonedParts, type LocalDate } from '@/lib/dates';
 
+import { purchasesSupported } from './store';
+
 /**
  * Plan definitions. Prices and limits are hypotheses (docs/PRODUCT.md) and configurable.
  *
- * ENFORCE_LIMITS stays false until in-app purchases are live and approved: enforcing a
- * limit users cannot lift would lock them out. Usage is still measured and shown.
+ * Free limits and Pro locks are on from v8 (founder, 24 Dec 2026, D-049) — but only in builds
+ * that can sell Pro (Google Play Billing). Elsewhere (iOS, Expo Go, web, tests) a limit users
+ * couldn't lift would lock them out, so everything stays open there.
  * Existing records and export are never locked, on any plan.
  */
-export const ENFORCE_LIMITS = false;
+export const ENFORCE_LIMITS = true;
+
+/** True when Free limits and Pro locks apply in this build. */
+export function limitsEnforced(): boolean {
+  return ENFORCE_LIMITS && purchasesSupported();
+}
 
 export interface PlanLimits {
   activeCustomers: number | null;
@@ -58,7 +66,7 @@ export const PLAN_COMPARISON: { label: string; free: string | boolean; pro: stri
 export type PlanId = keyof typeof PLANS;
 
 /**
- * Pro-only features (D-036). Locked only when ENFORCE_LIMITS is on and the plan is Free.
+ * Pro-only features (D-036). Locked only when limitsEnforced() and the plan is Free.
  * Locks apply to starting something new — records you already have (issued documents with
  * a payment link or deposit, running repeat schedules, saved expenses) always stay usable.
  */
@@ -83,7 +91,7 @@ export const PRO_FEATURES: Record<ProFeature, { title: string; message: string }
 /** Saved items and services on Free. */
 export const FREE_CATALOG_LIMIT = 20;
 
-export function canUseFeature(plan: PlanId, _feature: ProFeature, enforce = ENFORCE_LIMITS): boolean {
+export function canUseFeature(plan: PlanId, _feature: ProFeature, enforce = limitsEnforced()): boolean {
   return !enforce || plan === 'pro';
 }
 
@@ -114,7 +122,7 @@ export async function getUsage(db: Db, workspaceId: string, timezone: string, no
 
 export type LimitCheck = { allowed: true } | { allowed: false; reason: string };
 
-export function checkLimit(plan: PlanId, usage: Usage, action: 'add_customer' | 'issue_document', enforce = ENFORCE_LIMITS): LimitCheck {
+export function checkLimit(plan: PlanId, usage: Usage, action: 'add_customer' | 'issue_document', enforce = limitsEnforced()): LimitCheck {
   const limits = PLANS[plan].limits;
   if (!enforce) return { allowed: true };
   if (action === 'add_customer' && limits.activeCustomers !== null && usage.activeCustomers >= limits.activeCustomers) {

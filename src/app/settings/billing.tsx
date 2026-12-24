@@ -4,7 +4,7 @@ import { Alert, View } from 'react-native';
 import { HeaderAction, HeroCard, LedgerRow, PageHeader, SectionTitle, SummaryRow, TextLink } from '@/components/ledger';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
-import { ENFORCE_LIMITS, getUsage, PLANS } from '@/features/billing/plans';
+import { getUsage, limitsEnforced, PLANS } from '@/features/billing/plans';
 import { openManageSubscriptions, restorePurchases, STORE_NAME, purchasesSupported } from '@/features/billing/store';
 import { useAction } from '@/hooks/use-action';
 import { useLiveQuery } from '@/hooks/use-live-query';
@@ -33,11 +33,11 @@ export default function Billing() {
       <PageHeader title={purchasesSupported() ? 'Billing' : 'Plan & usage'} />
       <HeroCard
         overline="Current plan"
-        title={purchasesSupported() || settings.plan === 'pro' ? `Opero ${plan.name}` : 'Opero Beta'}
-        meta={settings.plan === 'pro' ? (settings.webLicense ? 'Unlocked with your Opero Pro code' : STORE_NAME) : 'Free · every feature unlocked during the beta'}
+        title={`Opero ${plan.name}`}
+        meta={settings.plan === 'pro' ? (settings.webLicense ? 'Unlocked with your Opero Pro code' : STORE_NAME) : limitsEnforced() ? `${limit(PLANS.free.limits.activeCustomers)} active customers · ${limit(PLANS.free.limits.issuedDocumentsPerMonth)} issued documents a month` : 'Free · every feature unlocked in this version'}
       />
 
-      {/* Until real store purchases exist, no prices or purchase controls are shown. */}
+      {/* Store builds only: prices come from the store, on the paywall. */}
       {purchasesSupported() ? <View style={{ gap: space.sm }}>
         <SectionTitle title="Subscription" />
         {settings.plan === 'pro' ? (
@@ -47,8 +47,9 @@ export default function Billing() {
           </>
         ) : (
           <>
-            <Text variant="callout" color="textMuted">Opero Pro is planned at {PLANS.pro.price.monthly}/month or {PLANS.pro.price.annual}/year. Final prices will come from the {STORE_NAME}.</Text>
-            <TextLink label="See what Pro includes" onPress={() => router.push('/plans')} />
+            <Text variant="callout" color="textMuted">Opero Pro is {PLANS.pro.price.monthly}/month or {PLANS.pro.price.annual}/year (US list price). {STORE_NAME} shows your price before you pay.</Text>
+            <TextLink label="Upgrade to Pro" onPress={() => router.push('/paywall')} />
+            <TextLink label="Compare plans" onPress={() => router.push('/plans')} />
           </>
         )}
       </View> : null}
@@ -61,7 +62,7 @@ export default function Billing() {
             <SummaryRow label="Issued this month" value={purchasesSupported() ? `${u.issuedThisMonth} · ${limit(plan.limits.issuedDocumentsPerMonth)}` : String(u.issuedThisMonth)} />
             <Text variant="caption" color="textMuted">
               Monthly count resets {formatLocalDate(u.resetsOn, ws.locale, { day: 'numeric', month: 'long' })} ({ws.timezone.replace(/_/g, ' ')}). Each document counts once, the first time it’s issued.
-              {ENFORCE_LIMITS ? '' : ' Limits aren’t enforced during the beta.'}
+              {limitsEnforced() ? '' : ' Limits don’t apply in this version of the app.'}
             </Text>
           </>
         ) : null}

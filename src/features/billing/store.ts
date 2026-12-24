@@ -88,7 +88,7 @@ async function connect(m: Iap): Promise<boolean> {
   return connection;
 }
 
-const UNAVAILABLE_BUILD = 'Subscriptions aren’t available in this version of the app yet. Everything stays unlocked during the beta.';
+const UNAVAILABLE_BUILD = 'Subscriptions aren’t available in this version of the app, so everything stays unlocked here.';
 
 export async function getOfferings(): Promise<OfferingsResult> {
   const m = iap();
@@ -109,7 +109,7 @@ export async function getOfferings(): Promise<OfferingsResult> {
       const micros = Number(phases[phases.length - 1]?.priceAmountMicros);
       if (o?.offerTokenAndroid) out.push({ period, price: o.displayPrice, unit: period === 'monthly' ? 'month' : 'year', offerToken: o.offerTokenAndroid, priceMicros: Number.isSafeInteger(micros) && micros > 0 ? micros : null });
     }
-    if (!out.length) return { status: 'unavailable', reason: `Opero Pro isn’t available in ${STORE_NAME} yet. Everything stays unlocked during the beta.` };
+    if (!out.length) return { status: 'unavailable', reason: `Opero Pro isn’t available in ${STORE_NAME} right now. Try again later.` };
     return { status: 'available', offers: out };
   } catch {
     return { status: 'unavailable', reason: `Couldn’t load plans from ${STORE_NAME}. Try again in a moment.` };

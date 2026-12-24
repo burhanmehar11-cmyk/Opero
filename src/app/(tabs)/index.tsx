@@ -12,6 +12,7 @@ import { TaskRow } from '@/components/task-row';
 import { Text } from '@/components/text';
 import { listActivity } from '@/features/activity/repo';
 import { eraseAllData } from '@/features/backup/backup';
+import { limitsEnforced, PLANS } from '@/features/billing/plans';
 import { listChase } from '@/features/chase/repo';
 import { runDueRecurring } from '@/features/recurring/repo';
 import { listDocuments, receivablesByCurrency } from '@/features/documents/repo';
@@ -26,14 +27,17 @@ import { confirm } from '@/lib/confirm';
 import { addDaysLocal, formatInstant, formatLocalDate, formatRelativeInstant, parseLocalDate, zonedInstant } from '@/lib/dates';
 import { formatAmount, formatCode } from '@/lib/money';
 import { useDb } from '@/providers/database-provider';
-import { useWorkspace } from '@/providers/workspace-provider';
+import { useSettings, useWorkspace } from '@/providers/workspace-provider';
 import { useTheme } from '@/theme/theme-provider';
 import { radius, space } from '@/theme/tokens';
 
 export default function Today() {
   const db = useDb();
   const ws = useWorkspace();
+  const settings = useSettings();
   const today = useToday();
+  // Beta users were promised a notice in the app before paid plans start (shown once, Free only).
+  const plansNotice = limitsEnforced() && settings.plan === 'free' && !settings.tipsSeen.includes('plans-start');
   const [createDoc] = useCreateDocument();
 
   // Recurring invoices become drafts on their dates (checked when Today opens).
@@ -93,6 +97,16 @@ export default function Today() {
         <Text variant="hero" accessibilityRole="header">Today</Text>
       </View>
 
+      {plansNotice ? (
+        <Banner
+          tone="info"
+          icon="star-outline"
+          title="Free and Pro plans have started"
+          message={`Free includes ${PLANS.free.limits.activeCustomers} active customers and ${PLANS.free.limits.issuedDocumentsPerMonth} issued documents a month. Everything you already made stays yours and stays open. See More → Plans for Pro.`}
+          action="Got it"
+          onAction={() => setSetting(db, 'tipsSeen', [...settings.tipsSeen, 'plans-start'])}
+        />
+      ) : null}
       {ws.is_demo ? <Banner tone="warning" icon="flask-outline" title="Sample data" message="Records marked “Sample” are examples." action="Start fresh" onAction={startFresh} /> : null}
 
       {d?.next ? (

@@ -111,7 +111,7 @@ export default function More() {
           icon="star-outline"
           tone="warning"
           title={purchasesSupported() ? 'Billing' : 'Plan & usage'}
-          meta={u ? `${purchasesSupported() || settings.plan === 'pro' ? plan.name : 'Beta'} · ${u.issuedThisMonth} issued this month · ${u.activeCustomers} customers` : plan.name}
+          meta={u ? `${plan.name} · ${u.issuedThisMonth} issued this month · ${u.activeCustomers} customers` : plan.name}
           onPress={() => router.push('/settings/billing')}
         />
         <LedgerRow icon="pricetags-outline" tone="info" title="Plans" meta="What Free and Pro include" onPress={() => router.push('/plans')} />

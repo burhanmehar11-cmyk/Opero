@@ -209,7 +209,7 @@ describe('ledger screens with the guide\'s reference transaction', () => {
   it('billing shows usage counted once per issued document', async () => {
     const { db } = await reference();
     await renderWithApp(<Billing />, db);
-    expect(await screen.findByText('Opero Beta')).toBeTruthy();
+    expect(await screen.findByText('Opero Free')).toBeTruthy();
     // No prices or purchase controls while purchases aren't connected.
     expect(screen.queryByText(/\$9\.99/)).toBeNull();
     expect(screen.queryByText('Restore purchases')).toBeNull();
@@ -220,8 +220,8 @@ describe('ledger screens with the guide\'s reference transaction', () => {
     const db = await demoDb();
     await renderWithApp(<Plans />, db);
     expect(await screen.findByText('$79.99 a year')).toBeTruthy();
-    expect(screen.getByText('Opero Pro · planned price')).toBeTruthy();
-    expect(screen.getByText(/Purchases aren’t open yet/)).toBeTruthy();
+    expect(screen.getByText('Opero Pro · list price')).toBeTruthy();
+    expect(screen.getByText(/Purchases aren’t available in this version of the app/)).toBeTruthy();
     expect(screen.queryByText('Upgrade to Pro')).toBeNull();
     fireEvent.press(screen.getByText('Monthly'));
     expect(await screen.findByText('$9.99 a month')).toBeTruthy();

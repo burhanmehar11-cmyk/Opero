@@ -1,4 +1,4 @@
-import { canUseFeature, checkLimit } from './plans';
+import { canUseFeature, checkLimit, ENFORCE_LIMITS, limitsEnforced } from './plans';
 
 describe('plan limits', () => {
   it('does not block anything while enforcement is off', () => {
@@ -20,5 +20,12 @@ describe('Pro feature locks', () => {
   it('Free is locked out of Pro features only when enforced', () => {
     expect(canUseFeature('free', 'chase', true)).toBe(false);
     expect(canUseFeature('pro', 'chase', true)).toBe(true);
+  });
+});
+
+describe('where limits apply', () => {
+  it('limits stay off in builds that cannot sell Pro (tests, iOS, Expo Go)', () => {
+    expect(ENFORCE_LIMITS).toBe(true);
+    expect(limitsEnforced()).toBe(false);
   });
 });

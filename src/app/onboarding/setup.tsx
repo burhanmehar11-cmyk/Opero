@@ -9,7 +9,7 @@ import { SelectField } from '@/components/option-sheet';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
-import { ENFORCE_LIMITS } from '@/features/billing/plans';
+import { limitsEnforced } from '@/features/billing/plans';
 import { getSettings, setSetting } from '@/features/settings/repo';
 import { BUSINESS_TYPES, createWorkspace, getWorkspace } from '@/features/workspace/repo';
 import { useAction } from '@/hooks/use-action';
@@ -69,9 +69,10 @@ export default function WorkspaceSetup() {
       if (/-(US|CA|MX|PH)$/i.test(deviceLocale())) await setSetting(db, 'paper', 'Letter');
       await setSetting(db, 'onboardingDraft', null);
       await setSetting(db, 'onboardingCompleted', true);
+      await setSetting(db, 'tipsSeen', [...new Set([...(await getSettings(db)).tipsSeen, 'plans-start'])]);
       // Same order as the store's best invoice apps: Pro offer (closable, only when Pro
       // limits apply), then choose a template.
-      if (ENFORCE_LIMITS) router.replace({ pathname: '/paywall', params: { from: 'onboarding' } });
+      if (limitsEnforced()) router.replace({ pathname: '/paywall', params: { from: 'onboarding' } });
       else router.replace('/onboarding/templates');
     } catch (e) {
       if (isAppError(e) && e.code === 'validation') return setError(e.message);

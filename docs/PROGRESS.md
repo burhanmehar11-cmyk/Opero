@@ -100,6 +100,12 @@ Sign-in and cloud backup are **not** in v8 (founder, 24 Dec 2026: "skip signing"
 New native modules: expo-contacts (READ_CONTACTS only; WRITE_CONTACTS blocked), expo-store-review, expo-screen-orientation;
 `orientation: default`. Built: take photo, import from contacts, send as image, Play review card, foldable/tablet layouts
 (docs/LARGE_SCREENS_PLAN.md). Privacy policy updated for camera and contacts (site source; live after merge).
+Free/Pro limits and the Upgrade screen at start are **on in v8** (founder, 24 Dec 2026: "Turn on with v8"; D-049), only
+in builds with Google Play Billing (`limitsEnforced()`). Existing Free users get a one-time notice on Today (`tipsSeen`
+`plans-start`); new users see the paywall after setup. **On release day:** change the website wording ("Right now every
+feature is free", FAQ "How much does it cost?", pricing description in `scripts/site/build-site.mjs`) — not before, because
+the site deploys from this branch. Check that `opero_pro` (monthly/yearly) is active in Play Console and do a licence-tester
+purchase on the internal track before production.
 Before release: Play **Data safety** has no new collected data (contacts and photos stay on the device), but the
 contacts permission needs a check in Play Console; device tests on a phone and a Pixel Fold emulator.
 
