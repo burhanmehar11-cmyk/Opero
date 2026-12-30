@@ -107,7 +107,7 @@ See [[how-to-email-an-invoice]] and [[how-to-send-an-invoice-on-whatsapp]] for w
 
 ## Or say it
 
-In Opero you can say "Invoice Maya: logo redesign 600, business cards 150, two hours revisions at 45" and it builds the same invoice — number, dates and totals included.
+In Opero you can say "Invoice Maya 600 dollars for a logo redesign" and it drafts the invoice — number, dates and totals included. Add the other lines in the editor.
 `,
   },
   {

@@ -19,8 +19,8 @@ Voice-first quote and invoice app for freelancers and tradespeople. Say the job,
 
 **Long description (~150 words):**
 Opero is an invoice and quote maker for freelancers, tradespeople and one-person service businesses. Instead of typing
-line items on a small screen, you say or type what you agreed with a client — "Quote Maya Chen 600 for a logo refresh,
-valid 30 days" — and Opero prepares the quote, the customer and a follow-up reminder. Nothing is saved until you check it
+line items on a small screen, you say or type what you agreed with a client — "Quote Maya 600 dollars for a logo refresh and
+remind me Friday at 10 to follow up" — and Opero prepares the quote, the customer and a follow-up reminder. Nothing is saved until you check it
 and tap confirm.
 
 Send the PDF from your own WhatsApp, WhatsApp Business, Telegram, email or text, with your logo, payment link and QR code.
@@ -81,7 +81,7 @@ Some sites want PNG or JPG screenshots: use the Play Store phone screenshots fro
 > Hi Product Hunt 👋
 >
 > I built Opero for people who agree jobs face to face or on WhatsApp and then spend the evening typing invoices.
-> You say what you agreed — "quote Omar 2,050 for the kitchen fit, remind me Friday" — and Opero prepares the quote,
+> You say what you agreed — "quote Omar 2,050 dollars for the kitchen fit, remind me Friday at 10" — and Opero prepares the quote,
 > the customer and the reminder. You check it, tap confirm and send the PDF from your own WhatsApp or email.
 >
 > It works offline with no account (your records stay on your phone), puts your payment link and a QR code on every

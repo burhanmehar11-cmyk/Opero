@@ -39,7 +39,7 @@ export default [
 
 ## Where Opero is the better choice
 
-- **Speed on site.** Say "Quote Maya for a logo refresh, 600" and Opero drafts the quote, adds or matches the client and fills the line. You check it and send it. See [[voice-invoicing-explained]].
+- **Speed on site.** Say "Quote Maya 600 dollars for a logo refresh" and Opero drafts the quote, adds or matches the client and fills the line. You check it and send it. See [[voice-invoicing-explained]].
 - **No signal, no problem.** Everything runs on the phone. Basements, rural jobs and flights don't stop you.
 - **Following up is built in.** Overdue invoices show up on your Today screen with a ready-made, polite reminder you can send on WhatsApp or email.
 - **Quote to invoice in one tap,** with deposits, recurring drafts and a private profit figure on each quote (your costs are never printed).

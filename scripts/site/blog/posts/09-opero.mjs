@@ -20,15 +20,15 @@ Typing line items on a phone is slow and fiddly — which is why invoices get pu
 ## How it works
 
 1. Tap **Capture** and speak (or type).
-2. Opero turns your words into a proposal: the customer, the document type, each line, prices and dates.
+2. Opero turns your words into a proposal: the customer, quote or invoice, the job with its price (or hours × rate), and any reminder.
 3. You review it. Anything Opero couldn't work out is left empty and shown as missing — it never guesses an email, phone number or tax rate.
 4. Confirm, and the draft is created.
 
 ## What to say
 
-> "Quote Maya Chen for a logo refresh, 600, and business cards, 150. Valid for 30 days."
+> "Quote Maya 600 dollars for a logo refresh and remind me Friday at 10 to follow up."
 
-> "Invoice the Hendersons: tiling 1,800, fittings 650, three days labour at 280."
+> "Invoice Helen 3 hours at 55 dollars for shelves and door repairs."
 
 > "Remind me to call Omar on Friday at 10."
 
@@ -37,7 +37,8 @@ Typing line items on a phone is slow and fiddly — which is why invoices get pu
 - Say the **customer's name** first.
 - Say **"quote"** or **"invoice"**.
 - Give **quantities and units**: "three days at 280", "two hours at 45".
-- Use your **saved items** names — Opero matches them.
+- **One job per sentence.** Opero creates one line from what you say; add more lines, discounts or a deposit in the editor.
+- Say the **currency** ("dollars", "pounds") so Opero doesn't have to assume it.
 
 ## Optional: Opero AI
 

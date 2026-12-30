@@ -36,7 +36,7 @@ export default [
 
 ## Where Opero is the better choice
 
-- **Speed:** "Quote the Hendersons for a bathroom refit: tiling 1,800, fittings 650, labour three days at 280." Opero drafts every line.
+- **Speed:** say "Quote Sam 1,900 dollars for tiling the bathroom" and Opero drafts the quote; add fittings and labour as extra lines.
 - **Private profit:** add what materials cost you; see the margin on the quote. Your costs never print.
 - **Works with no signal** — loft conversions and basements included.
 - **Chasing built in:** overdue invoices with ready reminders.
@@ -307,7 +307,7 @@ Trade work has its own rhythm: you see the job, you price it on the spot, you bu
 
 ## How Opero does it
 
-Say: "Quote Mr Patel for a new consumer unit, unit and parts 420, labour one day 320, deposit 30 percent." Opero drafts the quote with each line, adds the deposit, and shows your margin from your saved costs. Send the PDF on WhatsApp before you leave. When the job's done, tap **Create invoice**.
+Say: "Quote Priya 1,200 dollars for a new consumer unit and remind me Friday at 10 to follow up." Opero drafts the quote and the reminder. Split parts and labour in the editor, add a deposit, and check your margin from your saved costs. Send the PDF on WhatsApp before you leave. When the job's done, tap **Create invoice**.
 
 !cta
 

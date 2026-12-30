@@ -37,7 +37,7 @@ Note guarantees on parts and workmanship, and any advice you gave ("recommend re
 
 ## Say it, don't type it
 
-"Invoice Mrs Green: call-out 65, one hour labour 55, replace kitchen tap 89." Opero builds the invoice with each line and your saved prices.
+"Invoice Daniel 180 dollars for replacing the kitchen tap." Opero drafts the invoice and finds or adds Daniel as a customer. Add the call-out charge or parts as extra lines in the editor — saved items make that quick.
 `, [
     ['Should plumbers charge a call-out fee?', 'Many do, to cover travel and the first period on site. Whatever you choose, state it when the customer books.'],
     ['Do I list parts separately?', 'Listing parts separately is clearer and helps with warranties. Name each part rather than writing “parts”.'],
@@ -73,7 +73,7 @@ For consumer units or large rewires, a deposit covering materials protects you f
 
 ## Example capture
 
-"Quote the Shahs: new consumer unit with parts 420, labour one day 320, testing and certificate 90, deposit 40 percent." Opero drafts every line and the deposit.
+"Quote Priya 1,200 dollars for a new consumer unit and remind me Friday at 10 to follow up." Opero drafts the quote and the follow-up reminder. Split it into parts, labour and testing in the editor, and add a deposit before you send.
 `, [
     ['Should testing be a separate line?', 'Showing testing and certification separately explains part of your price and reminds the customer they’re receiving paperwork.'],
     ['How do I handle extra faults found mid-job?', 'Stop, explain, price the extra work and get a written yes before continuing. Add it as its own line on the invoice.'],
@@ -147,7 +147,7 @@ Most handyman customers are happy to pay before you leave if paying is easy — 
 
 ## Example
 
-"Invoice Mr Lee: minimum charge 60, hang three shelves 45, fix bathroom door 35, materials 18." Done in one sentence.
+"Invoice Helen 3 hours at 55 dollars for shelves and door repairs." Opero drafts the invoice with the hours and rate; add materials as a second line.
 `, [
     ['Should I charge a minimum?', 'Many handymen do, to cover travel and setup on short visits. State it when booking.'],
     ['How do I price a long list of small jobs?', 'A half-day or day rate is often simpler than pricing each task, and customers like the certainty.'],
@@ -216,7 +216,7 @@ Say whether you bring products and equipment, or use the customer's.
 
 ## Example
 
-"Invoice the Parkers for December: four cleans at 3 hours, 18 an hour, plus oven clean 45." Opero builds it with the right lines and totals.
+"Invoice Grace 4 sessions at 75 dollars for weekly cleaning." Opero drafts it with the quantity and rate; add an oven clean as an extra line if you did one.
 `, [
     ['Should I invoice regular cleaning customers per visit?', 'Many cleaners invoice monthly listing each visit, which is less admin for both sides. New customers may suit per-visit invoicing at first.'],
     ['Can I charge for late cancellations?', 'If it’s in your agreed terms. State the notice period and the charge when the customer starts.'],
