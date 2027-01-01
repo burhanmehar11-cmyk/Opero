@@ -8,6 +8,7 @@ export interface PdfLabels {
   discount: string; subtotal: string; shipping: string; total: string; paid: string; balanceDue: string;
   depositToConfirm: string; depositDueNow: string; payOnline: string; scanOrOpen: string; includeRef: (n: string) => string;
   paymentDetails: string; termsNotes: string; clientSignature: string; attachments: string;
+  preparedBy: string; clientAcceptance: string; sectionSubtotal: (section: string) => string;
   noLines: string; noCustomer: string; taxId: string; draft: string; void: string; paidStamp: string;
 }
 
@@ -23,6 +24,7 @@ export const PDF_LABELS: Record<DocumentLanguage, PdfLabels> = {
     discount: 'Discount', subtotal: 'Subtotal', shipping: 'Shipping', total: 'Total', paid: 'Paid', balanceDue: 'Balance due',
     depositToConfirm: 'Deposit to confirm', depositDueNow: 'Deposit due now', payOnline: 'Pay online', scanOrOpen: 'Scan the code or open', includeRef: (n) => `Please include ${n} as the reference.`,
     paymentDetails: 'Payment details', termsNotes: 'Terms & notes', clientSignature: 'Client signature', attachments: 'Attachments',
+    preparedBy: 'Prepared by', clientAcceptance: 'Client acceptance', sectionSubtotal: (s) => `Subtotal · ${s}`,
     noLines: 'No line items', noCustomer: 'No customer selected', taxId: 'Tax ID', draft: 'DRAFT', void: 'VOID', paidStamp: 'PAID',
   },
   de: {
@@ -32,6 +34,7 @@ export const PDF_LABELS: Record<DocumentLanguage, PdfLabels> = {
     discount: 'Rabatt', subtotal: 'Zwischensumme', shipping: 'Versand', total: 'Gesamt', paid: 'Bezahlt', balanceDue: 'Offener Betrag',
     depositToConfirm: 'Anzahlung zur Bestätigung', depositDueNow: 'Jetzt fällige Anzahlung', payOnline: 'Online bezahlen', scanOrOpen: 'Code scannen oder öffnen', includeRef: (n) => `Bitte ${n} als Verwendungszweck angeben.`,
     paymentDetails: 'Zahlungsinformationen', termsNotes: 'Bedingungen & Hinweise', clientSignature: 'Unterschrift Kunde', attachments: 'Anhänge',
+    preparedBy: 'Erstellt von', clientAcceptance: 'Annahme durch den Kunden', sectionSubtotal: (s) => `Zwischensumme · ${s}`,
     noLines: 'Keine Positionen', noCustomer: 'Kein Kunde ausgewählt', taxId: 'Steuernummer', draft: 'ENTWURF', void: 'STORNIERT', paidStamp: 'BEZAHLT',
   },
   es: {
@@ -41,6 +44,7 @@ export const PDF_LABELS: Record<DocumentLanguage, PdfLabels> = {
     discount: 'Descuento', subtotal: 'Subtotal', shipping: 'Envío', total: 'Total', paid: 'Pagado', balanceDue: 'Saldo pendiente',
     depositToConfirm: 'Anticipo para confirmar', depositDueNow: 'Anticipo a pagar ahora', payOnline: 'Pagar en línea', scanOrOpen: 'Escanee el código o abra', includeRef: (n) => `Indique ${n} como referencia.`,
     paymentDetails: 'Datos de pago', termsNotes: 'Términos y notas', clientSignature: 'Firma del cliente', attachments: 'Adjuntos',
+    preparedBy: 'Preparado por', clientAcceptance: 'Aceptación del cliente', sectionSubtotal: (s) => `Subtotal · ${s}`,
     noLines: 'Sin conceptos', noCustomer: 'Ningún cliente seleccionado', taxId: 'ID fiscal', draft: 'BORRADOR', void: 'ANULADA', paidStamp: 'PAGADO',
   },
   fr: {
@@ -50,6 +54,7 @@ export const PDF_LABELS: Record<DocumentLanguage, PdfLabels> = {
     discount: 'Remise', subtotal: 'Sous-total', shipping: 'Livraison', total: 'Total', paid: 'Payé', balanceDue: 'Solde dû',
     depositToConfirm: 'Acompte pour confirmer', depositDueNow: 'Acompte dû maintenant', payOnline: 'Payer en ligne', scanOrOpen: 'Scannez le code ou ouvrez', includeRef: (n) => `Merci d’indiquer ${n} en référence.`,
     paymentDetails: 'Coordonnées de paiement', termsNotes: 'Conditions et notes', clientSignature: 'Signature du client', attachments: 'Pièces jointes',
+    preparedBy: 'Préparé par', clientAcceptance: 'Acceptation du client', sectionSubtotal: (s) => `Sous-total · ${s}`,
     noLines: 'Aucune ligne', noCustomer: 'Aucun client sélectionné', taxId: 'Identifiant fiscal', draft: 'BROUILLON', void: 'ANNULÉE', paidStamp: 'PAYÉ',
   },
   it: {
@@ -59,6 +64,7 @@ export const PDF_LABELS: Record<DocumentLanguage, PdfLabels> = {
     discount: 'Sconto', subtotal: 'Subtotale', shipping: 'Spedizione', total: 'Totale', paid: 'Pagato', balanceDue: 'Saldo dovuto',
     depositToConfirm: 'Acconto per confermare', depositDueNow: 'Acconto dovuto ora', payOnline: 'Paga online', scanOrOpen: 'Scansiona il codice o apri', includeRef: (n) => `Indica ${n} come causale.`,
     paymentDetails: 'Dati di pagamento', termsNotes: 'Termini e note', clientSignature: 'Firma del cliente', attachments: 'Allegati',
+    preparedBy: 'Preparato da', clientAcceptance: 'Accettazione del cliente', sectionSubtotal: (s) => `Subtotale · ${s}`,
     noLines: 'Nessuna voce', noCustomer: 'Nessun cliente selezionato', taxId: 'ID fiscale', draft: 'BOZZA', void: 'ANNULLATA', paidStamp: 'PAGATO',
   },
   pt: {
@@ -68,6 +74,7 @@ export const PDF_LABELS: Record<DocumentLanguage, PdfLabels> = {
     discount: 'Desconto', subtotal: 'Subtotal', shipping: 'Envio', total: 'Total', paid: 'Pago', balanceDue: 'Saldo em aberto',
     depositToConfirm: 'Sinal para confirmar', depositDueNow: 'Sinal a pagar agora', payOnline: 'Pagar online', scanOrOpen: 'Leia o código ou abra', includeRef: (n) => `Indique ${n} como referência.`,
     paymentDetails: 'Dados de pagamento', termsNotes: 'Termos e observações', clientSignature: 'Assinatura do cliente', attachments: 'Anexos',
+    preparedBy: 'Preparado por', clientAcceptance: 'Aceitação do cliente', sectionSubtotal: (s) => `Subtotal · ${s}`,
     noLines: 'Sem itens', noCustomer: 'Nenhum cliente selecionado', taxId: 'ID fiscal', draft: 'RASCUNHO', void: 'ANULADA', paidStamp: 'PAGO',
   },
   nl: {
@@ -77,6 +84,7 @@ export const PDF_LABELS: Record<DocumentLanguage, PdfLabels> = {
     discount: 'Korting', subtotal: 'Subtotaal', shipping: 'Verzending', total: 'Totaal', paid: 'Betaald', balanceDue: 'Openstaand saldo',
     depositToConfirm: 'Aanbetaling ter bevestiging', depositDueNow: 'Nu te betalen aanbetaling', payOnline: 'Online betalen', scanOrOpen: 'Scan de code of open', includeRef: (n) => `Vermeld ${n} als kenmerk.`,
     paymentDetails: 'Betaalgegevens', termsNotes: 'Voorwaarden en opmerkingen', clientSignature: 'Handtekening klant', attachments: 'Bijlagen',
+    preparedBy: 'Opgesteld door', clientAcceptance: 'Akkoord klant', sectionSubtotal: (s) => `Subtotaal · ${s}`,
     noLines: 'Geen regels', noCustomer: 'Geen klant gekozen', taxId: 'Fiscaal nummer', draft: 'CONCEPT', void: 'GEANNULEERD', paidStamp: 'BETAALD',
   },
   id: {
@@ -86,6 +94,7 @@ export const PDF_LABELS: Record<DocumentLanguage, PdfLabels> = {
     discount: 'Diskon', subtotal: 'Subtotal', shipping: 'Ongkos kirim', total: 'Total', paid: 'Dibayar', balanceDue: 'Sisa tagihan',
     depositToConfirm: 'Uang muka untuk konfirmasi', depositDueNow: 'Uang muka jatuh tempo sekarang', payOnline: 'Bayar online', scanOrOpen: 'Pindai kode atau buka', includeRef: (n) => `Cantumkan ${n} sebagai referensi.`,
     paymentDetails: 'Detail pembayaran', termsNotes: 'Syarat & catatan', clientSignature: 'Tanda tangan klien', attachments: 'Lampiran',
+    preparedBy: 'Disiapkan oleh', clientAcceptance: 'Persetujuan klien', sectionSubtotal: (s) => `Subtotal · ${s}`,
     noLines: 'Tidak ada item', noCustomer: 'Belum ada pelanggan dipilih', taxId: 'NPWP', draft: 'DRAF', void: 'BATAL', paidStamp: 'LUNAS',
   },
 };

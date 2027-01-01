@@ -12,6 +12,7 @@ export const PRO_SLIDES: { icon: IconName; title: string; body: string }[] = [
 
 export const PAYWALL_FAQ: { q: string; a: string }[] = [
   { q: 'Do I need an account?', a: 'No. Pro is tied to your Google Play account. Restore purchases on a new phone with the same Google account.' },
+  { q: 'Is there a free trial?', a: 'New subscribers get 7 days free when Google Play offers the trial on your account — the plan then says “7 days free”. You are charged only when the trial ends, and cancelling in Google Play before then costs nothing.' },
   { q: 'Can I cancel any time?', a: 'Yes. Manage or cancel in Google Play → Payments & subscriptions. Pro stays on until the end of the period you paid for.' },
   { q: 'What happens to my documents if I cancel?', a: 'Nothing is deleted or locked. Everything you made stays, including issued documents with Pro templates. New Pro-only items need Pro again.' },
   { q: 'Does Pro work offline?', a: 'Yes. Opero works without internet. Google Play only needs a connection to buy or restore.' },

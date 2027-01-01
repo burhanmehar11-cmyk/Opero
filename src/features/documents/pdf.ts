@@ -10,12 +10,13 @@ import { getSignature } from '@/features/signatures/repo';
 import type { AppSettings } from '@/features/settings/repo';
 
 /** The document's signature and the workspace template defaults, ready for rendering. */
-export async function pdfExtras(db: Db, doc: Pick<DocumentRow, 'id' | 'workspace_id' | 'signature_id'>, settings: Pick<AppSettings, 'documentTemplate' | 'documentAccent'>): Promise<Pick<PdfContext, 'signature' | 'defaults' | 'attachments'>> {
+export async function pdfExtras(db: Db, doc: Pick<DocumentRow, 'id' | 'workspace_id' | 'signature_id'>, settings: Pick<AppSettings, 'documentTemplate' | 'documentAccent' | 'amountDecimals'>): Promise<Pick<PdfContext, 'signature' | 'defaults' | 'attachments' | 'amountDecimals'>> {
   const sig = await getSignature(db, doc.workspace_id, doc.signature_id);
   const files = await listAttachments(db, doc.id);
   const attachments = (await Promise.all(files.map((f) => fileDataUri(f.uri)))).filter((u): u is string => !!u);
   return {
     attachments,
+    amountDecimals: settings.amountDecimals,
     defaults: { templateId: settings.documentTemplate, accent: settings.documentAccent },
     signature: sig ? { strokes: sig.strokes, imageDataUri: sig.kind === 'image' ? await fileDataUri(sig.image_uri) : null } : null,
   };

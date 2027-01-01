@@ -356,6 +356,20 @@ CREATE TABLE document_attachments (
 );
 CREATE INDEX document_attachments_doc ON document_attachments (document_id, position);
 `,
+  // 6 — Trade quotations (D-050): specification sections, size-based lines, line sections,
+  // a description-and-amount price table and signature lines. All presentation except the
+  // measurement, which only explains how a line's quantity was worked out.
+  `
+ALTER TABLE documents ADD COLUMN specs TEXT;
+ALTER TABLE documents ADD COLUMN table_style TEXT NOT NULL DEFAULT 'full' CHECK (table_style IN ('full', 'simple'));
+ALTER TABLE documents ADD COLUMN section_subtotals INTEGER NOT NULL DEFAULT 0 CHECK (section_subtotals IN (0, 1));
+ALTER TABLE documents ADD COLUMN sign_lines INTEGER NOT NULL DEFAULT 0 CHECK (sign_lines IN (0, 1));
+ALTER TABLE document_items ADD COLUMN section TEXT;
+ALTER TABLE document_items ADD COLUMN measure_unit TEXT CHECK (measure_unit IS NULL OR measure_unit IN ('ft', 'in', 'm', 'cm', 'mm'));
+ALTER TABLE document_items ADD COLUMN measure_count_milli INTEGER CHECK (measure_count_milli IS NULL OR measure_count_milli > 0);
+ALTER TABLE document_items ADD COLUMN measure_width_milli INTEGER CHECK (measure_width_milli IS NULL OR measure_width_milli > 0);
+ALTER TABLE document_items ADD COLUMN measure_height_milli INTEGER CHECK (measure_height_milli IS NULL OR measure_height_milli > 0);
+`,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

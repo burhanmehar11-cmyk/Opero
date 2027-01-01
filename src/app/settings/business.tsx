@@ -1,5 +1,3 @@
-import { Directory, File, Paths } from 'expo-file-system';
-import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
@@ -10,6 +8,7 @@ import { SelectField } from '@/components/option-sheet';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { TextField } from '@/components/text-field';
+import { chooseLogo } from '@/features/workspace/logo';
 import { BUSINESS_TYPES, updateWorkspace } from '@/features/workspace/repo';
 import { useAction } from '@/hooks/use-action';
 import { isAppError } from '@/lib/errors';
@@ -31,15 +30,16 @@ export default function BusinessProfile() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const set = <K extends keyof typeof f>(k: K) => (v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
 
-  const [pickLogo] = useAction(async () => {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, quality: 0.8 });
-    if (r.canceled || !r.assets[0]) return;
-    const dir = new Directory(Paths.document, 'branding');
-    if (!dir.exists) dir.create();
-    const ext = r.assets[0].uri.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
-    const dest = new File(dir, `logo-${Date.now()}.${ext}`);
-    new File(r.assets[0].uri).copy(dest);
-    set('logo_uri')(dest.uri);
+  // The logo is saved the moment it's chosen or removed — leaving without "Save" keeps it.
+  const [pickLogo, pickingLogo] = useAction(async () => {
+    const uri = await chooseLogo();
+    if (!uri) return;
+    await updateWorkspace(db, ws.id, { logo_uri: uri });
+    set('logo_uri')(uri);
+  });
+  const [removeLogo] = useAction(async () => {
+    await updateWorkspace(db, ws.id, { logo_uri: null });
+    set('logo_uri')(null);
   });
 
   const [save, saving] = useAction(async () => {
@@ -64,10 +64,10 @@ export default function BusinessProfile() {
         <View style={styles.logoRow}>
           {f.logo_uri ? <Image source={{ uri: f.logo_uri }} style={[styles.logo, { borderColor: colors.border }]} resizeMode="contain" accessibilityLabel="Business logo" /> : <View style={[styles.logo, { borderColor: colors.border, backgroundColor: colors.surfaceSunken }]} />}
           <View style={{ flex: 1, gap: space.xs }}>
-            <Text variant="callout" color="textMuted">Optional. Shown proportionally at the top of your PDFs.</Text>
+            <Text variant="callout" color="textMuted">{f.logo_uri ? 'Saved. It prints at the top of your quotes and invoices.' : 'Optional. Printed at the top of your quotes and invoices.'}</Text>
             <View style={{ flexDirection: 'row', gap: space.sm }}>
-              <Button title={f.logo_uri ? 'Change' : 'Choose image'} size="sm" variant="secondary" onPress={pickLogo} />
-              {f.logo_uri ? <Button title="Remove" size="sm" variant="link" onPress={() => set('logo_uri')(null)} /> : null}
+              <Button title={f.logo_uri ? 'Change' : 'Add logo'} size="sm" variant="secondary" loading={pickingLogo} onPress={pickLogo} />
+              {f.logo_uri ? <Button title="Remove" size="sm" variant="link" onPress={removeLogo} /> : null}
             </View>
           </View>
         </View>

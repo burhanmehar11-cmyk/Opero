@@ -65,7 +65,23 @@ Play Console → **Monetize with Play → Products → Subscriptions → Create 
    - **Save** → **Activate**.
 4. **Add base plan** again:
    - **Base plan ID:** `yearly` · Auto-renewing · **1 year** · same settings · **79.99 USD** → convert → **Save** → **Activate**.
-5. Leave **offers** (free trials, intro prices) empty for now. A trial is a product decision — tell Claude if you want one (e.g. 7 days free for new subscribers); it's added as an offer on a base plan, no new build needed.
+5. Add the free trial as Step 4b below (founder decision D-051, 1 Jan 2027).
+
+## Step 4b — 7-day free trial for new subscribers · founder · ~10 min
+The app (from the trade-quotations build) reads offers from Play: when a base plan has a free-trial offer the buyer is
+eligible for, the plan card says "7 days free, then billed yearly", the button says **Start 7-day free trial**, and the
+small print gives the price after the trial and the date to cancel by. With no offer, the paywall looks as before.
+
+For **each** base plan (`yearly` first, then `monthly`): open `opero_pro` → the base plan → **Add offer**.
+1. **Offer ID:** `trial-7d` (letters, numbers and hyphens; the app does not depend on the ID).
+2. **Eligibility:** *New customer acquisition* → **Never had this subscription**. (Play hides the offer from anyone who
+   already had Opero Pro, so a trial can't be repeated by reinstalling.)
+3. **Phases → Add phase → Free trial → Duration: 7 days.**
+4. Leave tags empty → **Save** → **Activate**.
+
+Test it with a licence tester (Step 5): testers get a shortened trial. Older builds (v0.3.0 and earlier) ignore the offer
+and keep selling the plain plan, so activating it is safe before the new build ships. When it is live, the website's
+pricing text can mention the trial (`scripts/site/build-site.mjs`) — not before.
 
 ## Step 5 — Test without being charged · founder
 1. Play Console (all apps level) → **Settings → License testing** → add the Gmail addresses of you and your testers → **License response: RESPOND_NORMALLY** → Save.

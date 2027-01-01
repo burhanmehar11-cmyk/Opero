@@ -33,6 +33,51 @@ export interface StoreOffer {
   offerToken: string;
   /** Store price in micros (1/1,000,000 of the currency unit), when the store gives it. */
   priceMicros?: number | null;
+  /**
+   * A free trial on this base plan, only when Google Play offers one to this account (Play
+   * lists only offers the buyer is eligible for, e.g. first-time subscribers). Buying with
+   * its token starts the trial; the plan's price applies afterwards unless cancelled.
+   */
+  trial?: { days: number; offerToken: string } | null;
+}
+
+/** "P7D" → 7, "P1W" → 7, "P1M" → 30 (Play's own wording is shown for months). */
+export function periodDays(iso: string | null | undefined): number | null {
+  const m = /^P(\d+)([DWMY])$/.exec(iso ?? '');
+  if (!m) return null;
+  const n = Number(m[1]);
+  return m[2] === 'D' ? n : m[2] === 'W' ? n * 7 : m[2] === 'M' ? n * 30 : n * 365;
+}
+
+interface RawOffer {
+  basePlanIdAndroid?: string | null;
+  offerTokenAndroid?: string | null;
+  displayPrice: string;
+  pricingPhasesAndroid?: { pricingPhaseList?: { priceAmountMicros: string; billingPeriod: string }[] } | null;
+}
+
+/**
+ * Picks, per base plan, the plain offer (fewest pricing phases) and, if Play lists one, a
+ * free-trial offer (a first phase priced at zero). Pure, so it is tested without the store.
+ */
+export function offersFromStore(offers: readonly RawOffer[]): StoreOffer[] {
+  const out: StoreOffer[] = [];
+  for (const period of ['monthly', 'annual'] as const) {
+    const mine = offers.filter((o) => o.basePlanIdAndroid === BASE_PLAN[period] && o.offerTokenAndroid);
+    const phasesOf = (o: RawOffer) => o.pricingPhasesAndroid?.pricingPhaseList ?? [];
+    const o = [...mine].sort((a, b) => (phasesOf(a).length || 1) - (phasesOf(b).length || 1))[0];
+    if (!o?.offerTokenAndroid) continue;
+    const phases = phasesOf(o);
+    const micros = Number(phases[phases.length - 1]?.priceAmountMicros);
+    const trialOffer = mine.find((x) => phasesOf(x).length > 1 && Number(phasesOf(x)[0]!.priceAmountMicros) === 0 && periodDays(phasesOf(x)[0]!.billingPeriod));
+    const trialDays = trialOffer ? periodDays(phasesOf(trialOffer)[0]!.billingPeriod) : null;
+    out.push({
+      period, price: o.displayPrice, unit: period === 'monthly' ? 'month' : 'year', offerToken: o.offerTokenAndroid,
+      priceMicros: Number.isSafeInteger(micros) && micros > 0 ? micros : null,
+      trial: trialOffer?.offerTokenAndroid && trialDays ? { days: trialDays, offerToken: trialOffer.offerTokenAndroid } : null,
+    });
+  }
+  return out;
 }
 
 /** Whole-percent saving of the yearly plan over twelve monthly payments, from store prices. */
@@ -98,17 +143,7 @@ export async function getOfferings(): Promise<OfferingsResult> {
     const products = await m.fetchProducts({ skus: [SUBSCRIPTION_ID], type: 'subs' });
     const product = (products ?? []).find((p) => p.id === SUBSCRIPTION_ID);
     const offers = product && 'subscriptionOffers' in product ? (product.subscriptionOffers ?? []) : [];
-    const out: StoreOffer[] = [];
-    for (const period of ['monthly', 'annual'] as const) {
-      // The plain base-plan offer: matching base plan, fewest pricing phases (no trial/intro).
-      const candidates = offers
-        .filter((o) => o.basePlanIdAndroid === BASE_PLAN[period] && o.offerTokenAndroid)
-        .sort((a, b) => (a.pricingPhasesAndroid?.pricingPhaseList?.length ?? 1) - (b.pricingPhasesAndroid?.pricingPhaseList?.length ?? 1));
-      const o = candidates[0];
-      const phases = o?.pricingPhasesAndroid?.pricingPhaseList ?? [];
-      const micros = Number(phases[phases.length - 1]?.priceAmountMicros);
-      if (o?.offerTokenAndroid) out.push({ period, price: o.displayPrice, unit: period === 'monthly' ? 'month' : 'year', offerToken: o.offerTokenAndroid, priceMicros: Number.isSafeInteger(micros) && micros > 0 ? micros : null });
-    }
+    const out = offersFromStore(offers);
     if (!out.length) return { status: 'unavailable', reason: `Opero Pro isn’t available in ${STORE_NAME} right now. Try again later.` };
     return { status: 'available', offers: out };
   } catch {
@@ -139,8 +174,12 @@ export type PurchaseResult =
   | { status: 'cancelled' }
   | { status: 'failed'; reason: string };
 
-/** Opens Google Play's payment sheet for the chosen base plan and waits for the outcome. */
-export async function purchase(db: Db, offer: StoreOffer): Promise<PurchaseResult> {
+/**
+ * Opens Google Play's payment sheet for the chosen base plan and waits for the outcome.
+ * `withTrial` uses the plan's free-trial offer when Play listed one for this account.
+ */
+export async function purchase(db: Db, offer: StoreOffer, opts: { withTrial?: boolean } = {}): Promise<PurchaseResult> {
+  const offerToken = opts.withTrial && offer.trial ? offer.trial.offerToken : offer.offerToken;
   const m = iap();
   if (!m) return { status: 'failed', reason: UNAVAILABLE_BUILD };
   if (!(await connect(m))) return { status: 'failed', reason: `Couldn’t connect to ${STORE_NAME}. Try again.` };
@@ -173,7 +212,7 @@ export async function purchase(db: Db, offer: StoreOffer): Promise<PurchaseResul
     });
     m.requestPurchase({
       type: 'subs',
-      request: { google: { skus: [SUBSCRIPTION_ID], subscriptionOffers: [{ sku: SUBSCRIPTION_ID, offerToken: offer.offerToken }] } },
+      request: { google: { skus: [SUBSCRIPTION_ID], subscriptionOffers: [{ sku: SUBSCRIPTION_ID, offerToken }] } },
     }).catch(() => finish({ status: 'failed', reason: `Couldn’t open ${STORE_NAME}. Try again.` }));
   });
 }

@@ -13,6 +13,8 @@ import { optionalHttpsUrl, optionalText, parseInput } from '@/lib/validation';
 import { parseStrokes } from '@/features/signatures/art';
 import { isHexColor } from '@/theme/document-colors';
 
+import { lineMeasure, measuredQuantity, measuredUnit, MEASURE_UNITS } from './measure';
+import { specSectionsSchema, specsJson } from './specs';
 import { DEFAULT_TEMPLATE_ID, isTemplateId } from './templates';
 
 export type DocumentType = 'quote' | 'invoice';
@@ -76,6 +78,13 @@ export interface DocumentRow {
   /** PDF label language; null = English. */
   language: DocumentLanguage | null;
   font_size: 's' | 'm' | 'l';
+  /** Migration 6 (D-050). JSON SpecSection[]: specification sections printed before the prices. */
+  specs: string | null;
+  /** 'simple' prints description and amount only, with each line's working under it. */
+  table_style: 'full' | 'simple';
+  section_subtotals: 0 | 1;
+  /** "Prepared by" and "Client acceptance" lines at the end. */
+  sign_lines: 0 | 1;
 }
 
 export const DOCUMENT_LANGUAGES = ['en', 'de', 'es', 'fr', 'it', 'pt', 'nl', 'id'] as const;
@@ -95,6 +104,13 @@ export interface DocumentItem {
   unit: string | null;
   discount_type: DiscountType;
   discount_value: number;
+  /** Heading the line prints under; consecutive lines with the same name form a section. */
+  section: string | null;
+  /** Size the quantity was worked out from (pieces × width × height); all null otherwise. */
+  measure_unit: string | null;
+  measure_count_milli: number | null;
+  measure_width_milli: number | null;
+  measure_height_milli: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -276,6 +292,8 @@ export function lineInput(i: DocumentItem): ItemInput {
   return {
     description: i.description, quantity_milli: i.quantity_milli, unit_price_minor: i.unit_price_minor, tax_rate_bp: i.tax_rate_bp,
     cost_minor: i.cost_minor, unit: i.unit, discount_type: i.discount_type, discount_value: i.discount_value,
+    section: i.section ?? null, measure_unit: (lineMeasure(i)?.unit ?? null), measure_count_milli: i.measure_count_milli ?? null,
+    measure_width_milli: i.measure_width_milli ?? null, measure_height_milli: i.measure_height_milli ?? null,
   };
 }
 
@@ -317,10 +335,55 @@ export const itemInputSchema = z
     discount_type: z.enum(['none', 'percent', 'amount']).optional(),
     /** Basis points for percent, minor units for amount. */
     discount_value: z.number().int().min(0).max(1_000_000_000_000).optional(),
+    /** Section heading; omitted keeps the current one, null clears it. */
+    section: optionalText(60),
+    /** Size-based quantity. When set, quantity and unit are worked out from it. Null clears it. */
+    measure_unit: z.enum(MEASURE_UNITS).nullable().optional(),
+    measure_count_milli: z.number().int().positive('Enter how many pieces').max(1_000_000_000).nullable().optional(),
+    measure_width_milli: z.number().int().positive('Enter the size').max(1_000_000_000).nullable().optional(),
+    measure_height_milli: z.number().int().positive('Enter the size').max(1_000_000_000).nullable().optional(),
   })
   .strict()
-  .refine((v) => v.discount_type !== 'percent' || (v.discount_value ?? 0) <= 10000, { message: 'Discount cannot exceed 100%', path: ['discount_value'] });
+  .refine((v) => v.discount_type !== 'percent' || (v.discount_value ?? 0) <= 10000, { message: 'Discount cannot exceed 100%', path: ['discount_value'] })
+  .refine((v) => !v.measure_unit || (!!v.measure_count_milli && !!v.measure_width_milli), { message: 'Enter the pieces and the size', path: ['measure_width_milli'] });
 export type ItemInput = z.input<typeof itemInputSchema>;
+type ParsedItem = z.output<typeof itemInputSchema>;
+
+/** Final stored columns for a line: a measurement decides the quantity and the unit. */
+function itemColumns(v: ParsedItem, current?: DocumentItem) {
+  const keep = v.measure_unit === undefined && current;
+  const m = keep
+    ? lineMeasure(current)
+    : v.measure_unit ? { unit: v.measure_unit, countMilli: v.measure_count_milli!, widthMilli: v.measure_width_milli!, heightMilli: v.measure_height_milli ?? null } : null;
+  let quantity = v.quantity_milli;
+  let unit = v.unit === undefined ? current?.unit ?? null : v.unit;
+  if (m) {
+    quantity = measuredQuantity(m);
+    if (quantity <= 0) throw new AppError('validation', 'That size is too small', { field: 'measure_width_milli' });
+    if (quantity > 1_000_000_000) throw new AppError('validation', 'That size is too large', { field: 'measure_width_milli' });
+    unit = measuredUnit(m);
+  }
+  return {
+    quantity_milli: quantity,
+    unit,
+    section: v.section === undefined ? current?.section ?? null : v.section,
+    measure_unit: m?.unit ?? null,
+    measure_count_milli: m?.countMilli ?? null,
+    measure_width_milli: m?.widthMilli ?? null,
+    measure_height_milli: m?.heightMilli ?? null,
+  };
+}
+
+const INSERT_ITEM = `INSERT INTO document_items (id, workspace_id, document_id, position, description, quantity_milli, unit_price_minor, tax_rate_bp, cost_minor, unit, discount_type, discount_value,
+  section, measure_unit, measure_count_milli, measure_width_milli, measure_height_milli, created_at, updated_at)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+
+function insertItemValues(id: string, workspaceId: string, documentId: string, position: number, v: ParsedItem, defaultTaxBp: number, now: string): SqlValue[] {
+  const c = itemColumns(v);
+  return [id, workspaceId, documentId, position, v.description, c.quantity_milli, v.unit_price_minor, v.tax_rate_bp ?? defaultTaxBp, v.cost_minor ?? null, c.unit,
+    v.discount_type ?? 'none', v.discount_type && v.discount_type !== 'none' ? v.discount_value ?? 0 : 0,
+    c.section, c.measure_unit, c.measure_count_milli, c.measure_width_milli, c.measure_height_milli, now, now];
+}
 
 export interface CreateDraftInput {
   type: DocumentType;
@@ -352,13 +415,7 @@ export async function createDraft(db: Db, ws: Workspace, input: CreateDraftInput
       [id, ws.id, input.type, input.customerId ?? null, currency, input.title?.trim() || null, issueDate, dueDate, input.type === 'invoice' ? ws.payment_instructions : null, ws.payment_link ?? null, sig?.id ?? null, now, now],
     );
     let pos = 0;
-    for (const it of items) {
-      await tx.run(
-        `INSERT INTO document_items (id, workspace_id, document_id, position, description, quantity_milli, unit_price_minor, tax_rate_bp, cost_minor, unit, discount_type, discount_value, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [newId(), ws.id, id, pos++, it.description, it.quantity_milli, it.unit_price_minor, it.tax_rate_bp ?? ws.default_tax_rate_bp, it.cost_minor ?? null, it.unit ?? null, it.discount_type ?? 'none', it.discount_type && it.discount_type !== 'none' ? it.discount_value ?? 0 : 0, now, now],
-      );
-    }
+    for (const it of items) await tx.run(INSERT_ITEM, insertItemValues(newId(), ws.id, id, pos++, it, ws.default_tax_rate_bp, now));
     // The workspace's default document language (a setting; English when unset).
     const lang = await tx.get<{ value: string }>("SELECT value FROM app_settings WHERE key = 'documentLanguage'");
     try {
@@ -428,11 +485,7 @@ export async function addItem(db: Db, workspaceId: string, documentId: string, i
     await requireDraft(tx, workspaceId, documentId);
     const max = await tx.get<{ m: number | null }>('SELECT MAX(position) AS m FROM document_items WHERE document_id = ?', [documentId]);
     const now = nowIso();
-    await tx.run(
-      `INSERT INTO document_items (id, workspace_id, document_id, position, description, quantity_milli, unit_price_minor, tax_rate_bp, cost_minor, unit, discount_type, discount_value, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, workspaceId, documentId, (max?.m ?? -1) + 1, v.description, v.quantity_milli, v.unit_price_minor, v.tax_rate_bp ?? defaultTaxBp, v.cost_minor ?? null, v.unit ?? null, v.discount_type ?? 'none', v.discount_type && v.discount_type !== 'none' ? v.discount_value ?? 0 : 0, now, now],
-    );
+    await tx.run(INSERT_ITEM, insertItemValues(id, workspaceId, documentId, (max?.m ?? -1) + 1, v, defaultTaxBp, now));
     await recalc(tx, documentId);
   });
   emitChange('documents', 'document_items');
@@ -445,11 +498,14 @@ export async function updateItem(db: Db, workspaceId: string, itemId: string, in
     const item = await tx.get<DocumentItem>('SELECT * FROM document_items WHERE id = ? AND workspace_id = ?', [itemId, workspaceId]);
     if (!item) throw new AppError('not_found', 'Line item not found');
     await requireDraft(tx, workspaceId, item.document_id);
+    const c = itemColumns(v, item);
     await tx.run(
-      'UPDATE document_items SET description = ?, quantity_milli = ?, unit_price_minor = ?, tax_rate_bp = ?, cost_minor = ?, unit = ?, discount_type = ?, discount_value = ?, updated_at = ? WHERE id = ?',
-      [v.description, v.quantity_milli, v.unit_price_minor, v.tax_rate_bp ?? item.tax_rate_bp, v.cost_minor === undefined ? item.cost_minor : v.cost_minor,
-        v.unit === undefined ? item.unit : v.unit, v.discount_type ?? item.discount_type,
-        (v.discount_type ?? item.discount_type) === 'none' ? 0 : v.discount_value ?? item.discount_value, nowIso(), itemId],
+      `UPDATE document_items SET description = ?, quantity_milli = ?, unit_price_minor = ?, tax_rate_bp = ?, cost_minor = ?, unit = ?, discount_type = ?, discount_value = ?,
+        section = ?, measure_unit = ?, measure_count_milli = ?, measure_width_milli = ?, measure_height_milli = ?, updated_at = ? WHERE id = ?`,
+      [v.description, c.quantity_milli, v.unit_price_minor, v.tax_rate_bp ?? item.tax_rate_bp, v.cost_minor === undefined ? item.cost_minor : v.cost_minor,
+        c.unit, v.discount_type ?? item.discount_type,
+        (v.discount_type ?? item.discount_type) === 'none' ? 0 : v.discount_value ?? item.discount_value,
+        c.section, c.measure_unit, c.measure_count_milli, c.measure_width_milli, c.measure_height_milli, nowIso(), itemId],
     );
     await recalc(tx, item.document_id);
   });
@@ -642,11 +698,13 @@ export async function duplicateDocument(db: Db, ws: Workspace, id: string, opts:
   return newDoc;
 }
 
-/** Carries template, colour, notes and custom fields to a copy (never the client signature or private note). */
+/** Carries template, colour, notes, custom fields and specifications to a copy (never the client signature or private note). */
 export async function copyLook(db: Db, fromId: string, toId: string): Promise<void> {
   await db.run(
-    `UPDATE documents SET (template_id, accent_color, show_paid_stamp, head_note, foot_note, custom_fields, po_number, shipping_minor, language, font_size) =
-       (SELECT template_id, accent_color, show_paid_stamp, head_note, foot_note, custom_fields, po_number, shipping_minor, language, font_size FROM documents WHERE id = ?)
+    `UPDATE documents SET (template_id, accent_color, show_paid_stamp, head_note, foot_note, custom_fields, po_number, shipping_minor, language, font_size,
+         specs, table_style, section_subtotals, sign_lines) =
+       (SELECT template_id, accent_color, show_paid_stamp, head_note, foot_note, custom_fields, po_number, shipping_minor, language, font_size,
+         specs, table_style, section_subtotals, sign_lines FROM documents WHERE id = ?)
      WHERE id = ? AND status = 'draft'`,
     [fromId, toId],
   );
@@ -680,6 +738,10 @@ export const documentLookSchema = z
     custom_fields: z.array(z.object({ label: z.string().trim().min(1).max(40), value: z.string().trim().min(1).max(200) })).max(10).nullable().optional(),
     language: z.enum(DOCUMENT_LANGUAGES).nullable().optional(),
     font_size: z.enum(['s', 'm', 'l']).optional(),
+    specs: specSectionsSchema.nullable().optional(),
+    table_style: z.enum(['full', 'simple']).optional(),
+    section_subtotals: z.union([z.literal(0), z.literal(1)]).optional(),
+    sign_lines: z.union([z.literal(0), z.literal(1)]).optional(),
   })
   .strict();
 export type DocumentLookPatch = z.input<typeof documentLookSchema>;
@@ -715,6 +777,10 @@ export async function updateDocumentLook(db: Db, workspaceId: string, id: string
       custom_fields: v.custom_fields === undefined ? undefined : v.custom_fields?.length ? JSON.stringify(v.custom_fields) : null,
       language: v.language === 'en' ? null : v.language,
       font_size: v.font_size,
+      specs: v.specs === undefined ? undefined : specsJson(v.specs),
+      table_style: v.table_style,
+      section_subtotals: v.section_subtotals,
+      sign_lines: v.sign_lines,
     };
     const set = keys.map((k) => `${k} = ?`).join(', ');
     await tx.run(`UPDATE documents SET ${set}, updated_at = ? WHERE id = ?`, [...keys.map((k) => cols[k] as SqlValue), nowIso(), id]);

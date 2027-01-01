@@ -136,7 +136,22 @@ export default function Customize() {
         ) : null}
 
         {(tool === 'options' || !draft) && doc ? (
-          <ScrollView style={{ maxHeight: 220 }} contentContainerStyle={{ paddingHorizontal: space.sm, gap: space.sm }}>
+          <ScrollView style={{ maxHeight: 260 }} contentContainerStyle={{ paddingHorizontal: space.sm, gap: space.sm }}>
+            {draft ? (
+              <View style={{ gap: space.sm }}>
+                <Text variant="subheading">Price table</Text>
+                <Segmented value={doc.table_style} onChange={(v) => apply({ table_style: v })} options={[{ value: 'full', label: 'Qty · rate · amount' }, { value: 'simple', label: 'Description · amount' }]} />
+                <Text variant="caption" color="textMuted">{doc.table_style === 'simple' ? 'Each line shows its working under the description, e.g. "318 ft × Rs 904".' : 'Quantity, unit price and amount in their own columns.'}</Text>
+                <View style={styles.row}>
+                  <Text variant="body" style={{ flex: 1 }}>Subtotal after each section</Text>
+                  <Switch value={doc.section_subtotals === 1} onValueChange={(v) => apply({ section_subtotals: v ? 1 : 0 })} trackColor={{ true: colors.primary, false: colors.borderStrong }} accessibilityLabel="Subtotal after each section" />
+                </View>
+                <View style={styles.row}>
+                  <Text variant="body" style={{ flex: 1 }}>“Prepared by” and “Client acceptance” lines</Text>
+                  <Switch value={doc.sign_lines === 1} onValueChange={(v) => apply({ sign_lines: v ? 1 : 0 })} trackColor={{ true: colors.primary, false: colors.borderStrong }} accessibilityLabel="Signature lines" />
+                </View>
+              </View>
+            ) : null}
             {doc.type === 'invoice' ? (
               <View style={styles.row}>
                 <Text variant="body" style={{ flex: 1 }}>Show PAID stamp when fully paid</Text>
@@ -147,6 +162,7 @@ export default function Customize() {
               <ListGroup>
                 <LedgerRow icon="create-outline" title="Signature" meta={doc.signature_id ? 'Signed' : 'Not signed'} onPress={() => router.push({ pathname: '/signatures', params: { documentId: id } })} />
                 <LedgerRow icon="image-outline" title="Logo" meta={ws.logo_uri ? 'Shown on the document' : 'Add your logo'} onPress={() => router.push('/settings/business')} />
+                <LedgerRow icon="list-outline" title="Specifications" meta="Brand, thickness, colour… before the prices" onPress={() => router.push({ pathname: '/documents/specs', params: { id } })} />
                 <LedgerRow
                   icon="language-outline"
                   title="Language"

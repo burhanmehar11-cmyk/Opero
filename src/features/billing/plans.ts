@@ -50,6 +50,7 @@ export const PLAN_COMPARISON: { label: string; free: string | boolean; pro: stri
   { label: 'Issued quotes and invoices', free: '10 a month', pro: 'Unlimited' },
   { label: 'Drafts, tasks, reminders, notes', free: 'Unlimited', pro: 'Unlimited' },
   { label: 'Branded PDFs with your logo', free: true, pro: true },
+  { label: 'Sizes to sq ft / m², sections, specifications', free: true, pro: true },
   { label: 'Invoice templates', free: '6', pro: 'All 24 + your colours' },
   { label: 'Draw your signature, PAID stamp', free: true, pro: true },
   { label: 'Signature from a photo, client signature', free: false, pro: true },

@@ -18,7 +18,8 @@ import { useProFeature } from '@/features/billing/use-pro-feature';
 import { useAction } from '@/hooks/use-action';
 import { isAppError } from '@/lib/errors';
 import { isHttpsUrl } from '@/lib/validation';
-import { formatRateBp, parseRateInput } from '@/lib/money';
+import { formatMoney, formatRateBp, parseRateInput } from '@/lib/money';
+import { prefersWholeAmounts } from '@/features/documents/pdf-html';
 import { useDb } from '@/providers/database-provider';
 import { useSettings, useWorkspace } from '@/providers/workspace-provider';
 import { space } from '@/theme/tokens';
@@ -28,6 +29,7 @@ export default function DocumentSettings() {
   const db = useDb();
   const ws = useWorkspace();
   const settings = useSettings();
+  const wholeAmounts = prefersWholeAmounts(settings.amountDecimals, ws.currency);
   const [terms, setTerms] = useState(String(ws.payment_terms_days));
   const [validity, setValidity] = useState(String(ws.quote_validity_days));
   const [tax, setTax] = useState(ws.default_tax_rate_bp ? formatRateBp(ws.default_tax_rate_bp).replace('%', '') : '');
@@ -96,6 +98,17 @@ export default function DocumentSettings() {
       )}
       <SectionTitle title="PDF paper size" />
       <Segmented value={settings.paper} onChange={(v) => setSetting(db, 'paper', v)} options={[{ value: 'A4', label: 'A4' }, { value: 'Letter', label: 'US Letter' }]} />
+      <SectionTitle title="Amounts on PDFs" />
+      <Segmented
+        value={wholeAmounts ? 'auto' : 'always'}
+        onChange={(v) => setSetting(db, 'amountDecimals', v)}
+        options={[{ value: 'auto', label: 'Whole amounts' }, { value: 'always', label: 'Always show decimals' }]}
+      />
+      <Text variant="caption" color="textMuted">
+        {wholeAmounts
+          ? `Prints ${formatMoney(58_889_700, ws.currency, ws.locale, 'symbol', { wholeUnits: true })} instead of ${formatMoney(58_889_700, ws.currency, ws.locale)}. If any amount has cents or paisa, the whole document keeps decimals.`
+          : `Every amount shows decimals, e.g. ${formatMoney(58_889_700, ws.currency, ws.locale)}.`}
+      </Text>
     </Screen>
   );
 }

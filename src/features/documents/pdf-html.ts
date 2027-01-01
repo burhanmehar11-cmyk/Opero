@@ -1,11 +1,14 @@
 import { formatLocalDate } from '@/lib/dates';
-import { calculateTotals, depositAmount, formatMoney, formatQuantity, formatRateBp, lineAmount } from '@/lib/money';
+import { allWholeUnits, calculateTotals, depositAmount, formatMoney, formatQuantity, formatRateBp, lineAmount } from '@/lib/money';
 import { qrSvg } from '@/lib/qr';
 import { parseStrokes, strokesToSvg } from '@/features/signatures/art';
 import { DOCUMENT_INK, DOCUMENT_SECONDS, tint } from '@/theme/document-colors';
 
 import type { BusinessSnapshot, CustomerSnapshot, DocumentDetail } from './repo';
+import { formatMeasure, lineMeasure, measureIsTrivial } from './measure';
 import { pdfLabels } from './pdf-labels';
+import { lineGroups } from './sections';
+import { parseSpecs } from './specs';
 import { calcLine, deriveState, parseSnapshot } from './repo';
 import { FILLED_HEADERS, resolveLook, type DocTemplate } from './templates';
 
@@ -13,6 +16,43 @@ export const escapeHtml = (s: string | null | undefined): string =>
   (s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 const nl2br = (s: string | null | undefined) => escapeHtml(s).replace(/\n/g, '<br/>');
+
+const BULLET = /^\s*[-•*]\s+(.*)$/;
+const LABELLED = /^([^:\n]{1,32}):\s+(\S.*)$/;
+/** "Warranty: 12 months" → bold label. URLs and times ("10:30") are left alone. */
+function labelled(line: string): string {
+  const m = LABELLED.exec(line);
+  if (!m || /https?|www\./i.test(m[1]!) || /^\d+$/.test(m[1]!.trim())) return escapeHtml(line);
+  return `<b>${escapeHtml(m[1])}:</b> ${escapeHtml(m[2])}`;
+}
+/**
+ * Terms and payment details as typed, with two small niceties: lines starting with "-", "•"
+ * or "*" become a bullet list, and a short "Label:" at the start of a line is bold.
+ */
+export function richText(s: string | null | undefined): string {
+  const out: string[] = [];
+  let list: string[] = [];
+  const flush = () => {
+    if (list.length) out.push(`<ul class="terms">${list.map((l) => `<li>${l}</li>`).join('')}</ul>`);
+    list = [];
+  };
+  for (const line of (s ?? '').split('\n')) {
+    const b = BULLET.exec(line);
+    if (b) list.push(labelled(b[1]!));
+    else {
+      flush();
+      out.push(`${labelled(line)}<br/>`);
+    }
+  }
+  flush();
+  return out.join('').replace(/(<br\/>)+$/, '');
+}
+
+/** Currencies usually written without decimals on quotes (Rs 588,897), unless set otherwise. */
+const WHOLE_BY_DEFAULT = new Set(['PKR', 'INR', 'LKR', 'NPR', 'BDT']);
+export function prefersWholeAmounts(pref: 'auto' | 'always' | null | undefined, currency: string): boolean {
+  return pref === 'auto' || (pref == null && WHOLE_BY_DEFAULT.has(currency));
+}
 
 /** Your signature as stored: drawn strokes (JSON) or an image as a data URI. */
 export interface SignatureArtwork {
@@ -39,6 +79,8 @@ export interface PdfContext {
   signature?: SignatureArtwork | null;
   /** Photo attachments as data URIs, printed after the totals. */
   attachments?: string[];
+  /** 'auto' drops ".00" when every amount is whole; 'always' keeps decimals; null = by currency. */
+  amountDecimals?: 'auto' | 'always' | null;
 }
 
 export interface CustomField {
@@ -160,7 +202,6 @@ export function renderDocumentHtml(ctx: PdfContext): string {
   const { template, accent } = ctx.look
     ? resolveLook({ status: 'draft', template_id: ctx.look.templateId, accent_color: ctx.look.accent ?? null })
     : resolveLook(doc, ctx.defaults);
-  const money = (m: number) => formatMoney(m, doc.currency, locale);
   const date = (d: string | null) => (d ? formatLocalDate(d, locale) : '—');
   const totals = calculateTotals({
     lines: doc.items.map(calcLine),
@@ -184,20 +225,48 @@ export function renderDocumentHtml(ctx: PdfContext): string {
   const signature = signatureMarkup(ctx.signature);
   const clientStrokes = parseStrokes(doc.client_signature);
   const filled = FILLED_HEADERS.has(template.header);
+  const specs = parseSpecs(doc.specs);
+  const simple = doc.table_style === 'simple';
+  const cols = simple ? 2 : showTax ? 5 : 4;
+  const amountOf = (k: number) => totals.lineAmounts[k] ?? lineAmount(doc.items[k]!.quantity_milli, doc.items[k]!.unit_price_minor);
+  const groups = lineGroups(doc.items, doc.items.map((_, k) => amountOf(k)));
+  const showSubtotals = doc.section_subtotals === 1 && groups.length > 1;
+  // Whole rupees (or any currency) only when no printed amount has a fraction.
+  const whole = prefersWholeAmounts(ctx.amountDecimals, doc.currency) && allWholeUnits([
+    ...doc.items.map((i) => i.unit_price_minor), ...doc.items.map((_, k) => amountOf(k)), ...totals.lineDiscounts, ...groups.map((g) => g.subtotal),
+    t.subtotal, t.discount, t.tax, t.shipping ?? 0, t.total, state.paid, state.balance, deposit, state.depositDue,
+  ], doc.currency);
+  const money = (m: number) => formatMoney(m, doc.currency, locale, 'symbol', { wholeUnits: whole });
 
-  const rows = doc.items
-    .map((i, k) => {
-      const off = totals.lineDiscounts[k] ?? 0;
-      const offLabel = off ? `<div class="off">${escapeHtml(L.discount)}${i.discount_type === 'percent' ? ` ${escapeHtml(formatRateBp(i.discount_value))}` : ''}: −${escapeHtml(money(off))}</div>` : '';
-      return `<tr>
-        <td class="desc">${nl2br(i.description)}${offLabel}</td>
-        <td class="num">${escapeHtml(formatQuantity(i.quantity_milli))}${i.unit ? ` <span class="unit">${escapeHtml(i.unit)}</span>` : ''}</td>
+  const lineRow = (k: number) => {
+    const i = doc.items[k]!;
+    const off = totals.lineDiscounts[k] ?? 0;
+    const offLabel = off ? `<div class="off">${escapeHtml(L.discount)}${i.discount_type === 'percent' ? ` ${escapeHtml(formatRateBp(i.discount_value))}` : ''}: −${escapeHtml(money(off))}</div>` : '';
+    const m = lineMeasure(i);
+    const qty = `${formatQuantity(i.quantity_milli)}${i.unit ? ` ${i.unit}` : ''}`;
+    // How the amount was worked out: the size always; in the simple table also qty × rate.
+    const working = simple
+      ? m || i.quantity_milli !== 1000 || i.unit
+        ? `${m ? formatMeasure(m) : qty} × ${money(i.unit_price_minor)}${showTax && i.tax_rate_bp ? ` · ${L.tax} ${formatRateBp(i.tax_rate_bp)}` : ''}`
+        : showTax && i.tax_rate_bp ? `${L.tax} ${formatRateBp(i.tax_rate_bp)}` : ''
+      : m && !measureIsTrivial(m) ? formatMeasure(m) : '';
+    return `<tr>
+        <td class="desc">${nl2br(i.description)}${working ? `<div class="calc">${escapeHtml(working)}</div>` : ''}${offLabel}</td>
+        ${simple ? '' : `<td class="num">${escapeHtml(formatQuantity(i.quantity_milli))}${i.unit ? ` <span class="unit">${escapeHtml(i.unit)}</span>` : ''}</td>
         <td class="num">${escapeHtml(money(i.unit_price_minor))}</td>
-        ${showTax ? `<td class="num">${escapeHtml(formatRateBp(i.tax_rate_bp))}</td>` : ''}
-        <td class="num strong">${escapeHtml(money(totals.lineAmounts[k] ?? lineAmount(i.quantity_milli, i.unit_price_minor)))}</td>
+        ${showTax ? `<td class="num">${escapeHtml(formatRateBp(i.tax_rate_bp))}</td>` : ''}`}
+        <td class="num strong">${escapeHtml(money(amountOf(k)))}</td>
       </tr>`;
-    })
+  };
+  const rows = groups
+    .map((g) => `${g.title ? `<tr class="sec"><td colspan="${cols}">${escapeHtml(g.title)}</td></tr>` : ''}${g.indexes.map(lineRow).join('')}${showSubtotals
+      ? `<tr class="secsum"><td colspan="${cols - 1}">${escapeHtml(g.title ? L.sectionSubtotal(g.title) : L.subtotal)}</td><td class="num">${escapeHtml(money(g.subtotal))}</td></tr>` : ''}`)
     .join('');
+  const specsHtml = specs.length
+    ? `<div class="specs">${specs.map((sec) => `<div class="spec-sec">${sec.title ? `<div class="spec-title">${escapeHtml(sec.title)}</div>` : ''}<div class="spec-grid">${sec.rows
+      .map((r) => `<div class="spec-row"><div class="spec-k">${nl2br(r.label)}</div><div class="spec-v">${nl2br(r.value)}</div></div>`).join('')}</div></div>`).join('')}</div>`
+    : '';
+  const signLines = doc.sign_lines === 1;
 
   const party = (p: { name: string; company?: string | null; email: string | null; phone: string | null; address: string | null; tax_id?: string | null; tax_label?: string | null; website?: string | null; license_number?: string | null } | null) =>
     p
@@ -265,6 +334,18 @@ export function renderDocumentHtml(ctx: PdfContext): string {
   th.num, td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   td.desc { word-break: break-word; }
   .strong { font-weight: 600; }
+  .calc { font-size: 0.88em; color: ${DOCUMENT_INK.muted}; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .specs { margin: 0 0 20px; }
+  .spec-sec { margin-bottom: 14px; }
+  .spec-title { color: ${accent}; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; font-size: 9pt; padding-bottom: 6px; margin-bottom: 8px; border-bottom: 1.5px solid ${DOCUMENT_INK.rule}; page-break-after: avoid; break-after: avoid; }
+  .spec-grid { border: 1px solid ${DOCUMENT_INK.rule}; border-radius: 4px; overflow: hidden; }
+  .spec-row { display: flex; border-top: 1px solid ${DOCUMENT_INK.rule}; page-break-inside: avoid; break-inside: avoid; }
+  .spec-row:first-child { border-top: none; }
+  .spec-k { flex: 0 0 40%; padding: 7px 10px; background: ${tint(accent, 0.94)}; font-weight: 600; color: ${DOCUMENT_INK.muted}; border-right: 1px solid ${DOCUMENT_INK.rule}; word-break: break-word; }
+  .spec-v { flex: 1; padding: 7px 10px; font-weight: 600; word-break: break-word; }
+  ul.terms { margin: 0 0 6px; padding-left: 18px; }
+  ul.terms li { margin: 0 0 4px; }
+  .sign .art.blank { height: 58px; }
   .sum { position: relative; display: flex; justify-content: flex-end; margin-top: 16px; page-break-inside: avoid; break-inside: avoid; }
   .totals { width: 46%; min-width: 240px; }
   .totals div { display: flex; justify-content: space-between; padding: 5px 8px; font-variant-numeric: tabular-nums; }
@@ -292,6 +373,8 @@ export function renderDocumentHtml(ctx: PdfContext): string {
   .pay svg { flex-shrink: 0; }
   .watermark { position: fixed; top: 38%; left: 0; right: 0; text-align: center; font-size: 96pt; font-weight: 800; color: ${DOCUMENT_INK.draft}; transform: rotate(-24deg); z-index: -1; }
   ${templateCss(template, accent)}
+  tbody tr.sec td { background: transparent !important; border: none !important; border-bottom: 1.5px solid ${tint(accent, 0.6)} !important; color: ${accent}; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; font-size: 8.5pt; padding-top: 14px; page-break-after: avoid; break-after: avoid; }
+  tbody tr.secsum td { background: ${tint(accent, 0.94)} !important; font-weight: 600; }
 </style></head>
 <body class="tpl-${template.id}">
   ${watermark ? `<div class="watermark">${watermark}</div>` : ''}
@@ -309,11 +392,12 @@ export function renderDocumentHtml(ctx: PdfContext): string {
     <div class="party details"><div class="label">${escapeHtml(L.details)}</div>${details}</div>
   </div>
   ${doc.head_note ? `<p class="note">${nl2br(doc.head_note)}</p>` : ''}
+  ${specsHtml}
   <table>
     <thead><tr>
-      <th>${escapeHtml(L.description)}</th><th class="num">${escapeHtml(L.qty)}</th><th class="num">${escapeHtml(L.unitPrice)}</th>${showTax ? `<th class="num">${escapeHtml(L.tax)}</th>` : ''}<th class="num">${escapeHtml(L.amount)}</th>
+      <th>${escapeHtml(L.description)}</th>${simple ? '' : `<th class="num">${escapeHtml(L.qty)}</th><th class="num">${escapeHtml(L.unitPrice)}</th>${showTax ? `<th class="num">${escapeHtml(L.tax)}</th>` : ''}`}<th class="num">${escapeHtml(L.amount)}</th>
     </tr></thead>
-    <tbody>${rows || `<tr><td colspan="${showTax ? 5 : 4}" class="muted">${escapeHtml(L.noLines)}</td></tr>`}</tbody>
+    <tbody>${rows || `<tr><td colspan="${cols}" class="muted">${escapeHtml(L.noLines)}</td></tr>`}</tbody>
   </table>
   <div class="sum">
     ${paidStamp ? `<div class="stamp">${escapeHtml(L.paidStamp)}${state.paid ? `<small>${escapeHtml(money(state.paid))}</small>` : ''}</div>` : ''}
@@ -331,10 +415,13 @@ export function renderDocumentHtml(ctx: PdfContext): string {
   </div>
   ${showPayLink ? `<div class="pay">${qrSvg(doc.payment_link!, 96)}<div><div class="label">${escapeHtml(L.payOnline)}</div><div>${escapeHtml(L.scanOrOpen)} <a href="${escapeHtml(doc.payment_link)}">${escapeHtml(doc.payment_link)}</a></div>${doc.number ? `<div class="muted">${escapeHtml(L.includeRef(doc.number))}</div>` : ''}</div></div>` : ''}
   ${(doc.payment_instructions && doc.type === 'invoice') || doc.notes ? `<div class="notes">
-    ${doc.payment_instructions && doc.type === 'invoice' ? `<div class="label">${escapeHtml(L.paymentDetails)}</div><p>${nl2br(doc.payment_instructions)}</p>` : ''}
-    ${doc.notes ? `<div class="label">${escapeHtml(L.termsNotes)}</div><p>${nl2br(doc.notes)}</p>` : ''}
+    ${doc.payment_instructions && doc.type === 'invoice' ? `<div class="label">${escapeHtml(L.paymentDetails)}</div><p>${richText(doc.payment_instructions)}</p>` : ''}
+    ${doc.notes ? `<div class="label">${escapeHtml(L.termsNotes)}</div><p>${richText(doc.notes)}</p>` : ''}
   </div>` : ''}
-  ${signature || clientStrokes ? `<div class="signs">
+  ${signLines ? `<div class="signs">
+    <div class="sign"><div class="art${clientStrokes ? '' : ' blank'}">${clientStrokes ? strokesToSvg(clientStrokes, DOCUMENT_INK.text, 54) : ''}</div><div class="line"><b>${escapeHtml(L.clientAcceptance)}</b><br/>${escapeHtml(doc.client_signed_name || customer?.name || '')}${doc.client_signed_at ? ` · ${escapeHtml(date(doc.client_signed_at.slice(0, 10)))}` : ''}</div></div>
+    <div class="sign me"><div class="art${signature ? '' : ' blank'}">${signature ?? ''}</div><div class="line"><b>${escapeHtml(L.preparedBy)}</b><br/>${escapeHtml(business.owner_name || business.name)}</div></div>
+  </div>` : signature || clientStrokes ? `<div class="signs">
     ${clientStrokes ? `<div class="sign"><div class="art">${strokesToSvg(clientStrokes, DOCUMENT_INK.text, 54)}</div><div class="line">${escapeHtml(L.clientSignature)}${doc.client_signed_name ? ` · ${escapeHtml(doc.client_signed_name)}` : ''}${doc.client_signed_at ? ` · ${escapeHtml(date(doc.client_signed_at.slice(0, 10)))}` : ''}</div></div>` : ''}
     ${signature ? `<div class="sign me"><div class="art">${signature}</div><div class="line">${escapeHtml(business.owner_name || business.name)}</div></div>` : ''}
   </div>` : ''}

@@ -23,6 +23,9 @@ import { checkLimit, getUsage } from '@/features/billing/plans';
 import { listCustomers } from '@/features/customers/repo';
 import { pdfExtras, previewPdf, sharePdf } from '@/features/documents/pdf';
 import { documentProfit } from '@/features/documents/profit';
+import { formatMeasure, lineMeasure } from '@/features/documents/measure';
+import { sectionName } from '@/features/documents/sections';
+import { parseSpecs } from '@/features/documents/specs';
 import { LANGUAGE_NAMES } from '@/features/documents/pdf-labels';
 import { useProFeature } from '@/features/billing/use-pro-feature';
 import {
@@ -234,25 +237,39 @@ function DraftEditor({ doc, today }: { doc: DocumentDetail; today: string }) {
       />
       {errors.customer ? <Text variant="caption" color="danger" accessibilityRole="alert" style={{ marginTop: -space.md }}>{errors.customer}</Text> : null}
 
+      <SpecsRow doc={doc} />
+
       <View>
         <SectionTitle title="Line items" />
         <View style={[styles.items, { borderColor: errors.items ? colors.danger : colors.border, backgroundColor: colors.surface }]}>
-          {doc.items.map((it, i) => (
+          {doc.items.map((it, i) => {
+            const heading = sectionName(it.section);
+            const newSection = heading !== null && heading !== sectionName(doc.items[i - 1]?.section);
+            const m = lineMeasure(it);
+            return (
+            <View key={it.id}>
+            {newSection ? (
+              <View style={[styles.secHead, { backgroundColor: colors.surfaceSunken }, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
+                <Text variant="caption" color="textMuted" accessibilityRole="header" style={{ textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: '700' }}>{heading}</Text>
+              </View>
+            ) : null}
             <Pressable
-              key={it.id}
               accessibilityRole="button"
               accessibilityLabel={`${it.description}, ${formatQuantity(it.quantity_milli)}${it.unit ? ` ${it.unit}` : ''} at ${formatCode(it.unit_price_minor, doc.currency, ws.locale)}, ${amt(totals.lineAmounts[i] ?? 0)}. Edit`}
               onPress={() => router.push({ pathname: '/documents/item', params: { documentId: doc.id, itemId: it.id } })}
-              style={({ pressed }) => [styles.item, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }, pressed && { opacity: 0.6 }]}
+              style={({ pressed }) => [styles.item, i > 0 && !newSection && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }, pressed && { opacity: 0.6 }]}
             >
               <View style={{ flex: 1, gap: 2 }}>
                 <Text variant="bodyStrong" numberOfLines={3}>{it.description}</Text>
+                {m ? <Text variant="callout" color="textMuted" tabular>{formatMeasure(m)}</Text> : null}
                 <Text variant="callout" color="textMuted" tabular>{formatQuantity(it.quantity_milli)}{it.unit ? ` ${it.unit}` : ''} × {formatCode(it.unit_price_minor, doc.currency, ws.locale)}{it.tax_rate_bp ? ` · tax ${formatRateBp(it.tax_rate_bp)}` : ''}</Text>
                 {totals.lineDiscounts[i] ? <Text variant="caption" color="success">Discount −{amt(totals.lineDiscounts[i]!)}{it.discount_type === 'percent' ? ` (${formatRateBp(it.discount_value)})` : ''}</Text> : null}
               </View>
               <Text variant="bodyStrong" tabular>{amt(totals.lineAmounts[i] ?? 0)}</Text>
             </Pressable>
-          ))}
+            </View>
+            );
+          })}
           {!doc.items.length ? <Text variant="callout" color={errors.items ? 'danger' : 'textMuted'} style={styles.item}>{errors.items ?? 'No line items yet.'}</Text> : null}
         </View>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -512,9 +529,26 @@ function hostOf(url: string): string {
   return url.replace(/^https:\/\//i, '').split(/[/?#]/)[0] ?? url;
 }
 
+/** Specification sections (brand, gauge, colour…) printed before the prices. */
+function SpecsRow({ doc }: { doc: DocumentDetail }) {
+  const open = useOpen();
+  const specs = parseSpecs(doc.specs);
+  const rows = specs.reduce((n, s) => n + s.rows.length, 0);
+  return (
+    <LedgerRow
+      icon="list-outline"
+      title="Specifications"
+      meta={specs.length ? `${specs.map((s) => s.title || 'Untitled').join(' · ')} · ${rows} ${rows === 1 ? 'row' : 'rows'}` : 'Brand, thickness, colour… printed before the prices'}
+      onPress={() => open(`/documents/specs?id=${encodeURIComponent(doc.id)}`)}
+      accessibilityLabel={specs.length ? `Specifications, ${specs.length} sections. Edit` : 'Add specifications'}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
   tip: { borderRadius: radius.lg, padding: space.lg, gap: space.xs },
   items: { borderWidth: 1, borderRadius: radius.lg, overflow: 'hidden' },
+  secHead: { paddingHorizontal: space.md, paddingVertical: space.xs + 2 },
   item: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg },
   spacer: { flexDirection: 'row', alignItems: 'center', gap: space.xs, justifyContent: 'center' },
 });

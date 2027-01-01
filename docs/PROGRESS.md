@@ -95,6 +95,17 @@ Device checks pending: QR scanning from a printed PDF, WhatsApp/SMS hand-off, re
 - Optional Google/email account with encrypted cloud backup (v8), then two-phone sync. Plan and open questions: `docs/ACCOUNTS_SYNC_PLAN.md`. Not started; needs founder approvals listed there.
 - Foldable and tablet layouts in the same v8 build (D-046): centred column on medium screens, two panes on wide screens, real foldable screenshots for Play afterwards. Plan: `docs/LARGE_SCREENS_PLAN.md`. Not started.
 
+## Trade quotations + Pro trial (1 Jan 2027, branch `claude/determined-keller-9gtzvd`, D-050/D-051)
+From a contact's aluminium & glass quotation (used only as a format reference). Migration 6 (not shipped): item `section`
++ `measure_*`, document `specs`, `table_style`, `section_subtotals`, `sign_lines`. Domain: `features/documents/measure.ts`,
+`sections.ts`, `specs.ts`, `sample-quote.ts`; PDF in `pdf-html.ts` (specs tables, simple table with the working, section
+rows/subtotals, `richText` terms, sign lines, whole amounts via `formatMoney(..., { wholeUnits })` only when lossless).
+Screens: line editor (section chips, sizes), `documents/specs.tsx`, Customize → Options, Settings → Documents → Amounts,
+`onboarding/tour.tsx` (setup → tour → paywall if limits apply → templates). Logo saved on pick (`features/workspace/logo.ts`).
+All new quoting features are Free. Pro trial: `offersFromStore` in `billing/store.ts` picks a free-trial offer when Play
+lists one; the founder adds the offer in Play Console (docs/PLAY_BILLING.md Step 4b). JS-only (OTA-able; no new native
+modules). Not device-tested yet. The website is unchanged until the release ships.
+
 ## v8 (24 Dec 2026, branch `claude/determined-keller-9gtzvd`, needs a new native build)
 Sign-in and cloud backup are **not** in v8 (founder, 24 Dec 2026: "skip signing"; D-045 stays planned).
 New native modules: expo-contacts (READ_CONTACTS only; WRITE_CONTACTS blocked), expo-store-review, expo-screen-orientation;

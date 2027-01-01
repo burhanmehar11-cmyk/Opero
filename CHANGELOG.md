@@ -2,6 +2,21 @@
 
 All notable changes are documented here. Format: [Keep a Changelog](https://keepachangelog.com/); versioning: SemVer.
 
+## [Unreleased] — trade quotations (2027-01-01)
+### Added
+- **Sizes on a line:** turn on "Work out quantity from sizes", enter pieces × width × height (ft, in, m, cm or mm) and Opero works out the sq ft or m² and prices it — or leave the height empty for a running length.
+- **Sections:** give lines a section such as "Aluminium work", "Glass" or "Installation". They print under one heading, with an optional subtotal after each section.
+- **Specifications:** tables of what you will supply (brand, gauge, colour, glass thickness…) printed before the prices, with quick starts for aluminium, glass, hardware and materials.
+- **Description & amount table:** an optional price table with only the description and the amount, each line showing its working underneath (e.g. "240 sq ft × Rs 900").
+- **"Prepared by" and "Client acceptance"** signature lines at the end of a quote.
+- **First-run tour:** after setup, a sample quote for your kind of work with your name and logo, then what's free and what Pro adds.
+- **7-day free Pro trial** for new subscribers, when Google Play offers it on your account; the Upgrade screen shows the price after the trial and the date to cancel by.
+### Changed
+- **Whole amounts:** PDFs in rupees (PKR, INR, LKR, NPR, BDT) print "Rs 588,897" instead of "Rs 588,897.00" when no amount has paisa; any currency can choose this in Settings → Documents.
+- Terms and payment details: lines starting with "-" print as bullets, and a short "Label:" at the start of a line prints in bold.
+### Fixed
+- The business logo is saved as soon as you pick it (before, leaving Business profile without tapping Save lost it). You can also add it during setup.
+
 ## Website — 2026-12-24
 
 - Blog and comparison hub on operopro.app: 100 articles (19 comparisons, invoicing, quotes, getting paid, 29 trade guides, running a business, using Opero), with categories, related articles, FAQ and an RSS feed.

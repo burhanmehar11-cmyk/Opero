@@ -173,9 +173,11 @@ const formatterCache = new Map<string, Intl.NumberFormat>();
  * Locale-formatted money. `display: 'code'` gives the ledger style "USD 1,200.00", used in
  * lists so mixed currencies are unambiguous.
  */
-export function formatMoney(minor: number, currency: CurrencyCode, locale = 'en-US', display: 'symbol' | 'code' = 'symbol'): string {
-  const digits = currencyDigits(currency);
-  const key = `${locale}|${currency}|${display}`;
+export function formatMoney(minor: number, currency: CurrencyCode, locale = 'en-US', display: 'symbol' | 'code' = 'symbol', opts: { wholeUnits?: boolean } = {}): string {
+  const scale = currencyDigits(currency);
+  // Whole units only when the amount has no fraction: never hides a real cent.
+  const digits = opts.wholeUnits && minor % 10 ** scale === 0 ? 0 : scale;
+  const key = `${locale}|${currency}|${display}|${digits}`;
   let fmt = formatterCache.get(key);
   if (!fmt) {
     try {
@@ -192,7 +194,13 @@ export function formatMoney(minor: number, currency: CurrencyCode, locale = 'en-
     formatterCache.set(key, fmt);
   }
   // Division here is display-only; values originate from exact integers.
-  return fmt.format(minor / 10 ** digits).replace(/\u00a0/g, ' ');
+  return fmt.format(minor / 10 ** scale).replace(/\u00a0/g, ' ');
+}
+
+/** True when every amount is a whole unit (e.g. no paisa or cents anywhere). */
+export function allWholeUnits(amounts: readonly number[], currency: CurrencyCode): boolean {
+  const scale = 10 ** currencyDigits(currency);
+  return amounts.every((a) => a % scale === 0);
 }
 
 /** "USD 1,200.00" */

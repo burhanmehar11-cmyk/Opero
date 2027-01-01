@@ -154,6 +154,7 @@ function AppStack({ ready }: { ready: boolean }) {
         <Stack.Screen name="documents/[id]" options={{ headerBackTitle: 'Documents' }} />
         <Stack.Screen name="documents/preview" options={{ headerBackTitle: 'Back' }} />
         <Stack.Screen name="documents/item" options={sheet} />
+        <Stack.Screen name="documents/specs" options={sheet} />
         <Stack.Screen name="documents/payment" options={{ ...sheet, headerShown: false }} />
         <Stack.Screen name="documents/pay" options={{ headerBackTitle: 'Back' }} />
         <Stack.Screen name="email" options={sheet} />

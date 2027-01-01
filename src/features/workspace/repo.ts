@@ -43,6 +43,7 @@ export const BUSINESS_TYPES = [
   'Designer / Creative',
   'Developer / IT',
   'Trades & repairs',
+  'Construction & installation',
   'Cleaning & home services',
   'Health & wellness',
   'Coaching & training',

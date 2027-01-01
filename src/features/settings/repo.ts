@@ -8,6 +8,8 @@ export interface OnboardingDraft {
   businessType: string | null;
   currency: string;
   timezone: string;
+  /** Logo picked during setup (already copied into app storage). */
+  logoUri?: string | null;
 }
 
 export interface ExportRecord {
@@ -54,6 +56,8 @@ export interface AppSettings {
   haptics: boolean;
   /** Paper size for PDFs. */
   paper: 'A4' | 'Letter';
+  /** Amounts on PDFs: 'auto' drops ".00" when every amount is whole, 'always' keeps decimals, null = by currency (whole for PKR, INR…). */
+  amountDecimals: 'auto' | 'always' | null;
   /** Last successful backup export (shown in Data & backup). */
   lastExport: ExportRecord | null;
   plan: 'free' | 'pro';
@@ -83,6 +87,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   haptics: true,
   lastExport: null,
   paper: 'A4',
+  amountDecimals: null,
   plan: 'free',
   webLicense: null,
   storeSubscription: null,

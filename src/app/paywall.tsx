@@ -15,7 +15,8 @@ import { getUsage, PLAN_COMPARISON, PLANS, PRO_FEATURES, type ProFeature } from 
 import { getOfferings, purchase, restorePurchases, STORE_NAME, yearlySavingPercent, type OfferingsResult, type PlanPeriod } from '@/features/billing/store';
 import { useAction } from '@/hooks/use-action';
 import { useLiveQuery } from '@/hooks/use-live-query';
-import { formatLocalDate } from '@/lib/dates';
+import { addDaysLocal, formatLocalDate } from '@/lib/dates';
+import { useToday } from '@/hooks/use-today';
 import { haptic } from '@/lib/haptics';
 import { useDb } from '@/providers/database-provider';
 import { useWorkspace, useWorkspaceState } from '@/providers/workspace-provider';
@@ -42,6 +43,7 @@ function Paywall() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const [period, setPeriod] = useState<PlanPeriod>('annual');
+  const todayLocal = useToday();
   const [offers, setOffers] = useState<OfferingsResult | null>(null);
   const usage = useLiveQuery(() => getUsage(db, ws.id, ws.timezone), ['documents', 'customers'], [db, ws.id, ws.timezone]);
 
@@ -69,12 +71,19 @@ function Paywall() {
   const available = offers?.status === 'available' ? offers.offers : [];
   const offer = available.find((o) => o.period === period) ?? null;
   const saving = yearlySavingPercent(available);
+  const trial = offer?.trial ?? null;
+  const trialEnds = trial ? formatLocalDate(addDaysLocal(todayLocal, trial.days), ws.locale, { day: 'numeric', month: 'long' }) : null;
   const [buy, buying] = useAction(async () => {
     if (!offer) return;
-    const r = await purchase(db, offer);
+    const r = await purchase(db, offer, { withTrial: !!trial });
     if (r.status === 'purchased') {
       haptic('success');
-      Alert.alert('Welcome to Opero Pro', `Pro is on for this phone. Manage or cancel any time in ${STORE_NAME} subscriptions.`);
+      Alert.alert(
+        'Welcome to Opero Pro',
+        trial
+          ? `Your ${trial.days}-day free trial has started. ${STORE_NAME} charges ${offer.price} a ${offer.unit} when it ends unless you cancel before then in ${STORE_NAME} subscriptions.`
+          : `Pro is on for this phone. Manage or cancel any time in ${STORE_NAME} subscriptions.`,
+      );
       leave();
     } else if (r.status === 'pending') {
       Alert.alert('Payment pending', `${STORE_NAME} is still processing your payment. Pro turns on as soon as it completes.`);
@@ -122,7 +131,7 @@ function Paywall() {
                 key={p}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: on }}
-                accessibilityLabel={`${p === 'annual' ? 'Yearly' : 'Monthly'}${o ? `, ${o.price} a ${o.unit}` : ''}${p === 'annual' && saving ? `, save ${saving}%` : ''}`}
+                accessibilityLabel={`${p === 'annual' ? 'Yearly' : 'Monthly'}${o?.trial ? `, ${o.trial.days} days free, then` : ''}${o ? `, ${o.price} a ${o.unit}` : ''}${p === 'annual' && saving ? `, save ${saving}%` : ''}`}
                 onPress={() => { haptic('selection'); setPeriod(p); }}
                 style={({ pressed }) => [styles.plan, { backgroundColor: colors.surface, borderColor: on ? colors.accent : colors.border, borderWidth: on ? 2 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] }]}
               >
@@ -130,7 +139,7 @@ function Paywall() {
                 <View style={[styles.radio, { borderColor: on ? colors.accent : colors.border }]}>{on ? <View style={[styles.dot, { backgroundColor: colors.accent }]} /> : null}</View>
                 <View style={{ flex: 1 }}>
                   <Text variant="bodyStrong">{p === 'annual' ? '12 months' : '1 month'}</Text>
-                  <Text variant="caption" color="textMuted">{p === 'annual' ? 'Billed yearly' : 'Billed monthly'}</Text>
+                  <Text variant="caption" color={o?.trial ? 'success' : 'textMuted'}>{o?.trial ? `${o.trial.days} days free, then billed ${p === 'annual' ? 'yearly' : 'monthly'}` : p === 'annual' ? 'Billed yearly' : 'Billed monthly'}</Text>
                 </View>
                 <Text variant="heading" color={p === 'annual' ? 'accent' : 'text'}>{o ? `${o.price}` : '—'}</Text>
                 <Text variant="caption" color="textMuted">{o ? ` /${o.unit}` : ''}</Text>
@@ -161,14 +170,19 @@ function Paywall() {
         </View>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: insets.bottom + space.sm, borderTopColor: colors.border, backgroundColor: colors.background }]}>
+        {trial ? (
+          <Text variant="caption" color="textMuted" align="center">
+            Free for {trial.days} days, then {offer!.price} a {offer!.unit}. Cancel in {STORE_NAME} before {trialEnds} and you won’t be charged.
+          </Text>
+        ) : null}
         <Button
-          title={offer ? 'Continue' : 'Subscribe'}
+          title={trial ? `Start ${trial.days}-day free trial` : offer ? 'Continue' : 'Subscribe'}
           trailingIcon="arrow-forward"
           size="lg"
           fullWidth
           disabled={!offer || buying}
           loading={buying}
-          accessibilityHint={offer ? `${offer.price} a ${offer.unit}, renews until cancelled` : 'Unavailable: plans could not be loaded from the store'}
+          accessibilityHint={trial ? `Free for ${trial.days} days, then ${offer!.price} a ${offer!.unit}, renews until cancelled` : offer ? `${offer.price} a ${offer.unit}, renews until cancelled` : 'Unavailable: plans could not be loaded from the store'}
           onPress={buy}
         />
         <View style={styles.legal}>
